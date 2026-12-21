@@ -275,12 +275,23 @@ router.get('/categories', requirePermission('menu.manage'), async (_req, res, ne
   try {
     const [categories] = await db.query('SELECT * FROM item_categories ORDER BY sort_order ASC, id ASC');
     const [translations] = await db.query('SELECT * FROM item_category_translations');
+    const [counts] = await db.query('SELECT category_id, COUNT(*) AS count FROM items GROUP BY category_id');
     const byCat = {};
     for (const tr of translations) {
       if (!byCat[tr.category_id]) byCat[tr.category_id] = {};
       byCat[tr.category_id][tr.language_code] = { name: tr.name, description: tr.description || '' };
     }
-    res.json({ categories: categories.map((c) => ({ ...c, translations: byCat[c.id] || {} })) });
+    const countMap = {};
+    for (const row of counts) {
+      countMap[row.category_id] = Number(row.count || 0);
+    }
+    res.json({
+      categories: categories.map((c) => ({
+        ...c,
+        translations: byCat[c.id] || {},
+        item_count: countMap[c.id] || 0,
+      })),
+    });
   } catch (err) {
     next(err);
   }
@@ -361,17 +372,56 @@ router.put('/categories/:id', requirePermission('menu.manage'), async (req, res,
   }
 });
 
-router.delete('/categories/:id', requirePermission('menu.manage'), async (req, res, next) => {
+router.patch('/categories/:id/status', requirePermission('menu.manage'), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
-    const [[itemCount]] = await db.query('SELECT COUNT(*) AS count FROM items WHERE category_id = ?', [id]);
-    if (itemCount.count > 0) {
-      return res.status(409).json({ error: 'Move or delete items in this category first' });
-    }
-    await db.query('DELETE FROM item_categories WHERE id = ?', [id]);
-    res.json({ ok: true });
+    const [[existing]] = await db.query('SELECT id, is_active FROM item_categories WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Category not found' });
+
+    const nextActive = req.body.is_active !== undefined
+      ? (req.body.is_active ? 1 : 0)
+      : (Number(existing.is_active) ? 0 : 1);
+    await db.query('UPDATE item_categories SET is_active = ? WHERE id = ?', [nextActive, id]);
+    res.json({ ok: true, id, is_active: Boolean(nextActive) });
   } catch (err) {
     next(err);
+  }
+});
+
+router.delete('/categories/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const id = Number(req.params.id);
+    const cascade = req.query.cascade === '1' || req.query.cascade === 'true' || req.body?.cascade === true;
+    await conn.beginTransaction();
+
+    const [[existing]] = await conn.query('SELECT id FROM item_categories WHERE id = ?', [id]);
+    if (!existing) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Category not found' });
+    }
+
+    const [[itemCountRow]] = await conn.query('SELECT COUNT(*) AS count FROM items WHERE category_id = ?', [id]);
+    const itemCount = Number(itemCountRow.count || 0);
+    if (itemCount > 0 && !cascade) {
+      await conn.rollback();
+      return res.status(409).json({
+        error: 'Move or delete items in this category first, or confirm deleting them together.',
+        item_count: itemCount,
+      });
+    }
+
+    if (itemCount > 0 && cascade) {
+      await conn.query('DELETE FROM items WHERE category_id = ?', [id]);
+    }
+    await conn.query('DELETE FROM item_categories WHERE id = ?', [id]);
+    await conn.commit();
+    res.json({ ok: true, deleted_items: itemCount });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    next(err);
+  } finally {
+    conn.release();
   }
 });
 

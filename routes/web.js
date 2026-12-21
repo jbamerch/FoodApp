@@ -24,6 +24,7 @@ router.get('/', async (req, res, next) => {
         const [rows] = await db.query(
           `SELECT i.id, i.slug, i.price, i.image_url, COALESCE(it.name, iten.name, i.slug) AS name
            FROM items i
+           JOIN item_categories c ON c.id = i.category_id AND c.is_active = 1
            LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = ?
            LEFT JOIN item_translations iten ON iten.item_id = i.id AND iten.language_code = 'en'
            WHERE i.is_active = 1 AND i.id IN (?)`,
@@ -35,6 +36,7 @@ router.get('/', async (req, res, next) => {
         const [rows] = await db.query(
           `SELECT i.id, i.slug, i.price, i.image_url, COALESCE(it.name, iten.name, i.slug) AS name
            FROM items i
+           JOIN item_categories c ON c.id = i.category_id AND c.is_active = 1
            LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = ?
            LEFT JOIN item_translations iten ON iten.item_id = i.id AND iten.language_code = 'en'
            WHERE i.is_active = 1

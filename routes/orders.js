@@ -95,6 +95,7 @@ router.post('/orders', async (req, res, next) => {
               COALESCE(it.name, i.slug) AS name,
               t.rate AS tax_rate, t.type AS tax_type
        FROM items i
+       JOIN item_categories c ON c.id = i.category_id AND c.is_active = 1
        LEFT JOIN branch_items bi ON bi.item_id = i.id AND bi.branch_id = ?
        LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = 'en'
        LEFT JOIN taxes t ON t.id = i.tax_id AND t.is_active = 1

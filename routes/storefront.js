@@ -81,6 +81,7 @@ router.get('/menu', async (req, res, next) => {
               COALESCE(it.description, iten.description, '') AS description,
               COALESCE(it.caution, iten.caution, '') AS caution
        FROM items i
+       JOIN item_categories c ON c.id = i.category_id AND c.is_active = 1
        LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = ?
        LEFT JOIN item_translations iten ON iten.item_id = i.id AND iten.language_code = 'en'
        LEFT JOIN branch_items bi ON bi.item_id = i.id AND bi.branch_id = ?
