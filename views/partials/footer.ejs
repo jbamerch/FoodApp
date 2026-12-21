@@ -67,7 +67,8 @@
   </div>
 </footer>
 
-<!-- Mobile Bottom Navigation -->
+<% if (typeof activeNav === 'undefined') { %>
+<!-- Mobile Bottom Navigation (Storefront only) -->
 <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 site-header h-16 flex items-center justify-around text-[11px] font-medium shadow-lg" style="color: var(--fk-paragraph);">
   <a href="/" class="flex flex-col items-center gap-0.5"><span class="text-base">🏠</span><span>Home</span></a>
   <a href="/menu" class="flex flex-col items-center gap-0.5"><span class="text-base">🍽️</span><span>Menu</span></a>
@@ -77,6 +78,7 @@
   <a href="/#offers" class="flex flex-col items-center gap-0.5"><span class="text-base">🏷️</span><span>Offers</span></a>
   <a href="<%= user ? (user.role_name === 'customer' ? '/account' : '/admin') : '/login' %>" class="flex flex-col items-center gap-0.5"><span class="text-base">👤</span><span>Account</span></a>
 </nav>
+<% } %>
 
 <script>
   document.getElementById('footerSubForm')?.addEventListener('submit', async (e) => {

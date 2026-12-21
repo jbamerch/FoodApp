@@ -42,6 +42,10 @@ body[data-layout="bistro"] {
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: clip;
+  }
   body {
     background-color: var(--fk-bg);
     color: var(--fk-heading);

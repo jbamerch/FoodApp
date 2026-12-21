@@ -18,8 +18,8 @@
   </div>
 
   <!-- Add / Edit Branch Modal -->
-  <div id="branchModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-4 z-50">
-    <div class="bg-brand-surface border border-slate-700 rounded-2xl p-6 w-full max-w-lg max-h-[90vh] overflow-y-auto">
+  <div id="branchModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-3 sm:p-4 z-50">
+    <div class="bg-brand-surface border border-slate-700 rounded-2xl p-4 sm:p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto">
       <h2 id="branchModalTitle" class="text-xl font-bold text-white mb-4">Add Branch</h2>
       <form id="branchForm" class="space-y-3">
         <input type="hidden" name="id" />
@@ -27,7 +27,7 @@
           <label class="block text-xs text-brand-muted mb-1">Branch Name *</label>
           <input name="name" required class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
         </div>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block text-xs text-brand-muted mb-1">Phone</label>
             <input name="phone" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
@@ -41,7 +41,7 @@
           <label class="block text-xs text-brand-muted mb-1">Street Address</label>
           <input name="address" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
         </div>
-        <div class="grid grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs text-brand-muted mb-1">City</label>
             <input name="city" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
@@ -107,7 +107,8 @@
       const isMain = Number(b.is_main) === 1;
       const isActive = Number(b.is_active) === 1;
       return `
-      <div class="rounded-xl bg-brand-surface border ${isMain ? 'border-brand-gold' : 'border-slate-800'} p-5 flex flex-col justify-between gap-3">
+      <div onclick="editBranch(${b.id})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editBranch(${b.id});}"
+        class="rounded-xl bg-brand-surface border ${isMain ? 'border-brand-gold' : 'border-slate-800'} hover:border-brand-gold p-5 flex flex-col justify-between gap-3 cursor-pointer transition">
         <div>
           <div class="flex items-start justify-between gap-2">
             <h3 class="font-bold text-brand-gold">${escHtml(b.name)}</h3>
@@ -122,12 +123,12 @@
           ${b.email ? `<p class="text-xs text-slate-400 mt-1">✉️ ${escHtml(b.email)}</p>` : ''}
           ${b.operating_hours ? `<p class="text-xs text-slate-300 mt-2 whitespace-pre-line border-t border-slate-800 pt-2">🕒 ${escHtml(b.operating_hours)}</p>` : ''}
         </div>
-        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
           <span class="text-xs text-slate-400">${b.pickup_enabled ? 'Pickup ON' : 'Pickup OFF'}</span>
           <div class="flex items-center gap-3">
-            ${isActive && !isMain ? `<button onclick="setMainBranch(${b.id})" class="text-xs font-semibold text-amber-400 hover:underline">Set as Main</button>` : ''}
-            <button onclick="editBranch(${b.id})" class="text-xs font-semibold text-brand-gold hover:underline">Edit</button>
-            ${branchesCache.length > 1 ? `<button onclick="deleteBranch(${b.id})" class="text-xs font-semibold text-rose-400 hover:underline">Delete</button>` : ''}
+            ${isActive && !isMain ? `<button type="button" onclick="event.stopPropagation();setMainBranch(${b.id})" class="text-xs font-semibold text-amber-400 py-1 hover:underline">Set as Main</button>` : ''}
+            <button type="button" onclick="event.stopPropagation();editBranch(${b.id})" class="text-xs font-semibold text-brand-gold py-1 hover:underline">Edit</button>
+            ${branchesCache.length > 1 ? `<button type="button" onclick="event.stopPropagation();deleteBranch(${b.id})" class="text-xs font-semibold text-rose-400 py-1 hover:underline">Delete</button>` : ''}
           </div>
         </div>
       </div>`;
@@ -190,9 +191,16 @@
   };
 
   document.getElementById('openBranchBtn').addEventListener('click', () => openModal());
-  document.getElementById('closeBranchBtn').addEventListener('click', () => {
+  function closeBranchModal() {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+  }
+  document.getElementById('closeBranchBtn').addEventListener('click', closeBranchModal);
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeBranchModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeBranchModal();
   });
 
   form.addEventListener('submit', async (e) => {
