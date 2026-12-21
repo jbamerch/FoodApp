@@ -462,4 +462,341 @@ router.post('/admin/items/import/csv', requireAuth, requirePermission('menu.mana
   } catch (err) { next(err); }
 });
 
+// =================== BULK MENU JSON EXPORT / SAMPLE / IMPORT ===================
+
+router.get('/admin/menu/export/json', requireAuth, requirePermission('menu.manage'), async (_req, res, next) => {
+  try {
+    const [categories] = await db.query('SELECT * FROM item_categories ORDER BY sort_order ASC, id ASC');
+    const [catTrans] = await db.query('SELECT * FROM item_category_translations');
+    const [items] = await db.query('SELECT * FROM items ORDER BY sort_order ASC, id ASC');
+    const [itemTrans] = await db.query('SELECT * FROM item_translations');
+    const [variations] = await db.query(
+      `SELECT v.*, a.name AS attribute_name
+       FROM item_variations v
+       JOIN item_attributes a ON a.id = v.attribute_id
+       ORDER BY v.id ASC`
+    );
+    const [extras] = await db.query('SELECT * FROM item_extras ORDER BY id ASC');
+
+    const catTrMap = {};
+    for (const tr of catTrans) {
+      if (!catTrMap[tr.category_id]) catTrMap[tr.category_id] = {};
+      catTrMap[tr.category_id][tr.language_code] = { name: tr.name, description: tr.description || '' };
+    }
+    const itemTrMap = {};
+    for (const tr of itemTrans) {
+      if (!itemTrMap[tr.item_id]) itemTrMap[tr.item_id] = {};
+      itemTrMap[tr.item_id][tr.language_code] = {
+        name: tr.name,
+        description: tr.description || '',
+        caution: tr.caution || '',
+      };
+    }
+    const varMap = {};
+    for (const v of variations) {
+      (varMap[v.item_id] = varMap[v.item_id] || []).push({
+        attribute: v.attribute_name,
+        name: v.name,
+        price: Number(v.price),
+      });
+    }
+    const extMap = {};
+    for (const e of extras) {
+      (extMap[e.item_id] = extMap[e.item_id] || []).push({
+        name: e.name,
+        price: Number(e.price),
+      });
+    }
+
+    const itemsByCat = {};
+    for (const item of items) {
+      const tr = itemTrMap[item.id] || {};
+      (itemsByCat[item.category_id] = itemsByCat[item.category_id] || []).push({
+        slug: item.slug,
+        name: tr.en?.name || item.slug,
+        description: tr.en?.description || '',
+        price: Number(item.price),
+        dietary_type: item.dietary_type,
+        is_featured: Boolean(item.is_featured),
+        is_active: Boolean(item.is_active),
+        sort_order: item.sort_order,
+        image_url: item.image_url || null,
+        translations: tr,
+        variations: varMap[item.id] || [],
+        extras: extMap[item.id] || [],
+      });
+    }
+
+    const payload = {
+      categories: categories.map((c) => {
+        const tr = catTrMap[c.id] || {};
+        return {
+          slug: c.slug,
+          name: tr.en?.name || c.slug,
+          description: tr.en?.description || '',
+          sort_order: c.sort_order,
+          is_active: Boolean(c.is_active),
+          image_url: c.image_url || null,
+          translations: tr,
+          items: itemsByCat[c.id] || [],
+        };
+      }),
+    };
+
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', 'attachment; filename="menu-export.json"');
+    res.send(JSON.stringify(payload, null, 2));
+  } catch (err) { next(err); }
+});
+
+router.get('/admin/menu/sample-json', requireAuth, requirePermission('menu.manage'), (_req, res) => {
+  const sample = {
+    categories: [
+      {
+        slug: 'appetizers',
+        name: 'Appetizers',
+        description: 'Crispy starters & street favorites',
+        sort_order: 1,
+        is_active: true,
+        translations: {
+          en: { name: 'Appetizers', description: 'Crispy starters & street favorites' },
+          hi: { name: 'ऐपेटाइज़र', description: 'कुरकुरे स्टार्टर' },
+          pa: { name: 'ਐਪੇਟਾਈਜ਼ਰ', description: 'ਕਰਾਰੇ ਸਟਾਰਟਰ' },
+        },
+        items: [
+          {
+            slug: 'veg-samosa',
+            name: 'Vegetable Samosa (2 pcs)',
+            description: 'Crispy pastry filled with spiced potatoes and peas.',
+            price: 6.99,
+            dietary_type: 'vegan',
+            is_featured: true,
+            is_active: true,
+            sort_order: 1,
+            variations: [],
+            extras: [
+              { name: 'Extra Mint Chutney', price: 1.5 },
+              { name: 'Extra Tamarind Chutney', price: 1.5 },
+            ],
+          },
+        ],
+      },
+      {
+        slug: 'curries',
+        name: 'Signature Curries',
+        description: 'Slow-cooked house curries',
+        sort_order: 2,
+        is_active: true,
+        items: [
+          {
+            slug: 'butter-chicken',
+            name: 'Butter Chicken',
+            description: 'Tandoori chicken simmered in rich tomato cream sauce.',
+            price: 16.99,
+            dietary_type: 'non_veg',
+            is_featured: true,
+            is_active: true,
+            sort_order: 1,
+            variations: [
+              { attribute: 'Spice Level', name: '1 - Mild', price: 0 },
+              { attribute: 'Spice Level', name: '2 - Medium', price: 0 },
+              { attribute: 'Spice Level', name: '3 - Spicy', price: 0 },
+            ],
+            extras: [{ name: 'Side Basmati Rice', price: 3.99 }],
+          },
+        ],
+      },
+    ],
+  };
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', 'attachment; filename="menu-sample.json"');
+  res.send(JSON.stringify(sample, null, 2));
+});
+
+router.post('/admin/menu/import/json', requireAuth, requirePermission('menu.manage'), async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const body = req.body;
+    const rawCategories = Array.isArray(body)
+      ? body
+      : (Array.isArray(body?.categories) ? body.categories : []);
+    const rawTopItems = !Array.isArray(body) && Array.isArray(body?.items) ? body.items : [];
+
+    if (!rawCategories.length && !rawTopItems.length) {
+      return res.status(400).json({ error: 'JSON must include a non-empty "categories" or "items" array.' });
+    }
+
+    await conn.beginTransaction();
+
+    // Cache existing attributes by lowercase name
+    const [existingAttrs] = await conn.query('SELECT id, name FROM item_attributes');
+    const attrCache = new Map(existingAttrs.map((a) => [String(a.name).trim().toLowerCase(), a.id]));
+    async function ensureAttribute(attrName) {
+      const clean = String(attrName || 'Spice Level').trim() || 'Spice Level';
+      const key = clean.toLowerCase();
+      if (attrCache.has(key)) return attrCache.get(key);
+      const [r] = await conn.query('INSERT INTO item_attributes (name, is_active) VALUES (?, 1)', [clean]);
+      attrCache.set(key, r.insertId);
+      return r.insertId;
+    }
+
+    const catIdBySlug = new Map();
+    let categoriesUpserted = 0;
+    let itemsUpserted = 0;
+    let variationsImported = 0;
+    let extrasImported = 0;
+
+    async function upsertCategory(cat) {
+      const enName = String(cat?.translations?.en?.name || cat?.name || cat?.slug || '').trim();
+      if (!enName) return null;
+      const slug = slugify(cat?.slug || enName);
+      if (!slug) return null;
+
+      await conn.query(
+        `INSERT INTO item_categories (slug, image_url, sort_order, is_active)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           image_url = COALESCE(VALUES(image_url), image_url),
+           sort_order = VALUES(sort_order),
+           is_active = VALUES(is_active)`,
+        [slug, cat.image_url || null, Number(cat.sort_order || 0), cat.is_active === false ? 0 : 1]
+      );
+      const [[row]] = await conn.query('SELECT id FROM item_categories WHERE slug = ? LIMIT 1', [slug]);
+      const catId = row.id;
+
+      const translations = { ...(cat.translations || {}) };
+      if (!translations.en || !translations.en.name) {
+        translations.en = { name: enName, description: cat.description || '' };
+      }
+      for (const [code, val] of Object.entries(translations)) {
+        if (!val?.name) continue;
+        await conn.query(
+          `INSERT INTO item_category_translations (category_id, language_code, name, description)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description)`,
+          [catId, code.toLowerCase(), String(val.name).trim(), val.description || null]
+        );
+      }
+
+      catIdBySlug.set(slug, catId);
+      categoriesUpserted++;
+      return catId;
+    }
+
+    async function upsertItem(item, categoryId) {
+      const enName = String(item?.translations?.en?.name || item?.name || item?.slug || '').trim();
+      if (!enName || !categoryId) return;
+      const slug = slugify(item?.slug || enName);
+      if (!slug) return;
+      const diet = ['veg', 'non_veg', 'vegan', 'other'].includes(item.dietary_type) ? item.dietary_type : 'other';
+
+      await conn.query(
+        `INSERT INTO items (category_id, slug, price, dietary_type, image_url, is_featured, is_active, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           category_id = VALUES(category_id),
+           price = VALUES(price),
+           dietary_type = VALUES(dietary_type),
+           image_url = COALESCE(VALUES(image_url), image_url),
+           is_featured = VALUES(is_featured),
+           is_active = VALUES(is_active),
+           sort_order = VALUES(sort_order)`,
+        [
+          categoryId,
+          slug,
+          Number(item.price || 0),
+          diet,
+          item.image_url || null,
+          item.is_featured ? 1 : 0,
+          item.is_active === false ? 0 : 1,
+          Number(item.sort_order || 0),
+        ]
+      );
+      const [[row]] = await conn.query('SELECT id FROM items WHERE slug = ? LIMIT 1', [slug]);
+      const itemId = row.id;
+
+      const translations = { ...(item.translations || {}) };
+      if (!translations.en || !translations.en.name) {
+        translations.en = { name: enName, description: item.description || '', caution: item.caution || '' };
+      }
+      for (const [code, val] of Object.entries(translations)) {
+        if (!val?.name) continue;
+        await conn.query(
+          `INSERT INTO item_translations (item_id, language_code, name, description, caution)
+           VALUES (?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), caution = VALUES(caution)`,
+          [itemId, code.toLowerCase(), String(val.name).trim(), val.description || null, val.caution || null]
+        );
+      }
+
+      if (Array.isArray(item.variations)) {
+        await conn.query('DELETE FROM item_variations WHERE item_id = ?', [itemId]);
+        for (const v of item.variations) {
+          if (!v?.name) continue;
+          const attrId = await ensureAttribute(v.attribute || v.attribute_name || 'Spice Level');
+          await conn.query(
+            'INSERT INTO item_variations (item_id, attribute_id, name, price, is_active) VALUES (?, ?, ?, ?, 1)',
+            [itemId, attrId, String(v.name).trim(), Number(v.price || 0)]
+          );
+          variationsImported++;
+        }
+      }
+
+      if (Array.isArray(item.extras)) {
+        await conn.query('DELETE FROM item_extras WHERE item_id = ?', [itemId]);
+        for (const e of item.extras) {
+          if (!e?.name) continue;
+          await conn.query(
+            'INSERT INTO item_extras (item_id, name, price, is_active) VALUES (?, ?, ?, 1)',
+            [itemId, String(e.name).trim(), Number(e.price || 0)]
+          );
+          extrasImported++;
+        }
+      }
+
+      itemsUpserted++;
+    }
+
+    // 1. Nested categories -> items
+    for (const cat of rawCategories) {
+      const catId = await upsertCategory(cat);
+      if (catId && Array.isArray(cat.items)) {
+        for (const item of cat.items) await upsertItem(item, catId);
+      }
+    }
+
+    // 2. Top-level items referencing category_slug or category name
+    for (const item of rawTopItems) {
+      const catRef = String(item?.category_slug || item?.category || '').trim();
+      if (!catRef) continue;
+      const catSlug = slugify(catRef);
+      let catId = catIdBySlug.get(catSlug);
+      if (!catId) {
+        const [[existing]] = await conn.query('SELECT id FROM item_categories WHERE slug = ? LIMIT 1', [catSlug]);
+        if (existing) {
+          catId = existing.id;
+          catIdBySlug.set(catSlug, catId);
+        } else {
+          catId = await upsertCategory({ slug: catSlug, name: catRef });
+        }
+      }
+      if (catId) await upsertItem(item, catId);
+    }
+
+    await conn.commit();
+    res.json({
+      ok: true,
+      categories_upserted: categoriesUpserted,
+      items_upserted: itemsUpserted,
+      variations_imported: variationsImported,
+      extras_imported: extrasImported,
+    });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    res.status(400).json({ error: err.message || 'JSON menu import failed' });
+  } finally {
+    conn.release();
+  }
+});
+
 module.exports = router;

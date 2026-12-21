@@ -36,7 +36,7 @@ app.use(cookieParser());
 // Stripe webhook MUST receive raw body before express.json()
 app.use('/api/webhooks', express.raw({ type: 'application/json' }), webhookRoutes);
 
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Static assets & persistent uploads

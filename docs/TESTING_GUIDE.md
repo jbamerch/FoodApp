@@ -43,6 +43,7 @@ Sign in as **Admin** and walk through the left sidebar:
   - Create or edit a category with **EN / HI / PA** names.
   - Create or edit an item: upload a JPG/PNG/WebP photo, set price, dietary type (`veg` / `vegan` / `non_veg`), and add extras (`Extra Raita | 2.50`).
   - Click **Export CSV** → downloads `menu-items.csv`.
+  - Click **Sample JSON** → downloads `menu-sample.json`; click **Import JSON** → upload or paste a JSON menu (categories, items, multi-language translations, spice scale / variations, and paid extras) to bulk-upsert the entire menu in one transaction. Click **Export JSON** to back up your live menu anytime.
 - [ ] **Coupons (`/admin/coupons`):** Create `SAVE10` (`percentage`, `10`, min order `10`).
 - [ ] **Offers, Sliders, Time Slots & Kiosks (`/admin/extras`):**
   - Add an **Offer** (`Weekend Special`, `15%`) and confirm it shows on `/`.
