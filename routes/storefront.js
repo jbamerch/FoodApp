@@ -91,7 +91,7 @@ router.get('/menu', async (req, res, next) => {
     );
 
     const [variations] = await db.query(
-      `SELECT v.id, v.item_id, v.attribute_id, v.name, v.price, a.name AS attribute_name
+      `SELECT v.id, v.item_id, v.attribute_id, v.name, v.price, v.display_style, a.name AS attribute_name
        FROM item_variations v
        JOIN item_attributes a ON a.id = v.attribute_id
        WHERE v.is_active = 1

@@ -36,27 +36,23 @@
 
   function getSelectedVariations() {
     const selected = [];
-    const cfg = getConfig();
-    if (cfg.variationStyle === 'dropdown') {
-      modal.querySelectorAll('select[data-var-group]').forEach((sel) => {
-        const opt = sel.options[sel.selectedIndex];
-        if (opt && opt.value) {
-          selected.push({
-            id: Number(opt.value),
-            name: opt.dataset.name,
-            price: Number(opt.dataset.price || 0),
-          });
-        }
-      });
-    } else {
-      modal.querySelectorAll('input[data-var-radio]:checked').forEach((inp) => {
+    modal.querySelectorAll('select[data-var-group]').forEach((sel) => {
+      const opt = sel.options[sel.selectedIndex];
+      if (opt && opt.value) {
         selected.push({
-          id: Number(inp.value),
-          name: inp.dataset.name,
-          price: Number(inp.dataset.price || 0),
+          id: Number(opt.value),
+          name: opt.dataset.name,
+          price: Number(opt.dataset.price || 0),
         });
+      }
+    });
+    modal.querySelectorAll('input[data-var-radio]:checked').forEach((inp) => {
+      selected.push({
+        id: Number(inp.value),
+        name: inp.dataset.name,
+        price: Number(inp.dataset.price || 0),
       });
-    }
+    });
     return selected;
   }
 
@@ -108,20 +104,34 @@
     document.getElementById('modalQty').textContent = '1';
     document.getElementById('modalNotes').value = '';
 
-    // Variations grouped by attribute_name (radio buttons OR dropdown)
+    // Variations grouped by attribute (each group uses its own display_style: radio or dropdown)
     const varWrap = document.getElementById('modalVariations');
     const varList = document.getElementById('modalVariationsList');
     const vars = Array.isArray(item.variations) ? item.variations : [];
     if (vars.length) {
       varWrap.classList.remove('hidden');
-      const groups = {};
+      const groups = [];
+      const groupMap = new Map();
       vars.forEach((v) => {
-        const gName = v.attribute_name || 'Options';
-        (groups[gName] = groups[gName] || []).push(v);
+        const key = v.attribute_id ? `id:${v.attribute_id}` : `name:${v.attribute_name || 'Options'}`;
+        if (!groupMap.has(key)) {
+          const entry = {
+            name: v.attribute_name || 'Options',
+            style: (v.display_style === 'dropdown' || v.display_style === 'radio')
+              ? v.display_style
+              : (cfg.variationStyle || 'radio'),
+            items: [],
+          };
+          groupMap.set(key, entry);
+          groups.push(entry);
+        }
+        groupMap.get(key).items.push(v);
       });
 
-      varList.innerHTML = Object.entries(groups).map(([gName, list], gIdx) => {
-        if (cfg.variationStyle === 'dropdown') {
+      varList.innerHTML = groups.map((group, gIdx) => {
+        const gName = group.name;
+        const list = group.items;
+        if (group.style === 'dropdown') {
           const opts = list.map((v, idx) => {
             const extra = Number(v.price) > 0 ? ` (+${fmt(v.price)})` : '';
             return `<option value="${v.id}" data-name="${v.name}" data-price="${v.price}" ${idx === 0 ? 'selected' : ''}>${v.name}${extra}</option>`;
@@ -206,6 +216,7 @@
       name: state.item.name,
       qty: state.qty,
       variation_id: chosenVars[0]?.id || null,
+      variation_ids: chosenVars.map((v) => v.id),
       variation: chosenVars.length ? chosenVars.map((v) => v.name).join(', ') : null,
       extra_ids: checkedExtras.map((x) => Number(x.value)),
       extras: checkedExtras.map((x) => x.dataset.name),

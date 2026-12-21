@@ -498,6 +498,7 @@ router.get('/admin/menu/export/json', requireAuth, requirePermission('menu.manag
         attribute: v.attribute_name,
         name: v.name,
         price: Number(v.price),
+        display_style: v.display_style === 'dropdown' ? 'dropdown' : 'radio',
       });
     }
     const extMap = {};
@@ -734,9 +735,10 @@ router.post('/admin/menu/import/json', requireAuth, requirePermission('menu.mana
         for (const v of item.variations) {
           if (!v?.name) continue;
           const attrId = await ensureAttribute(v.attribute || v.attribute_name || 'Spice Level');
+          const displayStyle = v.display_style === 'dropdown' ? 'dropdown' : 'radio';
           await conn.query(
-            'INSERT INTO item_variations (item_id, attribute_id, name, price, is_active) VALUES (?, ?, ?, ?, 1)',
-            [itemId, attrId, String(v.name).trim(), Number(v.price || 0)]
+            'INSERT INTO item_variations (item_id, attribute_id, name, price, display_style, is_active) VALUES (?, ?, ?, ?, ?, 1)',
+            [itemId, attrId, String(v.name).trim(), Number(v.price || 0), displayStyle]
           );
           variationsImported++;
         }

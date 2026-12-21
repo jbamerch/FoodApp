@@ -439,6 +439,8 @@ router.post('/attributes', requirePermission('menu.manage'), async (req, res, ne
   try {
     const name = String(req.body.name || '').trim();
     if (!name) return res.status(400).json({ error: 'Attribute name is required' });
+    const [[existing]] = await db.query('SELECT * FROM item_attributes WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
+    if (existing) return res.json({ attribute: existing });
     const [result] = await db.query('INSERT INTO item_attributes (name, is_active) VALUES (?, 1)', [name]);
     res.status(201).json({ attribute: { id: result.insertId, name, is_active: 1 } });
   } catch (err) {
@@ -559,9 +561,10 @@ router.post('/items', requirePermission('menu.manage'), async (req, res, next) =
     if (Array.isArray(req.body.variations)) {
       for (const v of req.body.variations) {
         if (!v?.name || !v?.attribute_id) continue;
+        const displayStyle = v.display_style === 'dropdown' ? 'dropdown' : 'radio';
         await conn.query(
-          'INSERT INTO item_variations (item_id, attribute_id, name, price, is_active) VALUES (?, ?, ?, ?, 1)',
-          [itemId, Number(v.attribute_id), String(v.name).trim(), Number(v.price || 0)]
+          'INSERT INTO item_variations (item_id, attribute_id, name, price, display_style, is_active) VALUES (?, ?, ?, ?, ?, 1)',
+          [itemId, Number(v.attribute_id), String(v.name).trim(), Number(v.price || 0), displayStyle]
         );
       }
     }
@@ -628,9 +631,10 @@ router.put('/items/:id', requirePermission('menu.manage'), async (req, res, next
       await conn.query('DELETE FROM item_variations WHERE item_id = ?', [id]);
       for (const v of req.body.variations) {
         if (!v?.name || !v?.attribute_id) continue;
+        const displayStyle = v.display_style === 'dropdown' ? 'dropdown' : 'radio';
         await conn.query(
-          'INSERT INTO item_variations (item_id, attribute_id, name, price, is_active) VALUES (?, ?, ?, ?, 1)',
-          [id, Number(v.attribute_id), String(v.name).trim(), Number(v.price || 0)]
+          'INSERT INTO item_variations (item_id, attribute_id, name, price, display_style, is_active) VALUES (?, ?, ?, ?, ?, 1)',
+          [id, Number(v.attribute_id), String(v.name).trim(), Number(v.price || 0), displayStyle]
         );
       }
     }

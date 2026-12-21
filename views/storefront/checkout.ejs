@@ -284,6 +284,7 @@
         item_id: c.item_id,
         qty: c.qty,
         variation_id: c.variation_id || null,
+        variation_ids: Array.isArray(c.variation_ids) ? c.variation_ids : (c.variation_id ? [c.variation_id] : []),
         extra_ids: c.extra_ids || [],
         notes: c.notes || '',
       })),

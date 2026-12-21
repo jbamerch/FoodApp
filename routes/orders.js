@@ -117,11 +117,18 @@ router.post('/orders', async (req, res, next) => {
 
       let unitPrice = Number(dbItem.effective_price);
       const chosenVars = [];
-      if (ri.variation_id && varMap.has(Number(ri.variation_id))) {
-        const v = varMap.get(Number(ri.variation_id));
-        if (v.item_id === dbItem.id) {
+      const rawVarIds = [
+        ...(Array.isArray(ri.variation_ids) ? ri.variation_ids : []),
+        ...(ri.variation_id ? [ri.variation_id] : []),
+      ];
+      const uniqueVarIds = [...new Set(rawVarIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))];
+      const seenAttrIds = new Set();
+      for (const vid of uniqueVarIds) {
+        const v = varMap.get(vid);
+        if (v && v.item_id === dbItem.id && !seenAttrIds.has(v.attribute_id)) {
+          seenAttrIds.add(v.attribute_id);
           unitPrice += Number(v.price);
-          chosenVars.push({ id: v.id, name: v.name, price: Number(v.price) });
+          chosenVars.push({ id: v.id, attribute_id: v.attribute_id, name: v.name, price: Number(v.price) });
         }
       }
 
