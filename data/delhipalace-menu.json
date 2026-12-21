@@ -1,0 +1,2195 @@
+{
+  "categories": [
+    {
+      "slug": "appetizers",
+      "name": "Appetizers",
+      "description": "",
+      "sort_order": 1,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "vegetable-samosa",
+          "name": "Vegetable Samosa",
+          "description": "Deep fried crisp pastries stuffed with mildly spiced potatoes and green peas.",
+          "price": 3.75,
+          "dietary_type": "vegan",
+          "is_featured": true,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "vegetable-pakora",
+          "name": "Vegetable Pakora",
+          "description": "Vegetable dipped in a spicy batter and deep fried to make fabulous fritters.",
+          "price": 3.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "special-vegetable-samosa",
+          "name": "Special Vegetable Samosa",
+          "description": "Samosa chat including chick peas, onions, tomatoes & tamarind sauce.",
+          "price": 6.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "paneer-pakora",
+          "name": "Paneer Pakora",
+          "description": "Homemade cheese cubes lightly spiced and batter fried.",
+          "price": 4.75,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "assorted-vegetable-platter",
+          "name": "Assorted Vegetable Platter",
+          "description": "A sampling of vegetarian appetizers.",
+          "price": 5.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 5,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "aloo-tikki",
+          "name": "Aloo Tikki",
+          "description": "Mildly spiced minced deep fried potatoes.",
+          "price": 3.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 6,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "chicken-tikka-appetizer",
+          "name": "Chicken Tikka (Appetizer)",
+          "description": "Boneless chicken pieces marinated in spices, yogurt & cooked in clay oven.",
+          "price": 7.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 7,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "papardam",
+          "name": "Papardam",
+          "description": "Crisp spicy lentil wafer.",
+          "price": 2.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 8,
+          "variations": [],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "soups",
+      "name": "Soups",
+      "description": "",
+      "sort_order": 2,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "dal-soup",
+          "name": "Dal Soup",
+          "description": "Deliciously mild lentil soup.",
+          "price": 2.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "vegetarian-specialties",
+      "name": "Vegetarian Specialties",
+      "description": "* (V) can be prepared as vegan dish.",
+      "sort_order": 3,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "aloo-gobhi-v",
+          "name": "Aloo Gobhi (V)",
+          "description": "Potatoes and cauliflower cooked with spices.",
+          "price": 10.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "aloo-matar-v",
+          "name": "Aloo Matar (V)",
+          "description": "Peas and potatoes combination blended with aromatic spices.",
+          "price": 10.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "aloo-vindaloo-v",
+          "name": "Aloo Vindaloo (V)",
+          "description": "Potatoes cooked in a tangy hot sauce.",
+          "price": 10.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "channa-masala-v",
+          "name": "Channa Masala (V)",
+          "description": "Garbanzo beans cooked with onion, garlic, ginger and spices.",
+          "price": 10.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "dal-tarka-v",
+          "name": "Dal Tarka (V)",
+          "description": "Creamed lentils prepared with butter, cream and touch of spices.",
+          "price": 10.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 5,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "mixed-vegetables-v",
+          "name": "Mixed Vegetables (V)",
+          "description": "Fresh vegetables blended with spices with a touch of curry sauce.",
+          "price": 10.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 6,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "mushroom-matar-v",
+          "name": "Mushroom Matar (V)",
+          "description": "Tender mushroom and green peas cooked with tomato sauce.",
+          "price": 10.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 7,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "vegetable-jalfrezi-v",
+          "name": "Vegetable Jalfrezi (V)",
+          "description": "Fresh vegetables cooked with green peppers, tomatoes and onions.",
+          "price": 10.99,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 8,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "matar-paneer",
+          "name": "Matar Paneer",
+          "description": "Fresh mild cheese gently cooked with tender green peas and spices.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 9,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "saag-paneer",
+          "name": "Saag Paneer",
+          "description": "Homemade cheese cubes cooked in spinach and cream.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": true,
+          "is_active": true,
+          "sort_order": 10,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "saag-choley",
+          "name": "Saag Choley",
+          "description": "Chick peas and spinach cooked in tomato and cream sauce.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 11,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "aloo-saag",
+          "name": "Aloo Saag",
+          "description": "Potato cubes cooked in spinach and cream.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 12,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "nav-ratan-korma",
+          "name": "Nav Ratan Korma",
+          "description": "Gentle blend of mixed vegetables, cashews and light cream with cashews and raisins.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 13,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "paneer-makhani",
+          "name": "Paneer Makhani",
+          "description": "Homemade cheese cubes cooked in tomato and cream sauce with cashews and raisins.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 14,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "malai-kofta",
+          "name": "Malai Kofta",
+          "description": "Mixed vegetable balls cooked in an onion and tomato sauce.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 15,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "bhartha-v",
+          "name": "Bhartha (V)",
+          "description": "Eggplant cooked with vegetables and mild spices.",
+          "price": 12.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 16,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "saag-mushroom",
+          "name": "Saag Mushroom",
+          "description": "Tender mushrooms cooked with spinach and cream sauce.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 17,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "shahi-paneer",
+          "name": "Shahi Paneer",
+          "description": "Grated homemade cheese cooked with tomatoes and cream sauce.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 18,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "paneer-chilli",
+          "name": "Paneer Chilli",
+          "description": "Homemade cheese cubes cooked in tomatoes, bell pepper & onion, spicy.",
+          "price": 12.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 19,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "chicken-specialties",
+      "name": "Chicken Specialties",
+      "description": "",
+      "sort_order": 4,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "chicken-curry",
+          "name": "Chicken Curry",
+          "description": "Mildly spiced with lots of sauce.",
+          "price": 11.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-jalfrezi",
+          "name": "Chicken Jalfrezi",
+          "description": "Tender chicken cooked with green peppers, tomatoes and onions.",
+          "price": 11.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-shahi-korma",
+          "name": "Chicken Shahi Korma",
+          "description": "Succulent chicken pieces and cheese cubes gently simmered with nuts and raisins.",
+          "price": 12.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-tikka-masala",
+          "name": "Chicken Tikka Masala",
+          "description": "Lightly broiled chicken cooked in savory tomato, onion and butter sauce.",
+          "price": 12.49,
+          "dietary_type": "non_veg",
+          "is_featured": true,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-makhani",
+          "name": "Chicken Makhani",
+          "description": "Specially cooked marinated chicken pieces smothered with onions, tomatoes, butter and cream sauce with nuts and raisins.",
+          "price": 12.49,
+          "dietary_type": "non_veg",
+          "is_featured": true,
+          "is_active": true,
+          "sort_order": 5,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-vindaloo",
+          "name": "Chicken Vindaloo",
+          "description": "Chicken pieces and potatoes cooked in tangy hot sauce.",
+          "price": 11.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 6,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-saag",
+          "name": "Chicken Saag",
+          "description": "Chicken pieces cooked with lightly spiced spinach and cream.",
+          "price": 11.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 7,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-dal",
+          "name": "Chicken Dal",
+          "description": "Tender chicken pieces delicately blended with lightly creamed spiced lentils.",
+          "price": 10.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 8,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-matar",
+          "name": "Chicken Matar",
+          "description": "Tender chicken pieces cooked with green peas and spices.",
+          "price": 11.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 9,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-mushroom",
+          "name": "Chicken Mushroom",
+          "description": "Tender chicken pieces cooked with mushrooms.",
+          "price": 11.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 10,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "sabaz-chicken",
+          "name": "Sabaz Chicken",
+          "description": "Tender chicken pieces cooked with mildly spiced fresh vegetables.",
+          "price": 11.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 11,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-choley",
+          "name": "Chicken Choley",
+          "description": "Tender chicken cooked with garbanzo beans and spices.",
+          "price": 11.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 12,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-tikka-saag",
+          "name": "Chicken Tikka Saag",
+          "description": "Boneless marinated chicken cooked with spinach, cream and tomato sauce.",
+          "price": 12.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 13,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chilli-chicken",
+          "name": "Chilli Chicken",
+          "description": "Made with hot chili sauce.",
+          "price": 12.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 14,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "ginger-chicken",
+          "name": "Ginger Chicken",
+          "description": "Boneless chicken cooked with touch of yogurt, ginger, bell pepper, garlic and spices.",
+          "price": 12.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 15,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "tikka-bhartha",
+          "name": "Tikka Bhartha",
+          "description": "Marinated chicken tikka cooked with mildly spiced eggplant.",
+          "price": 12.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 16,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "lamb-specialties",
+      "name": "Lamb Specialties",
+      "description": "",
+      "sort_order": 5,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "lamb-curry",
+          "name": "Lamb Curry",
+          "description": "Lamb simmered in thick curry sauce.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-do-piaza",
+          "name": "Lamb Do Piaza",
+          "description": "Lamb smothered with tomatoes, onions, peppers and spices.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-korma",
+          "name": "Lamb Korma",
+          "description": "Lamb blended with cream, cashews and raisins.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-saag",
+          "name": "Lamb Saag",
+          "description": "Lamb cooked with lightly spiced spinach and cream.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-vindaloo",
+          "name": "Lamb Vindaloo",
+          "description": "Lamb simmered with potatoes cooked in tangy hot sauce.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 5,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-rogan-josh",
+          "name": "Lamb Rogan Josh",
+          "description": "Lamb cooked in tomato sauce with a touch of yogurt.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": true,
+          "is_active": true,
+          "sort_order": 6,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-mushroom",
+          "name": "Lamb Mushroom",
+          "description": "Lamb cooked with mushrooms.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 7,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-dal",
+          "name": "Lamb Dal",
+          "description": "Tender lamb cooked with lightly spiced lentils.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 8,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-sabji",
+          "name": "Lamb Sabji",
+          "description": "Lamb curry with fresh mixed vegetables.",
+          "price": 13.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 9,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "goat-specialties",
+      "name": "Goat Specialties",
+      "description": "",
+      "sort_order": 6,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "goat-curry",
+          "name": "Goat Curry",
+          "description": "Goat meat with bones, cooked with spices and served with one naan & rice.",
+          "price": 14.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "goat-biryani",
+          "name": "Goat Biryani",
+          "description": "Basmati rice cooked with goat meat with bones & spices with cashews and raisins.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "tandoori-specialties",
+      "name": "Tandoori Specialties",
+      "description": "",
+      "sort_order": 7,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "chicken-tandoori",
+          "name": "Chicken Tandoori",
+          "description": "Half chicken marinated in yogurt, mild spices and herbs.",
+          "price": 12.99,
+          "dietary_type": "non_veg",
+          "is_featured": true,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-tikka",
+          "name": "Chicken Tikka",
+          "description": "Boneless marinated chicken pieces.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "seekh-kebab",
+          "name": "Seekh Kebab",
+          "description": "Grilled chicken cooked on skewers in clay oven with spices.",
+          "price": 14.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "shrimp-fish-specialties",
+      "name": "Shrimp & Fish Specialties",
+      "description": "",
+      "sort_order": 8,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "shrimp-or-fish-curry",
+          "name": "Shrimp or Fish Curry",
+          "description": "Cooked in traditional curry sauce.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [
+            {
+              "attribute": "Choice of Protein",
+              "name": "Shrimp",
+              "price": 0
+            },
+            {
+              "attribute": "Choice of Protein",
+              "name": "Fish",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "shrimp-or-fish-vindaloo",
+          "name": "Shrimp or Fish Vindaloo",
+          "description": "Cooked with potatoes in tangy hot sauce.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [
+            {
+              "attribute": "Choice of Protein",
+              "name": "Shrimp",
+              "price": 0
+            },
+            {
+              "attribute": "Choice of Protein",
+              "name": "Fish",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "shrimp-or-fish-saag",
+          "name": "Shrimp or Fish Saag",
+          "description": "Cooked with spinach in light cream sauce.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [
+            {
+              "attribute": "Choice of Protein",
+              "name": "Shrimp",
+              "price": 0
+            },
+            {
+              "attribute": "Choice of Protein",
+              "name": "Fish",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "shrimp-or-fish-masala",
+          "name": "Shrimp or Fish Masala",
+          "description": "Cooked with tomato sauce, cream & mixture of spices.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [
+            {
+              "attribute": "Choice of Protein",
+              "name": "Shrimp",
+              "price": 0
+            },
+            {
+              "attribute": "Choice of Protein",
+              "name": "Fish",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "shrimp-or-fish-do-piaza",
+          "name": "Shrimp or Fish Do Piaza",
+          "description": "Smothered with onions, garlic, ginger, bell pepper and spices.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 5,
+          "variations": [
+            {
+              "attribute": "Choice of Protein",
+              "name": "Shrimp",
+              "price": 0
+            },
+            {
+              "attribute": "Choice of Protein",
+              "name": "Fish",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "shrimp-or-fish-sabji",
+          "name": "Shrimp or Fish Sabji",
+          "description": "Cooked with fresh vegetables in tomato and curry sauce.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 6,
+          "variations": [
+            {
+              "attribute": "Choice of Protein",
+              "name": "Shrimp",
+              "price": 0
+            },
+            {
+              "attribute": "Choice of Protein",
+              "name": "Fish",
+              "price": 0
+            }
+          ],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "rice-specialties",
+      "name": "Rice Specialties",
+      "description": "Contains cashews and raisins.",
+      "sort_order": 9,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "vegetable-biryani",
+          "name": "Vegetable Biryani",
+          "description": "Special rice blended with garden vegetables and cashews and raisins.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "saag-biryani",
+          "name": "Saag Biryani",
+          "description": "Basmati rice cooked with spinach.",
+          "price": 11.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "chicken-biryani",
+          "name": "Chicken Biryani",
+          "description": "Basmati rice cooked with tender chunks of chicken and fresh peas and cashews.",
+          "price": 12.99,
+          "dietary_type": "non_veg",
+          "is_featured": true,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "lamb-biryani",
+          "name": "Lamb Biryani",
+          "description": "Basmati rice cooked with lamb cubes and fresh peas and cashews.",
+          "price": 13.99,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "shrimp-biryani",
+          "name": "Shrimp Biryani",
+          "description": "Basmati rice cooked with shrimp and fresh peas and nuts.",
+          "price": 14.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 5,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        },
+        {
+          "slug": "combo-biryani",
+          "name": "Combo Biryani",
+          "description": "Basmati rice cooked with chicken, lamb, shrimp and fresh vegetables.",
+          "price": 15.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 6,
+          "variations": [
+            {
+              "attribute": "Spice Level",
+              "name": "Mild",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Medium",
+              "price": 0
+            },
+            {
+              "attribute": "Spice Level",
+              "name": "Spicy",
+              "price": 0
+            }
+          ],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "breads",
+      "name": "Breads",
+      "description": "",
+      "sort_order": 10,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "nan",
+          "name": "Nan",
+          "description": "Traditional Indian style bread.",
+          "price": 2.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "roti",
+          "name": "Roti",
+          "description": "Traditional flat whole wheat bread.",
+          "price": 2.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "plain-paratha",
+          "name": "Plain Paratha",
+          "description": "Multi-layered whole wheat bread.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "aloo-paratha",
+          "name": "Aloo Paratha",
+          "description": "Multi-layered whole wheat bread stuffed with potatoes.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "bhatura",
+          "name": "Bhatura",
+          "description": "Crispy layered fried bread.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 5,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "paneer-bhatura",
+          "name": "Paneer Bhatura",
+          "description": "Crispy layered fried bread stuffed with homemade cheese.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 6,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "aloo-naan",
+          "name": "Aloo Naan",
+          "description": "Naan stuffed with lightly spiced potatoes",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 7,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "onion-naan",
+          "name": "Onion Naan",
+          "description": "Onion stuffed bread.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 8,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "garlic-naan",
+          "name": "Garlic Naan",
+          "description": "Garlic stuffed naan.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": true,
+          "is_active": true,
+          "sort_order": 9,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "chicken-naan",
+          "name": "Chicken Naan",
+          "description": "Naan stuffed with chicken.",
+          "price": 3.49,
+          "dietary_type": "non_veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 10,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "paneer-naan",
+          "name": "Paneer Naan",
+          "description": "Naan stuffed with homemade cheese lightly seasoned.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 11,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "kashmiri-naan",
+          "name": "Kashmiri Naan",
+          "description": "Naan stuffed with coconut, cashews and raisins.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 12,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "hot-n-spicy-naan",
+          "name": "Hot n Spicy Naan",
+          "description": "Naan stuffed with green chillies and red peppers - HOT.",
+          "price": 3.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 13,
+          "variations": [],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "side-dishes",
+      "name": "Side Dishes",
+      "description": "",
+      "sort_order": 11,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "raita",
+          "name": "Raita",
+          "description": "A tangy mixture of potatoes, cucumbers and tomatoes in fresh homemade yogurt.",
+          "price": 2.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "hot-pickle",
+          "name": "Hot Pickle",
+          "description": "Achar",
+          "price": 2.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "rice",
+          "name": "Rice",
+          "description": "",
+          "price": 2.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "house-salad",
+          "name": "House Salad",
+          "description": "Freshly made tossed salad with herbs and lemon.",
+          "price": 3.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "desserts",
+      "name": "Desserts",
+      "description": "",
+      "sort_order": 12,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "gulab-jamun",
+          "name": "Gulab Jamun",
+          "description": "Fried cheese balls soaked in honey syrup served warm - 2pcs.",
+          "price": 3.59,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "kheer",
+          "name": "Kheer",
+          "description": "Indian style rice pudding served cool with pistachios.",
+          "price": 3.59,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [],
+          "extras": []
+        }
+      ]
+    },
+    {
+      "slug": "beverages",
+      "name": "Beverages",
+      "description": "",
+      "sort_order": 13,
+      "is_active": true,
+      "items": [
+        {
+          "slug": "mango-lassi",
+          "name": "Mango Lassi",
+          "description": "Chilled drink with sweet mangoes blended together with yogurt.",
+          "price": 2.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 1,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "mango-juice",
+          "name": "Mango Juice",
+          "description": "Mangoes blended with touch of rose water.",
+          "price": 2.49,
+          "dietary_type": "vegan",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 2,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "mango-milk-shake",
+          "name": "Mango Milk Shake",
+          "description": "Chilled sweet mangoes blended with milk.",
+          "price": 2.49,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 3,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "special-chai-tea",
+          "name": "Special Chai (Tea)",
+          "description": "Brewed tea with mixture of Indian spices and herbs.",
+          "price": 1.99,
+          "dietary_type": "veg",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 4,
+          "variations": [],
+          "extras": []
+        },
+        {
+          "slug": "soft-drinks-milk-coffee",
+          "name": "Soft Drinks, Milk, Coffee",
+          "description": "",
+          "price": 1.99,
+          "dietary_type": "other",
+          "is_featured": false,
+          "is_active": true,
+          "sort_order": 5,
+          "variations": [],
+          "extras": []
+        }
+      ]
+    }
+  ]
+}
