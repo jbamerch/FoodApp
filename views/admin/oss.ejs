@@ -1,8 +1,16 @@
 <%- include('../partials/head') %>
 <main class="min-h-screen bg-brand-navy p-8">
-  <div class="flex items-center justify-between mb-8">
+  <div class="flex items-center justify-between mb-8 gap-4">
     <h1 class="text-4xl font-extrabold text-brand-gold">Order Status</h1>
-    <a href="/admin" class="text-xs text-slate-400 hover:text-white">Back to Admin</a>
+    <div class="flex items-center gap-3">
+      <button type="button" id="adminThemeToggle" aria-label="Toggle light or dark theme"
+        class="inline-flex items-center gap-1.5 rounded-full border text-xs font-semibold h-9 px-3.5 transition hover:opacity-80"
+        style="border-color: var(--fk-border); background: var(--fk-surface); color: var(--fk-heading);">
+        <span id="adminThemeIcon">🌙</span>
+        <span id="adminThemeLabel">Dark</span>
+      </button>
+      <a href="/admin" class="text-xs text-slate-400 hover:underline">Back to Admin</a>
+    </div>
   </div>
   <div class="grid gap-8 md:grid-cols-2">
     <section class="rounded-3xl bg-brand-surface border border-slate-800 p-6">
@@ -30,5 +38,25 @@
   const es = new EventSource('/api/admin/events');
   es.addEventListener('order.created', loadOss);
   es.addEventListener('order.updated', loadOss);
+
+  (function () {
+    const btn = document.getElementById('adminThemeToggle');
+    if (!btn) return;
+    const icon = document.getElementById('adminThemeIcon');
+    const label = document.getElementById('adminThemeLabel');
+    function sync(theme) {
+      const isDark = theme === 'dark';
+      if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+      btn.title = isDark ? 'Switch to Light theme' : 'Switch to Dark theme';
+    }
+    sync(document.documentElement.dataset.adminTheme || 'light');
+    btn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.adminTheme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.adminTheme = next;
+      try { localStorage.setItem('foodapp_admin_theme', next); } catch {}
+      sync(next);
+    });
+  })();
 </script>
 <%- include('../partials/footer') %>

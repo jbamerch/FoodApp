@@ -1,22 +1,37 @@
+<% const isAdminPage = typeof activeNav !== 'undefined'; %>
 <!DOCTYPE html>
 <html lang="<%= lang %>" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><%= typeof pageTitle !== 'undefined' ? pageTitle : (site && site.brand_name ? site.brand_name : t('app_name')) %></title>
-  <meta name="theme-color" content="<%= site?.color_primary || '#D4AF37' %>" />
+  <meta name="theme-color" content="<%= isAdminPage ? '#2563EB' : (site?.color_primary || '#D4AF37') %>" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+  <% if (isAdminPage) { %>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('foodapp_admin_theme');
+          document.documentElement.dataset.adminTheme = (t === 'dark') ? 'dark' : 'light';
+        } catch (e) {
+          document.documentElement.dataset.adminTheme = 'light';
+        }
+      })();
+    </script>
+  <% } %>
   <link rel="stylesheet" href="/css/tailwind.css" />
-  <style>
-    :root {
-      --fk-primary: <%= site?.color_primary || '#D4AF37' %>;
-      --fk-primary-dark: <%= site?.color_primary_dark || '#B08D1F' %>;
-      --fk-primary-light: <%= site?.color_primary_light || '#2A2512' %>;
-    }
-  </style>
+  <% if (!isAdminPage) { %>
+    <style>
+      :root {
+        --fk-primary: <%= site?.color_primary || '#D4AF37' %>;
+        --fk-primary-dark: <%= site?.color_primary_dark || '#B08D1F' %>;
+        --fk-primary-light: <%= site?.color_primary_light || '#2A2512' %>;
+      }
+    </style>
+  <% } %>
 </head>
-<body data-layout="<%= site?.theme_layout || 'royal' %>" class="min-h-screen flex flex-col">
+<body <%= isAdminPage ? '' : `data-layout="${site?.theme_layout || 'royal'}"` %> class="min-h-screen flex flex-col<%= isAdminPage ? ' is-admin' : '' %><%= (isAdminPage && activeNav === 'oss') ? ' is-admin-oss' : '' %>">

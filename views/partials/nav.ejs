@@ -1,4 +1,5 @@
-<% const showBranchSwitcher = (typeof activeNav === 'undefined') && Array.isArray(activeBranches) && activeBranches.length > 1; %>
+<% const isAdminPage = typeof activeNav !== 'undefined'; %>
+<% const showBranchSwitcher = !isAdminPage && Array.isArray(activeBranches) && activeBranches.length > 1; %>
 <% const isCurrentFav = showBranchSwitcher && activeBranch && Number(activeBranch.id) === Number(favoriteBranchId); %>
 <header class="site-header sticky top-0 z-40 shadow-sm">
   <div class="max-w-7xl mx-auto px-4 h-[72px] flex items-center justify-between gap-4">
@@ -64,10 +65,19 @@
         </div>
       <% } %>
 
-      <a href="/menu" class="hidden sm:inline-flex items-center gap-1.5 rounded-full text-xs font-semibold h-9 px-3.5 transition border" style="border-color: var(--fk-border); color: var(--fk-heading);">
-        <span>🛍</span>
-        <span id="navCartTotal">$0.00</span>
-      </a>
+      <% if (isAdminPage) { %>
+        <button type="button" id="adminThemeToggle" aria-label="Toggle light or dark theme"
+          class="inline-flex items-center gap-1.5 rounded-full border text-xs font-semibold h-9 px-3.5 transition hover:opacity-80"
+          style="border-color: var(--fk-border); background: var(--fk-bg); color: var(--fk-heading);">
+          <span id="adminThemeIcon">🌙</span>
+          <span id="adminThemeLabel" class="hidden sm:inline">Dark</span>
+        </button>
+      <% } else { %>
+        <a href="/menu" class="hidden sm:inline-flex items-center gap-1.5 rounded-full text-xs font-semibold h-9 px-3.5 transition border" style="border-color: var(--fk-border); color: var(--fk-heading);">
+          <span>🛍</span>
+          <span id="navCartTotal">$0.00</span>
+        </a>
+      <% } %>
 
       <% if (user) { %>
         <a href="<%= user.role_name === 'customer' ? '/account' : '/admin' %>" class="fk-btn-primary text-xs h-9 px-4 py-0">
@@ -162,6 +172,26 @@
           syncFavUI(currentId);
         }
       });
+    });
+  })();
+
+  (function () {
+    const btn = document.getElementById('adminThemeToggle');
+    if (!btn) return;
+    const icon = document.getElementById('adminThemeIcon');
+    const label = document.getElementById('adminThemeLabel');
+    function sync(theme) {
+      const isDark = theme === 'dark';
+      if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+      if (label) label.textContent = isDark ? 'Light' : 'Dark';
+      btn.title = isDark ? 'Switch to Light theme' : 'Switch to Dark theme';
+    }
+    sync(document.documentElement.dataset.adminTheme || 'light');
+    btn.addEventListener('click', () => {
+      const next = document.documentElement.dataset.adminTheme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.adminTheme = next;
+      try { localStorage.setItem('foodapp_admin_theme', next); } catch {}
+      sync(next);
     });
   })();
 </script>
