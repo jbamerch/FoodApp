@@ -3,6 +3,8 @@
 
 <% const layout = site?.theme_layout || 'royal'; %>
 <% const heroImg = site?.hero_image_url || ''; %>
+<% const circleImg = site?.hero_circle_image_url || site?.hero_image_url || ''; %>
+<% const circleZoom = Math.min(180, Math.max(100, parseInt(site?.hero_circle_zoom || '100', 10) || 100)); %>
 <% const animOn = site?.hero_animations_enabled !== '0'; %>
 <% const showCommitment = site?.commitment_enabled !== '0'; %>
 <% const commitmentBoxes = [1, 2, 3, 4].map((n) => ({
@@ -73,24 +75,30 @@
           <div class="relative w-[270px] h-[270px] sm:w-[360px] sm:h-[360px] lg:w-[400px] lg:h-[400px]">
             <div class="absolute inset-[-22px] sm:inset-[-30px] border-2 border-dashed rounded-full <%= animOn ? 'fk-spin-slow' : '' %>" style="border-color: rgba(212,175,55,0.28);"></div>
             <div class="relative w-full h-full rounded-full overflow-hidden border-8 shadow-[0_0_80px_rgba(0,0,0,0.55)] z-10 flex items-center justify-center" style="border-color: #0B2136; background: linear-gradient(135deg, #172B41 0%, #0B2136 100%);">
-              <% if (heroImg) { %>
-                <img src="<%= heroImg %>" alt="<%= site?.brand_name || t('app_name') %>" class="w-full h-full object-cover" />
+              <% if (circleImg) { %>
+                <img src="<%= circleImg %>" alt="<%= site?.brand_name || t('app_name') %>" class="w-full h-full object-cover object-center" style="transform: scale(<%= (circleZoom / 100).toFixed(2) %>);" />
               <% } else { %>
                 <span class="text-8xl sm:text-9xl select-none">🍛</span>
               <% } %>
             </div>
 
-            <!-- Floating Glassmorphic Featured Dish Card -->
-            <div id="heroFloatCard" class="absolute -bottom-5 -left-2 sm:-left-6 glass-surface p-3.5 sm:p-4 rounded-2xl shadow-2xl z-20 flex items-center gap-3.5 <%= animOn ? 'fk-float-card' : '' %>">
-              <div id="heroFloatImgWrap" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden shrink-0 flex items-center justify-center" style="background: rgba(212,175,55,0.15);">
-                <span class="text-2xl">🍲</span>
-              </div>
-              <div class="text-left min-w-[120px]">
-                <h4 id="heroFloatName" class="text-white font-bold text-xs sm:text-sm">Butter Chicken</h4>
-                <div class="fk-text-primary text-[10px] tracking-wider my-0.5">★★★★★</div>
-                <span id="heroFloatPrice" class="fk-text-primary font-bold text-xs sm:text-sm">$16.99</span>
-              </div>
-            </div>
+            <% if (typeof heroDish !== 'undefined' && heroDish) { %>
+              <!-- Floating Glassmorphic Featured Dish Card (server-picked on every page refresh) -->
+              <a href="/menu" id="heroFloatCard" class="absolute -bottom-5 -left-2 sm:-left-6 glass-surface p-3.5 sm:p-4 rounded-2xl shadow-2xl z-20 flex items-center gap-3.5 hover:scale-105 transition-transform <%= animOn ? 'fk-float-card' : '' %>">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/15" style="background: rgba(212,175,55,0.15);">
+                  <% if (heroDish.image_url) { %>
+                    <img src="<%= heroDish.image_url %>" alt="<%= heroDish.name %>" class="w-full h-full object-cover object-center" />
+                  <% } else { %>
+                    <span class="text-2xl">🍲</span>
+                  <% } %>
+                </div>
+                <div class="text-left min-w-[120px]">
+                  <h4 class="text-white font-bold text-xs sm:text-sm"><%= heroDish.name %></h4>
+                  <div class="fk-text-primary text-[10px] tracking-wider my-0.5">★★★★★</div>
+                  <span class="fk-text-primary font-bold text-xs sm:text-sm">$<%= Number(heroDish.price || 0).toFixed(2) %></span>
+                </div>
+              </a>
+            <% } %>
 
             <% if (animOn) { %>
               <div class="absolute top-12 -right-5 sm:-right-8 floating-ingredient text-3xl sm:text-4xl" style="animation-duration: 8s">🍅</div>
@@ -270,19 +278,6 @@
 
     const featured = items.filter(i => i.is_featured).slice(0, 8);
     const list = featured.length ? featured : items.slice(0, 8);
-
-    // Populate floating featured dish card on Royal layout hero
-    const topDish = list[0];
-    if (topDish) {
-      const fn = document.getElementById('heroFloatName');
-      const fp = document.getElementById('heroFloatPrice');
-      const fw = document.getElementById('heroFloatImgWrap');
-      if (fn) fn.textContent = topDish.name;
-      if (fp) fp.textContent = fmt(topDish.price);
-      if (fw && topDish.image_url) {
-        fw.innerHTML = `<img src="${topDish.image_url}" alt="${topDish.name}" class="w-full h-full object-cover" />`;
-      }
-    }
 
     document.getElementById('homeFeatured').innerHTML = list.map(i => `
       <a href="/menu" class="fk-card overflow-hidden flex flex-col transition group hover:opacity-95">

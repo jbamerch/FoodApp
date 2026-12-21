@@ -6,12 +6,54 @@ const { getEnabledProviders } = require('../services/paymentService');
 const router = express.Router();
 
 // --- Storefront (Pickup Only) ---
-router.get('/', async (_req, res, next) => {
+router.get('/', async (req, res, next) => {
   try {
     const [branches] = await db.query(
       'SELECT id, name, slug, address, city, phone FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY id ASC'
     ).catch(() => [[]]);
-    res.render('storefront/home', { branches, pageTitle: res.locals.t('app_name') });
+
+    let heroDish = null;
+    try {
+      const site = res.locals.site || {};
+      const lang = req.lang || 'en';
+      const selectedIds = String(site.hero_featured_item_ids || '')
+        .split(',')
+        .map((s) => parseInt(s.trim(), 10))
+        .filter((n) => Number.isInteger(n) && n > 0);
+
+      let pool = [];
+      if (selectedIds.length) {
+        const [rows] = await db.query(
+          `SELECT i.id, i.slug, i.price, i.image_url, COALESCE(it.name, iten.name, i.slug) AS name
+           FROM items i
+           LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = ?
+           LEFT JOIN item_translations iten ON iten.item_id = i.id AND iten.language_code = 'en'
+           WHERE i.is_active = 1 AND i.id IN (?)`,
+          [lang, selectedIds]
+        );
+        pool = rows;
+      }
+      if (!pool.length) {
+        const [rows] = await db.query(
+          `SELECT i.id, i.slug, i.price, i.image_url, COALESCE(it.name, iten.name, i.slug) AS name
+           FROM items i
+           LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = ?
+           LEFT JOIN item_translations iten ON iten.item_id = i.id AND iten.language_code = 'en'
+           WHERE i.is_active = 1
+           ORDER BY i.is_featured DESC, i.sort_order ASC
+           LIMIT 10`,
+          [lang]
+        );
+        pool = rows;
+      }
+      if (pool.length) {
+        heroDish = pool[Math.floor(Math.random() * pool.length)];
+      }
+    } catch {
+      heroDish = null;
+    }
+
+    res.render('storefront/home', { branches, heroDish, pageTitle: res.locals.t('app_name') });
   } catch (err) {
     next(err);
   }

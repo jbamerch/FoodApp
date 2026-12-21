@@ -6,6 +6,9 @@ const DEFAULTS = {
   tagline: 'Authentic flavors, freshly prepared for pickup.',
   logo_url: '',
   hero_image_url: '',
+  hero_circle_image_url: '',
+  hero_circle_zoom: '100',
+  hero_featured_item_ids: '',
   color_primary: '#D4AF37',
   color_primary_dark: '#B08D1F',
   color_primary_light: '#2A2512',
@@ -111,6 +114,14 @@ async function saveSiteSettings(input = {}) {
     if (k === 'max_open_cash_orders') {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 0 ? String(n) : '0';
+    }
+    if (k === 'hero_circle_zoom') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) ? String(Math.min(180, Math.max(100, n))) : '100';
+    }
+    if (k === 'hero_featured_item_ids') {
+      const ids = [...new Set(val.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isInteger(n) && n > 0))];
+      val = ids.join(',');
     }
     updates[k] = val;
   }
