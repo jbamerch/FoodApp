@@ -1,0 +1,51 @@
+<%- include('../partials/head') %>
+<main class="min-h-screen bg-brand-navy p-6 pb-32">
+  <div class="max-w-5xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+      <div>
+        <span class="text-xs uppercase tracking-widest text-brand-gold font-bold">Self-Order Kiosk</span>
+        <h1 class="text-3xl font-extrabold text-white">Tap to Order for Pickup</h1>
+      </div>
+      <select id="kioskBranch" class="rounded-xl bg-brand-surface border border-slate-700 px-4 py-2.5 text-white">
+        <% branches.forEach(function(b) { %><option value="<%= b.id %>"><%= b.name %></option><% }) %>
+      </select>
+    </div>
+    <div id="kioskGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+  </div>
+</main>
+<div id="kioskBar" class="fixed bottom-4 inset-x-4 max-w-2xl mx-auto hidden">
+  <button id="kioskCheckout" class="w-full rounded-2xl bg-brand-gold text-brand-navy font-extrabold text-lg px-6 py-4 shadow-2xl flex items-center justify-between">
+    <span>Place Pickup Order (<span id="kCount">0</span>)</span>
+    <span id="kTotal">$0.00</span>
+  </button>
+</div>
+<script>
+  const cart = []; const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+  async function loadKiosk() {
+    const branchId = document.getElementById('kioskBranch').value;
+    const { items = [] } = await (await fetch(`/api/menu?branch_id=${branchId}`)).json();
+    document.getElementById('kioskGrid').innerHTML = items.map(i => `
+      <button onclick='addK(${JSON.stringify({ id: i.id, name: i.name, price: i.price })})' class="rounded-2xl bg-brand-surface border-2 border-slate-800 hover:border-brand-gold p-5 text-left transition">
+        <div class="font-extrabold text-white text-lg">${i.name}</div>
+        <div class="text-brand-gold font-extrabold text-xl mt-2">${fmt(i.price)}</div>
+      </button>`).join('');
+  }
+  window.addK = (item) => {
+    const ex = cart.find(x => x.item_id === item.id);
+    if (ex) ex.qty++; else cart.push({ item_id: item.id, name: item.name, price: Number(item.price), qty: 1 });
+    document.getElementById('kCount').textContent = cart.reduce((s, x) => s + x.qty, 0);
+    document.getElementById('kTotal').textContent = fmt(cart.reduce((s, x) => s + x.qty * x.price, 0));
+    document.getElementById('kioskBar').classList.toggle('hidden', cart.length === 0);
+  };
+  document.getElementById('kioskBranch').addEventListener('change', loadKiosk);
+  document.getElementById('kioskCheckout').addEventListener('click', async () => {
+    const res = await fetch('/api/orders', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ branch_id: Number(document.getElementById('kioskBranch').value), customer_name: 'Kiosk Guest', customer_phone: '000-000-0000', payment_method: 'cash', items: cart }),
+    });
+    const json = await res.json();
+    if (res.ok && json.tracking_url) window.location.href = json.tracking_url;
+  });
+  loadKiosk();
+</script>
+<%- include('../partials/footer') %>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Receipt - <%= order.order_number %></title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 420px; margin: 20px auto; color: #111; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .muted { color: #555; font-size: 12px; }
+    hr { border: 0; border-top: 1px dashed #999; margin: 12px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    td { padding: 4px 0; vertical-align: top; }
+    .right { text-align: right; }
+    .total { font-weight: 800; font-size: 16px; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom:12px;">
+    <button onclick="window.print()" style="padding:8px 14px;cursor:pointer;">Print / Save as PDF</button>
+  </div>
+  <h1><%= order.branch_name %></h1>
+  <div class="muted"><%= order.branch_address || '' %> <%= order.branch_phone ? '· ' + order.branch_phone : '' %></div>
+  <hr />
+  <div><strong>Order:</strong> <%= order.order_number %> &nbsp; <strong>Token:</strong> #<%= order.token || '--' %></div>
+  <div class="muted">Type: <%= order.order_type.toUpperCase() %> · Payment: <%= order.payment_method.toUpperCase() %> (<%= order.payment_status.toUpperCase() %>)</div>
+  <div class="muted"><%= new Date(order.created_at).toLocaleString() %></div>
+  <hr />
+  <table>
+    <% items.forEach(function(i) { %>
+      <tr>
+        <td><%= i.quantity %>× <%= i.item_name %></td>
+        <td class="right">$<%= Number(i.line_total).toFixed(2) %></td>
+      </tr>
+    <% }) %>
+  </table>
+  <hr />
+  <table>
+    <tr><td>Subtotal</td><td class="right">$<%= Number(order.subtotal).toFixed(2) %></td></tr>
+    <% if (Number(order.discount_total) > 0) { %>
+      <tr><td>Discount</td><td class="right">-$<%= Number(order.discount_total).toFixed(2) %></td></tr>
+    <% } %>
+    <tr><td>Tax</td><td class="right">$<%= Number(order.tax_total).toFixed(2) %></td></tr>
+    <tr class="total"><td>Total</td><td class="right">$<%= Number(order.total).toFixed(2) %></td></tr>
+  </table>
+  <hr />
+  <div class="muted" style="text-align:center;">Thank you for your pickup order!</div>
+</body>
+</html>

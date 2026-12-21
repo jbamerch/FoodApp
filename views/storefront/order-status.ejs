@@ -55,8 +55,9 @@
       <div class="border-t border-slate-800 pt-3 flex justify-between text-lg font-extrabold text-white">
         <span>Total</span><span class="text-brand-gold">${fmt(order.total)}</span>
       </div>
-      <div class="text-center pt-2">
-        <a href="/menu" class="text-sm text-brand-gold hover:underline">← Back to Menu</a>
+      <div class="flex justify-center gap-6 pt-2 text-sm">
+        <a href="/order/${order.order_number}/receipt" target="_blank" class="text-brand-gold hover:underline">Print / PDF Receipt</a>
+        <a href="/menu" class="text-brand-muted hover:text-white">← Back to Menu</a>
       </div>
     `;
   }

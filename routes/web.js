@@ -46,6 +46,30 @@ router.get('/order/:orderNumber', (req, res) => {
   res.render('storefront/order-status', { pageTitle: `Order ${req.params.orderNumber}`, orderNumber: req.params.orderNumber });
 });
 
+router.get('/order/:orderNumber/receipt', async (req, res, next) => {
+  try {
+    const [[order]] = await db.query(
+      `SELECT o.*, b.name AS branch_name, b.address AS branch_address, b.phone AS branch_phone
+       FROM orders o JOIN branches b ON b.id = o.branch_id WHERE o.order_number = ? LIMIT 1`,
+      [req.params.orderNumber]
+    );
+    if (!order) return res.status(404).render('pages/error', { status: 404, message: 'Order not found' });
+    const [items] = await db.query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
+    res.render('storefront/receipt', { order, items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/kiosk', async (_req, res, next) => {
+  try {
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY id ASC');
+    res.render('storefront/kiosk', { pageTitle: 'Self-Order Kiosk', branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/account', requireAuth, (req, res) => {
   res.render('storefront/account', { pageTitle: 'My Orders' });
 });
@@ -150,6 +174,15 @@ router.get('/admin/staff', requireAuth, requirePermission('staff.manage'), async
 
 router.get('/admin/reports', requireAuth, requirePermission('reports.view'), (_req, res) => {
   res.render('admin/reports', { pageTitle: 'Sales Reports', activeNav: 'reports' });
+});
+
+router.get('/admin/extras', requireAuth, requirePermission('settings.manage'), async (_req, res, next) => {
+  try {
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    res.render('admin/extras', { pageTitle: 'Marketing & Extras', activeNav: 'extras', branches });
+  } catch (err) {
+    next(err);
+  }
 });
 
 router.get('/admin/settings', requireAuth, requirePermission('settings.manage'), (_req, res) => {

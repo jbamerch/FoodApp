@@ -3,6 +3,8 @@ const db = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 const { calculateCouponDiscount, calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
 const { getStripeClient } = require('../services/paymentService');
+const paypalService = require('../services/paypalService');
+const notificationService = require('../services/notificationService');
 const sse = require('../services/sseService');
 
 const router = express.Router();
@@ -37,7 +39,7 @@ router.post('/orders', async (req, res, next) => {
   try {
     const branchId = Number(req.body.branch_id);
     const rawItems = Array.isArray(req.body.items) ? req.body.items : [];
-    const paymentMethod = ['stripe', 'paypal', 'cash'].includes(req.body.payment_method) ? req.body.payment_method : 'cash';
+    const paymentMethod = ['stripe', 'paypal', 'cash', 'wallet'].includes(req.body.payment_method) ? req.body.payment_method : 'cash';
     const customerName = String(req.body.customer_name || req.user?.name || '').trim();
     const customerPhone = String(req.body.customer_phone || req.user?.phone || '').trim();
     const customerEmail = String(req.body.customer_email || req.user?.email || '').trim();
@@ -180,9 +182,41 @@ router.post('/orders', async (req, res, next) => {
       customer_name: customerName,
     });
 
-    // Optional Stripe Checkout Session creation
+    // Optional Stripe / PayPal / Wallet checkout handling
     let checkoutUrl = null;
-    if (paymentMethod === 'stripe') {
+    if (paymentMethod === 'wallet') {
+      if (!req.user) return res.status(401).json({ error: 'Sign in to pay with store credit' });
+      const [[u]] = await db.query('SELECT balance FROM users WHERE id = ?', [req.user.id]);
+      if (Number(u?.balance || 0) < totals.total) {
+        return res.status(400).json({ error: 'Insufficient store credit balance' });
+      }
+      await db.query('UPDATE users SET balance = balance - ? WHERE id = ?', [totals.total, req.user.id]);
+      await db.query("UPDATE orders SET payment_status = 'paid' WHERE id = ?", [orderId]);
+      await db.query(
+        "INSERT INTO wallet_transactions (user_id, order_id, type, amount, note) VALUES (?, ?, 'debit', ?, ?)",
+        [req.user.id, orderId, totals.total, `Order ${orderNumber}`]
+      );
+      await db.query(
+        "INSERT INTO transactions (order_id, payment_method, amount, currency, status) VALUES (?, 'wallet', ?, 'CAD', 'succeeded')",
+        [orderId, totals.total]
+      );
+    } else if (paymentMethod === 'paypal' && paypalService.isConfigured() && totals.total > 0) {
+      const baseUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+      const pp = await paypalService.createPayPalOrder({
+        amount: totals.total,
+        currency: 'CAD',
+        orderNumber,
+        returnUrl: `${baseUrl}/api/payments/paypal/capture?order=${orderNumber}`,
+        cancelUrl: `${baseUrl}/order/${orderNumber}?canceled=1`,
+      });
+      if (pp?.approveUrl) {
+        checkoutUrl = pp.approveUrl;
+        await db.query(
+          "INSERT INTO transactions (order_id, payment_method, provider_ref, amount, currency, status) VALUES (?, 'paypal', ?, ?, 'CAD', 'pending')",
+          [orderId, pp.paypalOrderId, totals.total]
+        );
+      }
+    } else if (paymentMethod === 'stripe') {
       const stripe = getStripeClient();
       if (stripe && totals.total > 0) {
         const baseUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
@@ -210,6 +244,13 @@ router.post('/orders', async (req, res, next) => {
           [orderId, session.id, totals.total]
         );
       }
+    }
+
+    if (customerEmail) {
+      notificationService.sendEmail(customerEmail, `Order Confirmed: ${orderNumber}`, `Your pickup token is #${token}. Total: $${totals.total.toFixed(2)}.`);
+    }
+    if (customerPhone) {
+      notificationService.sendSms(customerPhone, `Order ${orderNumber} received! Pickup token #${token}. Total: $${totals.total.toFixed(2)}.`);
     }
 
     res.status(201).json({

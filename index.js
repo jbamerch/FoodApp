@@ -18,6 +18,7 @@ const orderRoutes = require('./routes/orders');
 const tableRoutes = require('./routes/table');
 const adminRoutes = require('./routes/admin');
 const adminOpsRoutes = require('./routes/adminOps');
+const extrasRoutes = require('./routes/extras');
 const webRoutes = require('./routes/web');
 
 const app = express();
@@ -58,6 +59,7 @@ app.use('/api', orderRoutes);
 app.use('/api/table', tableRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin', adminOpsRoutes);
+app.use('/api', extrasRoutes);
 
 // HTML / EJS Routes
 app.use('/', webRoutes);
