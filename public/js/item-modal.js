@@ -82,13 +82,17 @@
     state.branchId = options.branchId || '';
     state.onAdded = typeof options.onAdded === 'function' ? options.onAdded : null;
 
-    // Photo header
+    // Round photo or transparent food icon header
     const imgWrap = document.getElementById('modalImgWrap');
     const imgEl = document.getElementById('modalImg');
     const closeNoImg = document.getElementById('modalCloseNoImg');
-    if (cfg.showImages && item.image_url) {
-      imgEl.src = item.image_url;
+    const foodIcons = window.FOODAPP_FOOD_ICONS;
+    const displaySrc = item.image_url || (foodIcons ? foodIcons.getDefaultItemIcon(item) : '');
+    if (cfg.showImages && displaySrc) {
+      imgEl.src = displaySrc;
       imgEl.alt = item.name || '';
+      const isIcon = foodIcons ? foodIcons.isIconUrl(displaySrc) : false;
+      imgEl.className = isIcon ? 'w-full h-full object-contain p-3' : 'w-full h-full object-cover object-center';
       imgWrap.classList.remove('hidden');
       closeNoImg.classList.add('hidden');
     } else {

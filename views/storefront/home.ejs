@@ -181,11 +181,11 @@
 
   <!-- Horizontal Category Strip -->
   <section>
-    <div class="flex items-center justify-between mb-5">
-      <h2 class="fk-font-display text-xl sm:text-2xl font-bold" style="color: var(--fk-heading)">Our Menu</h2>
-      <a href="/menu" class="text-xs font-semibold fk-text-primary fk-bg-primary-light px-3.5 py-1.5 rounded-full">View All</a>
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="fk-font-display text-2xl sm:text-3xl font-bold" style="color: var(--fk-heading)">Our Menu</h2>
+      <a href="/menu" class="text-sm font-semibold fk-text-primary fk-bg-primary-light px-4 py-1.5 rounded-full hover:opacity-85 transition">View All</a>
     </div>
-    <div id="homeCategories" class="flex gap-3 overflow-x-auto pb-2">
+    <div id="homeCategories" class="flex gap-4 overflow-x-auto pb-2">
       <div class="text-sm" style="color: var(--fk-paragraph)">Loading categories...</div>
     </div>
   </section>
@@ -195,11 +195,11 @@
 
   <!-- Featured Items -->
   <section>
-    <div class="flex items-center justify-between mb-5">
-      <h2 class="fk-font-display text-xl sm:text-2xl font-bold" style="color: var(--fk-heading)">Featured Items</h2>
-      <a href="/menu" class="text-xs font-semibold fk-text-primary hover:underline">Explore Full Menu →</a>
+    <div class="flex items-center justify-between mb-6">
+      <h2 class="fk-font-display text-2xl sm:text-3xl font-bold" style="color: var(--fk-heading)">Featured Items</h2>
+      <a href="/menu" class="text-sm font-semibold fk-text-primary hover:underline">Explore Full Menu →</a>
     </div>
-    <div id="homeFeatured" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div id="homeFeatured" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       <div class="text-sm" style="color: var(--fk-paragraph)">Loading featured dishes...</div>
     </div>
   </section>
@@ -236,12 +236,13 @@
 
   <!-- Active Offers -->
   <section id="offersSection" class="hidden">
-    <h2 class="fk-font-display text-xl sm:text-2xl font-bold mb-5" id="offers" style="color: var(--fk-heading)">Special Offers</h2>
+    <h2 class="fk-font-display text-2xl sm:text-3xl font-bold mb-6" id="offers" style="color: var(--fk-heading)">Special Offers</h2>
     <div id="offersGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
   </section>
 </main>
 
 <%- include('../partials/item-modal') %>
+<script src="/js/food-icons.js"></script>
 <script src="/js/item-modal.js"></script>
 <script>
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
@@ -265,38 +266,51 @@
     const cats = d.categories || [];
     const items = d.items || [];
     allHomeItems = items;
-    document.getElementById('homeCategories').innerHTML = cats.map(c => `
-      <a href="/menu?cat=${c.id}" class="fk-card shrink-0 w-32 p-4 flex flex-col items-center text-center gap-2 transition hover:opacity-90">
-        <span class="w-12 h-12 rounded-full fk-bg-primary-light fk-text-primary flex items-center justify-center text-xl">🍽️</span>
-        <span class="text-xs font-semibold leading-tight" style="color: var(--fk-heading)">${c.name}</span>
-      </a>`).join('') || '<p class="text-sm" style="color: var(--fk-paragraph)">No categories yet.</p>';
+    const foodIcons = window.FOODAPP_FOOD_ICONS;
+    document.getElementById('homeCategories').innerHTML = cats.map(c => {
+      const catMedia = c.image_url || (foodIcons ? foodIcons.getDefaultCategoryIcon(c.name || c.slug) : '');
+      const frame = foodIcons
+        ? foodIcons.renderRoundFrame(catMedia, c.name, { sizeClass: 'w-16 h-16 sm:w-20 sm:h-20', iconPad: 'p-2.5' })
+        : '';
+      return `
+      <a href="/menu?cat=${c.id}" class="fk-card shrink-0 w-36 sm:w-44 p-4 flex flex-col items-center text-center gap-3 transition hover:opacity-95 hover:-translate-y-0.5">
+        ${frame}
+        <span class="text-sm sm:text-base font-bold leading-snug" style="color: var(--fk-heading)">${c.name}</span>
+      </a>`;
+    }).join('') || '<p class="text-sm" style="color: var(--fk-paragraph)">No categories yet.</p>';
 
     const featured = items.filter(i => i.is_featured).slice(0, 8);
     const list = featured.length ? featured : items.slice(0, 8);
     const badge = (t) => window.FoodAppItemModal ? window.FoodAppItemModal.dietaryBadge(t) : '';
 
-    document.getElementById('homeFeatured').innerHTML = list.map(i => `
-      <div data-home-item="${i.id}" role="button" tabindex="0" class="fk-card overflow-hidden flex flex-col cursor-pointer transition group hover:opacity-95">
+    document.getElementById('homeFeatured').innerHTML = list.map(i => {
+      const itemMedia = i.image_url || (foodIcons ? foodIcons.getDefaultItemIcon(i) : '');
+      const itemFrame = (SHOW_HOME_IMAGES && foodIcons)
+        ? foodIcons.renderRoundFrame(itemMedia, i.name, { sizeClass: 'w-28 h-28 sm:w-32 sm:h-32', iconPad: 'p-3', extraClass: 'mx-auto group-hover:scale-105 transition' })
+        : '';
+      return `
+      <div data-home-item="${i.id}" role="button" tabindex="0" class="fk-card overflow-hidden flex flex-col cursor-pointer transition group hover:opacity-95 relative p-5 gap-3">
         ${SHOW_HOME_IMAGES ? `
-          <div class="h-40 flex items-center justify-center overflow-hidden relative" style="background: var(--fk-bg)">
-            ${i.image_url ? `<img src="${i.image_url}" class="w-full h-full object-cover object-center group-hover:scale-105 transition" alt="${i.name}" />` : '<span class="text-5xl">🍲</span>'}
-            <div class="absolute top-3 left-3">${badge(i.dietary_type)}</div>
+          <div class="relative flex items-center justify-center pt-1 pb-2">
+            ${itemFrame}
+            <div class="absolute -top-1 -right-1">${badge(i.dietary_type)}</div>
           </div>
         ` : ''}
-        <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+        <div class="flex-1 flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-start justify-between gap-2">
-              <h3 class="font-bold text-sm" style="color: var(--fk-heading)">${i.name}</h3>
+              <h3 class="font-bold text-base sm:text-lg leading-snug" style="color: var(--fk-heading)">${i.name}</h3>
               ${!SHOW_HOME_IMAGES ? `<span class="shrink-0">${badge(i.dietary_type)}</span>` : ''}
             </div>
-            ${i.description ? `<p class="text-xs mt-1 line-clamp-2" style="color: var(--fk-paragraph)">${i.description}</p>` : ''}
+            ${i.description ? `<p class="text-sm leading-relaxed mt-1.5 line-clamp-2" style="color: var(--fk-paragraph)">${i.description}</p>` : ''}
           </div>
-          <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--fk-border)">
-            <span class="font-extrabold text-sm" style="color: var(--fk-heading)">${fmt(i.price)}</span>
-            <button type="button" data-home-item="${i.id}" class="text-xs font-semibold fk-text-primary fk-bg-primary-light px-3 py-1 rounded-full">+ Add</button>
+          <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--fk-border)">
+            <span class="font-extrabold text-base sm:text-lg" style="color: var(--fk-heading)">${fmt(i.price)}</span>
+            <button type="button" data-home-item="${i.id}" class="text-sm font-bold fk-text-primary fk-bg-primary-light px-4 py-1.5 rounded-full hover:opacity-85 transition">+ Add</button>
           </div>
         </div>
-      </div>`).join('') || '<p class="text-sm" style="color: var(--fk-paragraph)">No dishes yet.</p>';
+      </div>`;
+    }).join('') || '<p class="text-sm" style="color: var(--fk-paragraph)">No dishes yet.</p>';
 
     document.getElementById('homeFeatured').querySelectorAll('[data-home-item]').forEach(el => {
       el.addEventListener('click', (e) => {

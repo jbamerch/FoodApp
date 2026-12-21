@@ -53,6 +53,24 @@
       <h3 id="catModalTitle" class="text-xl font-bold text-white mb-4">Add Category</h3>
       <form id="catForm" class="space-y-3">
         <input type="hidden" name="id" />
+        <input type="hidden" name="image_url" />
+
+        <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3 flex flex-wrap items-center gap-3">
+          <div id="catImgPreview" class="w-16 h-16 rounded-full overflow-hidden border-2 flex items-center justify-center shrink-0" style="background: transparent; border-color: var(--fk-primary);">
+            <img id="catImgPreviewImg" src="/icons/food/indian-thali.svg" alt="Category icon" class="w-full h-full object-contain p-2" />
+          </div>
+          <div class="flex-1 min-w-[180px] space-y-2">
+            <div class="text-xs font-semibold text-brand-gold">Category Icon / Picture</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openFoodIconPicker('cat')" class="px-3 py-1.5 rounded-lg bg-brand-surface border border-slate-700 hover:border-brand-gold text-xs font-semibold text-white">Choose Food Icon</button>
+              <label class="px-3 py-1.5 rounded-lg bg-brand-surface border border-slate-700 hover:border-brand-gold text-xs font-semibold text-white cursor-pointer">
+                Upload Picture
+                <input type="file" id="catImageInput" accept="image/jpeg,image/png,image/webp" class="hidden" />
+              </label>
+              <button type="button" onclick="clearMedia('cat')" class="text-xs text-brand-muted hover:underline">Clear</button>
+            </div>
+          </div>
+        </div>
         <% languages.forEach(function(l) { %>
           <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3">
             <div class="text-xs font-semibold text-brand-gold mb-1"><%= l.name %> (<%= l.code.toUpperCase() %>)</div>
@@ -111,13 +129,24 @@
         <div class="flex flex-wrap items-center gap-4 text-sm">
           <label class="flex items-center gap-2"><input type="checkbox" name="is_featured" /> Featured</label>
           <label class="flex items-center gap-2"><input type="checkbox" name="is_active" checked /> Active</label>
-          <div class="ml-0 sm:ml-auto flex flex-wrap items-center gap-2 max-w-full">
-            <label class="text-xs text-brand-muted">Photo:</label>
-            <input type="file" id="itemImageInput" accept="image/jpeg,image/png,image/webp" class="text-xs text-brand-muted max-w-full" />
-          </div>
         </div>
-        <div id="itemImagePreview" class="hidden">
-          <img id="itemImageImg" src="" alt="" class="h-24 w-24 object-cover rounded-lg border border-slate-700" />
+
+        <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3 flex flex-wrap items-center gap-3">
+          <div id="itemImagePreview" class="w-20 h-20 rounded-full overflow-hidden border-2 flex items-center justify-center shrink-0" style="background: transparent; border-color: var(--fk-primary);">
+            <img id="itemImageImg" src="/icons/food/indian-curry.svg" alt="Item preview" class="w-full h-full object-contain p-2.5" />
+          </div>
+          <div class="flex-1 min-w-[200px] space-y-2">
+            <div class="text-xs font-semibold text-brand-gold">Dish Picture or Food Icon</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="openFoodIconPicker('item')" class="px-3 py-1.5 rounded-lg bg-brand-surface border border-slate-700 hover:border-brand-gold text-xs font-semibold text-white">Choose Food Icon</button>
+              <label class="px-3 py-1.5 rounded-lg bg-brand-surface border border-slate-700 hover:border-brand-gold text-xs font-semibold text-white cursor-pointer">
+                Upload Photo
+                <input type="file" id="itemImageInput" accept="image/jpeg,image/png,image/webp" class="hidden" />
+              </label>
+              <button type="button" onclick="clearMedia('item')" class="text-xs text-brand-muted hover:underline">Clear</button>
+            </div>
+            <p class="text-[11px] text-brand-muted">Formatted cleanly inside a round border on storefront cards.</p>
+          </div>
         </div>
 
         <% languages.forEach(function(l) { %>
@@ -208,8 +237,25 @@
       </div>
     </div>
   </div>
+
+  <!-- Visual Food Icon Picker Modal -->
+  <div id="foodIconPickerModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-3 sm:p-4 z-[60]">
+    <div class="bg-brand-surface border border-slate-700 rounded-2xl p-4 sm:p-6 w-full max-w-3xl max-h-[90vh] flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-lg sm:text-xl font-bold text-white">Choose a Food Icon</h3>
+          <p class="text-xs text-brand-muted">Transparent vector icons for Indian, Italian, Chinese, American food & drinks.</p>
+        </div>
+        <button type="button" onclick="closeModal('foodIconPickerModal')" class="w-8 h-8 rounded-full border border-slate-700 text-brand-muted text-xl leading-none flex items-center justify-center">&times;</button>
+      </div>
+      <input id="foodIconSearch" type="search" placeholder="Search icons (e.g., samosa, pizza, noodles, burger, chai)..." class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3.5 py-2 text-sm text-white" />
+      <div id="foodIconCuisinePills" class="flex gap-2 overflow-x-auto pb-1"></div>
+      <div id="foodIconGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 overflow-y-auto pr-1 flex-1 min-h-[200px]"></div>
+    </div>
+  </div>
 </main>
 
+<script src="/js/food-icons.js"></script>
 <script>
   const LANG_CODES = <%- JSON.stringify(languages.map(l => l.code)) %>;
   const BRANCH_IDS = <%- JSON.stringify(branches.map(b => b.id)) %>;
@@ -298,7 +344,7 @@
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  ['catModal', 'itemModal', 'importJsonModal'].forEach((id) => {
+  ['catModal', 'itemModal', 'importJsonModal', 'foodIconPickerModal'].forEach((id) => {
     const el = document.getElementById(id);
     el?.addEventListener('click', (e) => {
       if (e.target === el) closeModal(id);
@@ -306,10 +352,103 @@
   });
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (!document.getElementById('foodIconPickerModal')?.classList.contains('hidden')) {
+      closeModal('foodIconPickerModal');
+      return;
+    }
     ['catModal', 'itemModal', 'importJsonModal'].forEach((id) => {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('hidden')) closeModal(id);
     });
+  });
+
+  // --- Shared Round Preview & Food Icon Picker ---
+  const foodIcons = window.FOODAPP_FOOD_ICONS;
+  let activeIconTarget = 'cat';
+  let activeIconCuisine = 'All';
+
+  function updateMediaPreview(target, url, nameHint = '') {
+    const isCat = target === 'cat';
+    const imgEl = document.getElementById(isCat ? 'catImgPreviewImg' : 'itemImageImg');
+    if (!imgEl) return;
+    const fallback = isCat
+      ? (foodIcons ? foodIcons.getDefaultCategoryIcon(nameHint) : '/icons/food/indian-thali.svg')
+      : (foodIcons ? foodIcons.getDefaultItemIcon({ name: nameHint }) : '/icons/food/indian-curry.svg');
+    const src = url || fallback;
+    const isIcon = foodIcons ? foodIcons.isIconUrl(src) : src.startsWith('/icons/food/');
+    imgEl.src = src;
+    imgEl.className = isIcon ? 'w-full h-full object-contain p-2' : 'w-full h-full object-cover object-center';
+  }
+
+  window.clearMedia = (target) => {
+    const form = document.getElementById(target === 'cat' ? 'catForm' : 'itemForm');
+    if (form) form.image_url.value = '';
+    const nameHint = form?.name_en?.value || '';
+    updateMediaPreview(target, '', nameHint);
+  };
+
+  function renderFoodIconPicker() {
+    const pillsEl = document.getElementById('foodIconCuisinePills');
+    const gridEl = document.getElementById('foodIconGrid');
+    if (!foodIcons || !pillsEl || !gridEl) return;
+    const q = (document.getElementById('foodIconSearch')?.value || '').trim().toLowerCase();
+
+    pillsEl.innerHTML = foodIcons.CUISINES.map(c => {
+      const active = activeIconCuisine === c;
+      return `<button type="button" onclick="setFoodIconCuisine('${c}')" class="px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap border transition ${active ? 'bg-brand-gold text-brand-navy border-brand-gold' : 'bg-brand-navy border-slate-700 text-brand-muted hover:border-brand-gold'}">${c}</button>`;
+    }).join('');
+
+    const list = foodIcons.CATALOG.filter(item => {
+      if (activeIconCuisine !== 'All' && item.cuisine !== activeIconCuisine) return false;
+      if (q && !`${item.label} ${item.cuisine} ${item.keywords}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+
+    gridEl.innerHTML = list.map(item => `
+      <button type="button" onclick="selectFoodIcon('${item.url}')" class="rounded-xl bg-brand-navy border border-slate-700 hover:border-brand-gold p-3 flex flex-col items-center gap-2 transition text-center">
+        <div class="w-14 h-14 rounded-full border-2 flex items-center justify-center overflow-hidden" style="background: transparent; border-color: var(--fk-primary);">
+          <img src="${item.url}" alt="${escHtml(item.label)}" class="w-full h-full object-contain p-2" />
+        </div>
+        <span class="text-[11px] font-semibold text-white leading-tight">${escHtml(item.label)}</span>
+      </button>
+    `).join('') || '<p class="col-span-full text-sm text-brand-muted text-center py-6">No icons match your search.</p>';
+  }
+
+  window.setFoodIconCuisine = (cuisine) => {
+    activeIconCuisine = cuisine;
+    renderFoodIconPicker();
+  };
+
+  window.openFoodIconPicker = (target) => {
+    activeIconTarget = target;
+    activeIconCuisine = 'All';
+    const search = document.getElementById('foodIconSearch');
+    if (search) search.value = '';
+    renderFoodIconPicker();
+    openModal('foodIconPickerModal');
+  };
+
+  window.selectFoodIcon = (url) => {
+    const form = document.getElementById(activeIconTarget === 'cat' ? 'catForm' : 'itemForm');
+    if (form) form.image_url.value = url;
+    updateMediaPreview(activeIconTarget, url);
+    closeModal('foodIconPickerModal');
+  };
+
+  document.getElementById('foodIconSearch')?.addEventListener('input', renderFoodIconPicker);
+
+  document.getElementById('catImageInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('image', file);
+    const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+    const json = await res.json();
+    if (res.ok && json.url) {
+      document.getElementById('catForm').image_url.value = json.url;
+      updateMediaPreview('cat', json.url);
+    }
+    e.target.value = '';
   });
 
   function renderCategories() {
@@ -333,13 +472,20 @@
       const name = c.translations?.en?.name || c.slug;
       const isActive = Boolean(Number(c.is_active));
       const count = Number(c.item_count || 0);
+      const mediaUrl = c.image_url || (foodIcons ? foodIcons.getDefaultCategoryIcon(name) : '/icons/food/indian-thali.svg');
+      const frame = foodIcons
+        ? foodIcons.renderRoundFrame(mediaUrl, name, { sizeClass: 'w-12 h-12', iconPad: 'p-1.5' })
+        : '';
       return `
       <div onclick="editCat(${c.id})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editCat(${c.id});}"
         class="rounded-xl bg-brand-surface border border-slate-800 hover:border-brand-gold p-4 flex flex-col justify-between gap-3 cursor-pointer transition ${isActive ? '' : 'opacity-70'}">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <div class="font-bold text-white">${escHtml(name)}</div>
-            <div class="text-xs text-brand-muted mt-0.5">Order: ${c.sort_order} · ${count} item${count === 1 ? '' : 's'}</div>
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            ${frame}
+            <div class="min-w-0">
+              <div class="font-bold text-white truncate">${escHtml(name)}</div>
+              <div class="text-xs text-brand-muted mt-0.5">Order: ${c.sort_order} · ${count} item${count === 1 ? '' : 's'}</div>
+            </div>
           </div>
           <span class="text-[11px] font-semibold px-2 py-0.5 rounded shrink-0 ${isActive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${isActive ? 'Active' : 'Inactive'}</span>
         </div>
@@ -373,28 +519,34 @@
       el.innerHTML = '<p class="text-sm text-brand-muted col-span-full">No menu items match your filter.</p>';
       return;
     }
-    el.innerHTML = filtered.map(i => `
+    el.innerHTML = filtered.map(i => {
+      const name = i.translations?.en?.name || i.slug;
+      const mediaUrl = i.image_url || (foodIcons ? foodIcons.getDefaultItemIcon({ name, slug: i.slug }) : '/icons/food/indian-curry.svg');
+      const frame = foodIcons
+        ? foodIcons.renderRoundFrame(mediaUrl, name, { sizeClass: 'w-20 h-20', iconPad: 'p-2.5', extraClass: 'mx-auto' })
+        : '';
+      return `
       <div onclick="editItem(${i.id})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editItem(${i.id});}"
-        class="rounded-xl bg-brand-surface border border-slate-800 hover:border-brand-gold overflow-hidden flex flex-col cursor-pointer transition">
-        ${i.image_url ? `<img src="${i.image_url}" class="h-36 w-full object-cover" alt="" />` : '<div class="h-24 bg-brand-card flex items-center justify-center text-xs text-slate-400">No photo</div>'}
-        <div class="p-4 flex-1 flex flex-col justify-between gap-2">
-          <div>
+        class="rounded-xl bg-brand-surface border border-slate-800 hover:border-brand-gold p-4 flex flex-col justify-between gap-3 cursor-pointer transition">
+        <div class="flex items-center gap-3.5">
+          ${frame}
+          <div class="min-w-0 flex-1">
             <div class="flex items-start justify-between gap-2">
-              <h3 class="font-bold text-white">${escHtml(i.translations?.en?.name || i.slug)}</h3>
+              <h3 class="font-bold text-white leading-snug">${escHtml(name)}</h3>
               <span class="font-bold text-brand-gold shrink-0">$${Number(i.price).toFixed(2)}</span>
             </div>
-            <div class="text-xs text-slate-400 mt-0.5">${escHtml(catMap[i.category_id] || '')} · ${escHtml(i.dietary_type)}</div>
-          </div>
-          <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
-            <span class="${i.is_active ? 'text-emerald-300' : 'text-slate-400'}">${i.is_active ? 'Active' : 'Hidden'}</span>
-            <div class="flex gap-3">
-              <button type="button" onclick="event.stopPropagation();editItem(${i.id})" class="text-brand-gold font-semibold py-1 hover:underline">Edit</button>
-              <button type="button" onclick="event.stopPropagation();deleteItem(${i.id})" class="text-rose-400 font-semibold py-1 hover:underline">Delete</button>
-            </div>
+            <div class="text-xs text-slate-400 mt-1">${escHtml(catMap[i.category_id] || '')} · ${escHtml(i.dietary_type)}</div>
           </div>
         </div>
-      </div>
-    `).join('');
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
+          <span class="${i.is_active ? 'text-emerald-300' : 'text-slate-400'}">${i.is_active ? 'Active' : 'Hidden'}</span>
+          <div class="flex gap-3">
+            <button type="button" onclick="event.stopPropagation();editItem(${i.id})" class="text-brand-gold font-semibold py-1 hover:underline">Edit</button>
+            <button type="button" onclick="event.stopPropagation();deleteItem(${i.id})" class="text-rose-400 font-semibold py-1 hover:underline">Delete</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
   }
 
   document.getElementById('adminItemSearch')?.addEventListener('input', renderItems);
@@ -402,7 +554,8 @@
 
   document.getElementById('openCatBtn').addEventListener('click', () => {
     const f = document.getElementById('catForm');
-    f.reset(); f.id.value = '';
+    f.reset(); f.id.value = ''; f.image_url.value = '';
+    updateMediaPreview('cat', '');
     document.getElementById('catModalTitle').textContent = 'Add Category';
     openModal('catModal');
   });
@@ -412,12 +565,14 @@
     if (!c) return;
     const f = document.getElementById('catForm');
     f.reset(); f.id.value = c.id;
+    f.image_url.value = c.image_url || '';
     f.sort_order.value = c.sort_order;
     f.is_active.checked = Boolean(c.is_active);
     LANG_CODES.forEach(code => {
       f[`name_${code}`].value = c.translations?.[code]?.name || '';
       f[`desc_${code}`].value = c.translations?.[code]?.description || '';
     });
+    updateMediaPreview('cat', c.image_url || '', c.translations?.en?.name || c.slug);
     document.getElementById('catModalTitle').textContent = 'Edit Category';
     openModal('catModal');
   };
@@ -468,7 +623,12 @@
     const res = await fetch(f.id.value ? `/api/admin/categories/${f.id.value}` : '/api/admin/categories', {
       method: f.id.value ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sort_order: Number(f.sort_order.value || 0), is_active: f.is_active.checked, translations }),
+      body: JSON.stringify({
+        image_url: f.image_url.value || null,
+        sort_order: Number(f.sort_order.value || 0),
+        is_active: f.is_active.checked,
+        translations,
+      }),
     });
     const json = await res.json();
     if (!res.ok) {
@@ -491,7 +651,7 @@
       if (cb) cb.checked = true;
       if (pr) pr.value = '';
     });
-    document.getElementById('itemImagePreview').classList.add('hidden');
+    updateMediaPreview('item', '');
     document.getElementById('itemModalTitle').textContent = 'Add Item';
     openModal('itemModal');
   });
@@ -507,12 +667,7 @@
     f.is_featured.checked = Boolean(i.is_featured);
     f.is_active.checked = Boolean(i.is_active);
     f.image_url.value = i.image_url || '';
-    if (i.image_url) {
-      document.getElementById('itemImageImg').src = i.image_url;
-      document.getElementById('itemImagePreview').classList.remove('hidden');
-    } else {
-      document.getElementById('itemImagePreview').classList.add('hidden');
-    }
+    updateMediaPreview('item', i.image_url || '', i.translations?.en?.name || i.slug);
     LANG_CODES.forEach(code => {
       f[`name_${code}`].value = i.translations?.[code]?.name || '';
       f[`desc_${code}`].value = i.translations?.[code]?.description || '';
@@ -550,9 +705,9 @@
     const json = await res.json();
     if (res.ok && json.url) {
       document.getElementById('itemForm').image_url.value = json.url;
-      document.getElementById('itemImageImg').src = json.url;
-      document.getElementById('itemImagePreview').classList.remove('hidden');
+      updateMediaPreview('item', json.url);
     }
+    e.target.value = '';
   });
 
   document.getElementById('itemForm').addEventListener('submit', async (e) => {

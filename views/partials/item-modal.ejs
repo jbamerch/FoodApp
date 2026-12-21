@@ -1,10 +1,12 @@
 <!-- Shared Theme-Aware Item Detail & Customization Modal -->
 <div id="itemModal" class="fixed inset-0 bg-black/65 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
   <div class="rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto border" style="background: var(--fk-surface); border-color: var(--fk-border); color: var(--fk-heading);">
-    <!-- Optional Photo Header -->
-    <div id="modalImgWrap" class="relative h-48 w-full overflow-hidden hidden" style="background: var(--fk-bg);">
-      <img id="modalImg" src="" alt="" class="w-full h-full object-cover object-center" />
-      <button type="button" data-close-item-modal class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white text-xl leading-none flex items-center justify-center">&times;</button>
+    <!-- Optional Round Photo / Icon Header -->
+    <div id="modalImgWrap" class="relative pt-6 pb-2 flex items-center justify-center hidden" style="background: transparent;">
+      <div class="w-32 h-32 rounded-full overflow-hidden border-2 flex items-center justify-center" style="background: transparent; border-color: var(--fk-primary);">
+        <img id="modalImg" src="" alt="" class="w-full h-full object-cover object-center" />
+      </div>
+      <button type="button" data-close-item-modal class="absolute top-3 right-3 w-9 h-9 rounded-full border text-xl leading-none flex items-center justify-center" style="background: var(--fk-bg); border-color: var(--fk-border); color: var(--fk-paragraph);">&times;</button>
     </div>
 
     <div class="p-6 space-y-4">

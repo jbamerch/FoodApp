@@ -47,7 +47,7 @@
     const pills = [{ id: 'all', name: 'All Items' }, ...state.categories];
     els.pills.innerHTML = pills.map((c) => {
       const active = String(state.categoryId) === String(c.id);
-      return `<button data-cat="${c.id}" class="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap border transition ${
+      return `<button data-cat="${c.id}" class="px-4 py-2 rounded-full text-sm sm:text-base font-semibold whitespace-nowrap border transition ${
         active ? 'fk-bg-primary text-white fk-border-primary shadow' : ''
       }" style="${active ? '' : 'background: var(--fk-surface); color: var(--fk-paragraph); border-color: var(--fk-border);'}">${c.name}</button>`;
     }).join('');
@@ -81,30 +81,37 @@
     }
 
     const withImages = showImages();
-    els.grid.innerHTML = filtered.map((i) => `
-      <div data-open-item="${i.id}" role="button" tabindex="0" class="fk-card overflow-hidden flex flex-col cursor-pointer hover:opacity-95 transition group">
+    const foodIcons = window.FOODAPP_FOOD_ICONS;
+    els.grid.innerHTML = filtered.map((i) => {
+      const itemMedia = i.image_url || (foodIcons ? foodIcons.getDefaultItemIcon(i) : '');
+      const itemFrame = (withImages && foodIcons)
+        ? foodIcons.renderRoundFrame(itemMedia, i.name, { sizeClass: 'w-28 h-28 sm:w-32 sm:h-32', iconPad: 'p-3', extraClass: 'mx-auto group-hover:scale-105 transition' })
+        : '';
+      return `
+      <div data-open-item="${i.id}" role="button" tabindex="0" class="fk-card overflow-hidden flex flex-col cursor-pointer hover:opacity-95 transition group p-5 gap-3">
         ${withImages ? `
-          <div class="h-44 flex items-center justify-center overflow-hidden relative" style="background: var(--fk-bg);">
-            ${i.image_url ? `<img src="${i.image_url}" class="h-full w-full object-cover object-center group-hover:scale-105 transition" alt="${i.name}" />` : '<span class="text-5xl">🍛</span>'}
-            <div class="absolute top-3 left-3">${badge(i.dietary_type)}</div>
+          <div class="relative flex items-center justify-center pt-1 pb-2">
+            ${itemFrame}
+            <div class="absolute -top-1 -right-1">${badge(i.dietary_type)}</div>
           </div>
         ` : ''}
-        <div class="p-4 flex-1 flex flex-col justify-between gap-3">
+        <div class="flex-1 flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-start justify-between gap-2">
-              <h3 class="font-bold text-sm" style="color: var(--fk-heading);">${i.name}</h3>
+              <h3 class="font-bold text-base sm:text-lg leading-snug" style="color: var(--fk-heading);">${i.name}</h3>
               ${!withImages ? `<span class="shrink-0">${badge(i.dietary_type)}</span>` : ''}
             </div>
-            ${i.description ? `<p class="text-xs mt-1 line-clamp-2" style="color: var(--fk-paragraph);">${i.description}</p>` : ''}
+            ${i.description ? `<p class="text-sm leading-relaxed mt-1.5 line-clamp-2" style="color: var(--fk-paragraph);">${i.description}</p>` : ''}
           </div>
-          <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--fk-border);">
-            <span class="font-extrabold text-sm" style="color: var(--fk-heading);">${fmt(i.price)}</span>
-            <button type="button" data-open-item="${i.id}" class="inline-flex items-center gap-1 rounded-full fk-bg-primary-light fk-text-primary text-xs font-bold px-3.5 py-1.5 transition hover:opacity-85">
+          <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--fk-border);">
+            <span class="font-extrabold text-base sm:text-lg" style="color: var(--fk-heading);">${fmt(i.price)}</span>
+            <button type="button" data-open-item="${i.id}" class="inline-flex items-center gap-1 rounded-full fk-bg-primary-light fk-text-primary text-sm font-bold px-4 py-1.5 transition hover:opacity-85">
               + Add
             </button>
           </div>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
 
     els.grid.querySelectorAll('[data-open-item]').forEach((el) => {
       el.addEventListener('click', (e) => {
