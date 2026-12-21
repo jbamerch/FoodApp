@@ -216,26 +216,26 @@
         </div>
       </div>
 
-      <p class="text-[11px] text-paragraph">
-        Common Material Symbol icon names: <code>restaurant_menu</code>, <code>eco</code>, <code>outdoor_grill</code>, <code>volunteer_activism</code>, <code>local_dining</code>, <code>verified</code>, <code>star</code>, <code>schedule</code>, <code>favorite</code>.
-      </p>
-
       <div class="grid gap-4 md:grid-cols-2">
         <% [1, 2, 3, 4].forEach(function(n) { %>
           <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
             <div class="flex items-center justify-between gap-2 border-b border-borderline pb-2">
               <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Box <%= n %> (Card <%= n %> of 4)</div>
-              <span id="commitmentIconPreview<%= n %>" class="material-symbols-outlined fk-text-primary text-2xl" title="Live icon preview"></span>
             </div>
-            <div class="grid sm:grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-[11px] font-semibold text-heading mb-1">Icon Name (Material Symbol)</label>
-                <input name="commitment_box<%= n %>_icon" class="fk-input text-xs font-mono" placeholder="e.g. restaurant_menu" />
+            <div>
+              <label class="block text-[11px] font-semibold text-heading mb-1">Icon Picture</label>
+              <input type="hidden" name="commitment_box<%= n %>_icon" />
+              <div class="flex items-center justify-between gap-3 rounded-xl bg-white border border-borderline px-3 py-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span id="commitmentIconPreview<%= n %>" class="material-symbols-outlined fk-text-primary text-3xl shrink-0"></span>
+                  <span id="commitmentIconName<%= n %>" class="text-xs text-paragraph truncate font-mono">restaurant_menu</span>
+                </div>
+                <button type="button" onclick="openIconPicker(<%= n %>)" class="fk-btn-outline text-xs py-1.5 px-3 whitespace-nowrap">Choose Icon</button>
               </div>
-              <div>
-                <label class="block text-[11px] font-semibold text-heading mb-1">Box Title</label>
-                <input name="commitment_box<%= n %>_title" class="fk-input text-xs" placeholder="e.g. Authentic Recipes" />
-              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-heading mb-1">Box Title</label>
+              <input name="commitment_box<%= n %>_title" class="fk-input text-xs" placeholder="e.g. Authentic Recipes" />
             </div>
             <div>
               <label class="block text-[11px] font-semibold text-heading mb-1">Box Description</label>
@@ -315,6 +315,24 @@
     </form>
     <div id="pageList" class="space-y-1.5 text-sm"></div>
   </section>
+
+  <!-- Visual Icon Picker Modal -->
+  <div id="iconPickerModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl shadow-2xl border border-borderline w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-borderline flex items-center justify-between gap-3">
+        <h3 id="iconPickerTitle" class="font-bold text-heading">Choose Icon</h3>
+        <button type="button" onclick="closeIconPicker()" class="w-8 h-8 rounded-full bg-canvas text-paragraph hover:text-heading text-xl leading-none flex items-center justify-center">&times;</button>
+      </div>
+      <div class="px-5 py-3 border-b border-borderline bg-canvas/60">
+        <input type="search" id="iconSearchInput" class="fk-input text-sm" placeholder="Search icons (e.g. food, spice, fire, heart, star, time)..." />
+      </div>
+      <div id="iconPickerGrid" class="p-4 grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5 overflow-y-auto flex-1"></div>
+      <div class="px-5 py-3 border-t border-borderline bg-canvas/60 flex flex-wrap items-center gap-2">
+        <input type="text" id="customIconInput" class="fk-input flex-1 text-xs font-mono py-2" placeholder="Or type any Material Symbol name..." />
+        <button type="button" id="useCustomIconBtn" class="fk-btn-outline text-xs py-2 px-3">Use Custom</button>
+      </div>
+    </div>
+  </div>
 </main>
 
 <script>
@@ -490,13 +508,118 @@
     await loadHeroDishPicker();
   }
 
+  const ICON_LIBRARY = [
+    { name: 'restaurant_menu', label: 'Menu', tags: 'food fork spoon recipe authentic' },
+    { name: 'restaurant', label: 'Dining', tags: 'food plate fork knife' },
+    { name: 'local_dining', label: 'Local Dining', tags: 'food meal cutlery' },
+    { name: 'ramen_dining', label: 'Bowl', tags: 'curry soup noodle hot' },
+    { name: 'rice_bowl', label: 'Rice Bowl', tags: 'biryani rice bowl indian' },
+    { name: 'lunch_dining', label: 'Lunch', tags: 'meal burger platter' },
+    { name: 'dinner_dining', label: 'Dinner', tags: 'meal plate evening' },
+    { name: 'bakery_dining', label: 'Naan / Bread', tags: 'bread bakery tandoor roti' },
+    { name: 'kebab_dining', label: 'Kebab', tags: 'skewer grill tikka tandoori' },
+    { name: 'soup_kitchen', label: 'Curry Pot', tags: 'pot slow cook stew soup' },
+    { name: 'eco', label: 'Fresh Leaf', tags: 'spice organic veg fresh natural' },
+    { name: 'spa', label: 'Herb / Lotus', tags: 'fresh aromatic lotus calm' },
+    { name: 'energy_savings_leaf', label: 'Plant Based', tags: 'vegan green herb' },
+    { name: 'nutrition', label: 'Produce', tags: 'fruit veg fresh healthy' },
+    { name: 'outdoor_grill', label: 'Tandoor Grill', tags: 'grill bbq clay smoke charcoal' },
+    { name: 'local_fire_department', label: 'Fire / Spicy', tags: 'hot spice flame tandoor' },
+    { name: 'whatshot', label: 'Hot', tags: 'spicy flame chili' },
+    { name: 'skillet', label: 'Skillet', tags: 'pan cook kitchen chef' },
+    { name: 'cooking', label: 'Cooking', tags: 'pot kitchen steam fresh' },
+    { name: 'volunteer_activism', label: 'Warm Service', tags: 'heart hand hospitality care' },
+    { name: 'favorite', label: 'Love', tags: 'heart care made with love' },
+    { name: 'handshake', label: 'Welcome', tags: 'hospitality guest trust' },
+    { name: 'diversity_1', label: 'Family', tags: 'community people warm' },
+    { name: 'sentiment_very_satisfied', label: 'Happy Guest', tags: 'smile satisfaction service' },
+    { name: 'support_agent', label: 'Support', tags: 'service help care' },
+    { name: 'verified', label: 'Quality', tags: 'badge check authentic trust' },
+    { name: 'workspace_premium', label: 'Premium', tags: 'award medal top quality' },
+    { name: 'military_tech', label: 'Award', tags: 'winner prize heritage' },
+    { name: 'star', label: 'Star', tags: 'favorite best rating' },
+    { name: 'auto_awesome', label: 'Special', tags: 'sparkle signature' },
+    { name: 'thumb_up', label: 'Popular', tags: 'like recommended best' },
+    { name: 'diamond', label: 'Luxury', tags: 'royal fine dining' },
+    { name: 'schedule', label: 'Hours', tags: 'time clock fast open' },
+    { name: 'timer', label: 'Fast Prep', tags: 'quick speed pickup ready' },
+    { name: 'shopping_bag', label: 'Pickup Bag', tags: 'takeout order bag' },
+    { name: 'takeout_dining', label: 'Takeout', tags: 'pickup box order' },
+    { name: 'storefront', label: 'Kitchen', tags: 'shop branch restaurant' },
+    { name: 'location_on', label: 'Location', tags: 'map branch address' },
+    { name: 'local_cafe', label: 'Chai / Tea', tags: 'drink cup coffee masala' },
+    { name: 'local_bar', label: 'Drinks', tags: 'beverage lassi cocktail' },
+    { name: 'icecream', label: 'Dessert', tags: 'sweet kulfi cold' },
+    { name: 'cake', label: 'Sweets', tags: 'dessert celebration mithai' },
+    { name: 'set_meal', label: 'Platter', tags: 'thali combo tray' },
+    { name: 'menu_book', label: 'Recipe Book', tags: 'heritage tradition story' },
+    { name: 'celebration', label: 'Catering', tags: 'party event feast' },
+    { name: 'groups', label: 'Gathering', tags: 'family dining friends' },
+    { name: 'redeem', label: 'Offers', tags: 'gift coupon reward' },
+    { name: 'payments', label: 'Easy Pay', tags: 'card cash checkout' },
+  ];
+
+  let activeIconBox = null;
   function syncCommitmentIcon(n) {
     const inp = sf[`commitment_box${n}_icon`];
     const prev = document.getElementById(`commitmentIconPreview${n}`);
-    if (prev && inp) prev.textContent = inp.value.trim();
+    const nameEl = document.getElementById(`commitmentIconName${n}`);
+    const val = (inp?.value || '').trim();
+    if (prev) prev.textContent = val;
+    if (nameEl) nameEl.textContent = val || 'None';
   }
-  [1, 2, 3, 4].forEach(n => {
-    sf[`commitment_box${n}_icon`]?.addEventListener('input', () => syncCommitmentIcon(n));
+
+  window.openIconPicker = (n) => {
+    activeIconBox = n;
+    document.getElementById('iconPickerTitle').textContent = `Choose Icon for Box ${n}`;
+    document.getElementById('iconSearchInput').value = '';
+    document.getElementById('customIconInput').value = sf[`commitment_box${n}_icon`]?.value || '';
+    renderIconPicker('');
+    const modal = document.getElementById('iconPickerModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  };
+
+  window.closeIconPicker = () => {
+    const modal = document.getElementById('iconPickerModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  };
+
+  function renderIconPicker(query) {
+    const q = String(query || '').trim().toLowerCase();
+    const current = activeIconBox ? (sf[`commitment_box${activeIconBox}_icon`]?.value || '').trim() : '';
+    const filtered = ICON_LIBRARY.filter(ic =>
+      !q || ic.name.toLowerCase().includes(q) || ic.label.toLowerCase().includes(q) || ic.tags.toLowerCase().includes(q)
+    );
+    const grid = document.getElementById('iconPickerGrid');
+    if (!filtered.length) {
+      grid.innerHTML = '<p class="col-span-full text-xs text-paragraph text-center py-6">No matching icons — try another keyword or enter a custom name below.</p>';
+      return;
+    }
+    grid.innerHTML = filtered.map(ic => `
+      <button type="button" data-pick-icon="${ic.name}" class="flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-center transition hover:border-primary ${ic.name === current ? 'border-primary bg-primary-light/40' : 'border-borderline bg-canvas'}">
+        <span class="material-symbols-outlined fk-text-primary text-3xl">${ic.name}</span>
+        <span class="text-[11px] font-medium text-heading leading-tight">${ic.label}</span>
+      </button>`).join('');
+    grid.querySelectorAll('[data-pick-icon]').forEach(btn => {
+      btn.addEventListener('click', () => selectCommitmentIcon(btn.dataset.pickIcon));
+    });
+  }
+
+  function selectCommitmentIcon(iconName) {
+    if (!activeIconBox) return;
+    const clean = String(iconName || '').trim();
+    if (!clean) return;
+    sf[`commitment_box${activeIconBox}_icon`].value = clean;
+    syncCommitmentIcon(activeIconBox);
+    closeIconPicker();
+  }
+
+  document.getElementById('iconSearchInput').addEventListener('input', (e) => renderIconPicker(e.target.value));
+  document.getElementById('useCustomIconBtn').addEventListener('click', () => selectCommitmentIcon(document.getElementById('customIconInput').value));
+  document.getElementById('iconPickerModal').addEventListener('click', (e) => {
+    if (e.target.id === 'iconPickerModal') closeIconPicker();
   });
 
   sf.addEventListener('submit', async (e) => {
