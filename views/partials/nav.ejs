@@ -1,36 +1,62 @@
-<header class="border-b border-slate-800 bg-brand-surface/95 backdrop-blur sticky top-0 z-40">
-  <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
-    <a href="/" class="flex items-center gap-2 font-bold text-lg text-brand-gold tracking-wide">
-      <span><%= t('app_name') %></span>
+<header class="sticky top-0 z-40 bg-white border-b border-borderline shadow-sm">
+  <div class="max-w-7xl mx-auto px-4 h-[72px] flex items-center justify-between gap-4">
+    <!-- Logo -->
+    <a href="/" class="flex items-center gap-2.5 shrink-0">
+      <span class="w-9 h-9 rounded-full bg-primary text-white font-extrabold flex items-center justify-center text-lg shadow-fk-btn">J</span>
+      <span class="font-bold text-lg text-heading tracking-tight hidden sm:inline"><%= t('app_name') %></span>
     </a>
 
-    <nav class="flex items-center gap-3 text-sm">
-      <a href="/menu" class="px-2.5 py-1.5 rounded-lg text-brand-ink hover:text-brand-gold font-medium"><%= t('nav.menu') %></a>
-      <div class="flex items-center gap-1 border border-slate-700 rounded-lg px-2 py-1">
+    <!-- Center Navigation -->
+    <nav class="hidden md:flex items-center gap-7 text-sm font-medium">
+      <a href="/" class="text-heading hover:text-primary transition"><%= t('nav.home') %></a>
+      <a href="/menu" class="text-heading hover:text-primary transition"><%= t('nav.menu') %></a>
+      <a href="/#offers" class="text-heading hover:text-primary transition"><%= t('nav.offers') %></a>
+      <a href="/kiosk" class="text-heading hover:text-primary transition">Kiosk</a>
+    </nav>
+
+    <!-- Right Actions: Search, Language, Cart, Auth -->
+    <div class="flex items-center gap-2.5">
+      <form action="/menu" method="GET" class="hidden lg:flex items-center bg-canvas border border-borderline rounded-full px-3 h-9 w-48 focus-within:border-primary transition">
+        <span class="text-placeholder text-xs mr-1.5">🔍</span>
+        <input type="search" name="q" placeholder="Search..." class="bg-transparent text-xs text-heading placeholder-placeholder w-full focus:outline-none" />
+      </form>
+
+      <!-- Language Pill -->
+      <div class="flex items-center bg-canvas border border-borderline rounded-full p-0.5 text-[11px] font-semibold">
         <% availableLocales.forEach(function(loc) { %>
-          <a
-            href="?lang=<%= loc.code %>"
-            class="px-2 py-0.5 rounded text-xs font-medium <%= lang === loc.code ? 'bg-brand-gold text-brand-navy' : 'text-brand-muted hover:text-white' %>"
-          >
+          <a href="?lang=<%= loc.code %>" class="px-2.5 py-1 rounded-full transition <%= lang === loc.code ? 'bg-white text-primary shadow-sm' : 'text-paragraph hover:text-heading' %>">
             <%= loc.code.toUpperCase() %>
           </a>
         <% }) %>
       </div>
 
+      <!-- Cart Pill -->
+      <a href="/menu" class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-heading hover:bg-slate-800 text-white text-xs font-semibold h-9 px-3.5 transition">
+        <span>🛍</span>
+        <span id="navCartTotal">$0.00</span>
+      </a>
+
       <% if (user) { %>
-        <% if (user.role_name === 'customer') { %>
-          <a href="/account" class="px-3 py-1.5 rounded-lg bg-brand-card hover:bg-slate-700 text-white"><%= t('nav.orders') %></a>
-        <% } else { %>
-          <a href="/admin" class="px-3 py-1.5 rounded-lg bg-brand-card hover:bg-slate-700 text-white"><%= t('nav.admin') %></a>
-        <% } %>
-        <button id="logoutBtn" class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-brand-gold text-brand-muted hover:text-white">
+        <a href="<%= user.role_name === 'customer' ? '/account' : '/admin' %>" class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-semibold h-9 px-4 shadow-fk-btn transition">
+          <%= user.role_name === 'customer' ? t('nav.orders') : t('nav.admin') %>
+        </a>
+        <button id="logoutBtn" class="hidden sm:inline-flex items-center rounded-full border border-slate-200 hover:border-primary text-paragraph hover:text-primary text-xs font-medium h-9 px-3 bg-white transition">
           <%= t('nav.logout') %>
         </button>
       <% } else { %>
-        <a href="/login" class="px-3 py-1.5 rounded-lg bg-brand-gold text-brand-navy font-semibold hover:bg-brand-gold-dark">
+        <a href="/login" class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-semibold h-9 px-4 shadow-fk-btn transition">
           <%= t('nav.login') %>
         </a>
       <% } %>
-    </nav>
+    </div>
   </div>
 </header>
+
+<script>
+  try {
+    const c = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
+    const tot = c.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+    const el = document.getElementById('navCartTotal');
+    if (el) el.textContent = '$' + tot.toFixed(2);
+  } catch {}
+</script>

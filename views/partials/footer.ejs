@@ -1,9 +1,73 @@
-<footer class="mt-auto border-t border-slate-800 bg-brand-surface py-6">
-  <div class="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-brand-muted">
-    <span>&copy; <%= new Date().getFullYear() %> <%= t('app_name') %></span>
-    <span><%= t('hero.pickup_badge') %></span>
+<footer class="mt-auto bg-primary text-white">
+  <div class="max-w-7xl mx-auto px-4 py-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="space-y-3">
+      <div class="flex items-center gap-2">
+        <span class="w-9 h-9 rounded-full bg-white text-primary font-extrabold flex items-center justify-center">J</span>
+        <span class="font-bold text-xl tracking-tight"><%= t('app_name') %></span>
+      </div>
+      <p class="text-sm text-white/85">Subscribe to our newsletter to get latest pickup specials and exclusive offers.</p>
+      <form id="footerSubForm" class="flex bg-white rounded-full p-1">
+        <input type="email" name="email" required placeholder="Your email address" class="flex-1 bg-transparent px-3 text-xs text-heading placeholder-placeholder focus:outline-none" />
+        <button class="rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-semibold px-4 py-2 transition">Subscribe</button>
+      </form>
+      <p id="footerSubMsg" class="text-xs text-white hidden"></p>
+    </div>
+
+    <div>
+      <h4 class="font-bold text-sm uppercase tracking-wider mb-3">Quick Links</h4>
+      <ul class="space-y-2 text-sm text-white/85">
+        <li><a href="/" class="hover:text-white hover:underline"><%= t('nav.home') %></a></li>
+        <li><a href="/menu" class="hover:text-white hover:underline"><%= t('nav.menu') %></a></li>
+        <li><a href="/checkout" class="hover:text-white hover:underline">Pickup Checkout</a></li>
+        <li><a href="/kiosk" class="hover:text-white hover:underline">Self-Order Kiosk</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h4 class="font-bold text-sm uppercase tracking-wider mb-3">Account & Staff</h4>
+      <ul class="space-y-2 text-sm text-white/85">
+        <li><a href="/login" class="hover:text-white hover:underline">Sign In / Register</a></li>
+        <li><a href="/account" class="hover:text-white hover:underline">My Orders & Wallet</a></li>
+        <li><a href="/admin" class="hover:text-white hover:underline">Restaurant Portal</a></li>
+        <li><a href="/admin/kds" class="hover:text-white hover:underline">Kitchen Display (KDS)</a></li>
+      </ul>
+    </div>
+
+    <div>
+      <h4 class="font-bold text-sm uppercase tracking-wider mb-3">Fulfillment & Payments</h4>
+      <p class="text-sm text-white/85 mb-2">Pickup ordering open across all active branches.</p>
+      <div class="flex flex-wrap gap-1.5 text-xs font-semibold">
+        <span class="bg-white/15 px-2.5 py-1 rounded-full">Stripe</span>
+        <span class="bg-white/15 px-2.5 py-1 rounded-full">PayPal</span>
+        <span class="bg-white/15 px-2.5 py-1 rounded-full">Pay at Pickup</span>
+      </div>
+    </div>
+  </div>
+  <div class="border-t border-white/15 py-4 text-center text-xs text-white/80">
+    &copy; <%= new Date().getFullYear() %> <%= t('app_name') %>. All rights reserved.
   </div>
 </footer>
+
+<!-- Mobile Bottom Navigation (FoodKing style) -->
+<nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-borderline h-16 flex items-center justify-around text-[11px] font-medium text-paragraph shadow-lg">
+  <a href="/" class="flex flex-col items-center gap-0.5 hover:text-primary"><span class="text-base">🏠</span><span>Home</span></a>
+  <a href="/menu" class="flex flex-col items-center gap-0.5 hover:text-primary"><span class="text-base">🍽️</span><span>Menu</span></a>
+  <a href="/checkout" class="flex flex-col items-center gap-0.5 -mt-5">
+    <span class="w-12 h-12 rounded-full bg-primary text-white shadow-fk-btn flex items-center justify-center text-lg">🛍</span>
+  </a>
+  <a href="/#offers" class="flex flex-col items-center gap-0.5 hover:text-primary"><span class="text-base">🏷️</span><span>Offers</span></a>
+  <a href="<%= user ? (user.role_name === 'customer' ? '/account' : '/admin') : '/login' %>" class="flex flex-col items-center gap-0.5 hover:text-primary"><span class="text-base">👤</span><span>Account</span></a>
+</nav>
+
+<script>
+  document.getElementById('footerSubForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const res = await fetch('/api/subscribers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: e.target.email.value }) });
+    const msg = document.getElementById('footerSubMsg');
+    if (msg) { msg.classList.remove('hidden'); msg.textContent = res.ok ? 'Subscribed!' : 'Enter a valid email.'; }
+    if (res.ok) e.target.reset();
+  });
+</script>
 <script src="/js/app.js"></script>
 </body>
 </html>

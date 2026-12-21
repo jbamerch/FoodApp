@@ -2,35 +2,65 @@
 <%- include('../partials/nav') %>
 <%- include('../partials/admin-nav') %>
 
-<main class="max-w-6xl mx-auto px-4 py-10 w-full">
-  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+<main class="px-4 sm:px-8 py-8 w-full space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold text-white"><%= t('admin.dashboard') %></h1>
-      <p class="text-sm text-brand-muted mt-1">Signed in as <%= user.name %> (<%= user.role_label %>)</p>
+      <h1 class="text-2xl font-bold text-heading">Good day, <%= user.name %></h1>
+      <p class="text-sm text-paragraph mt-0.5"><%= user.role_label %> · Multi-branch pickup operations overview</p>
     </div>
-    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-gold/15 text-brand-gold border border-brand-gold/30 self-start">
-      Pickup Mode Active
-    </span>
+    <div class="flex gap-2">
+      <a href="/admin/pos" class="fk-btn-primary text-xs">Open POS</a>
+      <a href="/admin/kds" class="fk-btn-outline text-xs">Open KDS</a>
+    </div>
   </div>
 
-  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="dashboardStats">
-    <div class="rounded-xl bg-brand-surface border border-slate-800 p-5">
-      <div class="text-xs text-brand-muted uppercase tracking-wider"><%= t('admin.orders') %></div>
-      <div class="text-3xl font-extrabold text-white mt-2" id="statOrders">--</div>
+  <!-- FoodKing-style colorful KPI cards -->
+  <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="fk-card p-5 flex items-center gap-4">
+      <span class="w-12 h-12 rounded-2xl bg-primary-light text-primary flex items-center justify-center text-xl">💰</span>
+      <div>
+        <div class="text-xs text-paragraph font-medium">Total Revenue</div>
+        <div class="text-2xl font-extrabold text-heading" id="statRevenue">--</div>
+      </div>
     </div>
-    <div class="rounded-xl bg-brand-surface border border-slate-800 p-5">
-      <div class="text-xs text-brand-muted uppercase tracking-wider">Revenue</div>
-      <div class="text-3xl font-extrabold text-brand-gold mt-2" id="statRevenue">--</div>
+    <div class="fk-card p-5 flex items-center gap-4">
+      <span class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-xl">🧾</span>
+      <div>
+        <div class="text-xs text-paragraph font-medium">Total Orders</div>
+        <div class="text-2xl font-extrabold text-heading" id="statOrders">--</div>
+      </div>
     </div>
-    <div class="rounded-xl bg-brand-surface border border-slate-800 p-5">
-      <div class="text-xs text-brand-muted uppercase tracking-wider"><%= t('admin.branches') %></div>
-      <div class="text-3xl font-extrabold text-white mt-2" id="statBranches"><%= branches.length %></div>
+    <div class="fk-card p-5 flex items-center gap-4">
+      <span class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl">🏬</span>
+      <div>
+        <div class="text-xs text-paragraph font-medium">Active Branches</div>
+        <div class="text-2xl font-extrabold text-heading" id="statBranches"><%= branches.length %></div>
+      </div>
     </div>
-    <div class="rounded-xl bg-brand-surface border border-slate-800 p-5">
-      <div class="text-xs text-brand-muted uppercase tracking-wider"><%= t('admin.menu') %></div>
-      <div class="text-3xl font-extrabold text-white mt-2" id="statItems">--</div>
+    <div class="fk-card p-5 flex items-center gap-4">
+      <span class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl">🍛</span>
+      <div>
+        <div class="text-xs text-paragraph font-medium">Menu Items</div>
+        <div class="text-2xl font-extrabold text-heading" id="statItems">--</div>
+      </div>
     </div>
   </div>
+
+  <!-- Quick Action Grid -->
+  <section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <a href="/admin/orders" class="fk-card p-5 hover:border-primary transition">
+      <div class="font-bold text-heading">Live Orders Queue</div>
+      <p class="text-xs text-paragraph mt-1">Accept, prepare, mark ready & toggle payment status in real time.</p>
+    </a>
+    <a href="/admin/menu" class="fk-card p-5 hover:border-primary transition">
+      <div class="font-bold text-heading">Menu & Translations</div>
+      <p class="text-xs text-paragraph mt-1">Manage categories, dishes, EN/HI/PA names, extras & photos.</p>
+    </a>
+    <a href="/admin/tables" class="fk-card p-5 hover:border-primary transition">
+      <div class="font-bold text-heading">Dining Tables & QR</div>
+      <p class="text-xs text-paragraph mt-1">Generate printable QR codes for dine-in ordering.</p>
+    </a>
+  </section>
 </main>
 
 <script>

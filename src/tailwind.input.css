@@ -4,6 +4,60 @@
 
 @layer base {
   body {
-    @apply bg-slate-950 text-slate-100 antialiased;
+    @apply bg-canvas text-heading font-rubik antialiased;
   }
 }
+
+.fk-card {
+  @apply bg-white rounded-2xl border border-borderline shadow-fk-card;
+}
+.fk-btn-primary {
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-primary hover:bg-primary-dark text-white font-semibold px-5 py-2.5 shadow-fk-btn transition;
+}
+.fk-btn-outline {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 hover:border-primary text-heading hover:text-primary font-medium px-4 py-2 bg-white transition;
+}
+.fk-input {
+  @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-heading placeholder-placeholder focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15;
+}
+.db-sidebar {
+  width: 250px;
+  min-width: 250px;
+}
+.db-sidebar-link {
+  @apply flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-paragraph hover:bg-primary-light hover:text-primary transition;
+}
+.db-sidebar-link.active {
+  @apply bg-primary text-white shadow-fk-btn;
+}
+
+/* FoodKing-style left-sidebar offset across all admin pages */
+@media (min-width: 1024px) {
+  body.is-admin main {
+    margin-left: 250px !important;
+    width: calc(100% - 250px) !important;
+    max-width: none !important;
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+  body.is-admin footer {
+    margin-left: 250px !important;
+    width: calc(100% - 250px) !important;
+  }
+}
+
+/* Harmonize older utility classes on admin & storefront pages to crisp light FoodKing surface */
+.bg-brand-navy { background-color: #F7F7FC !important; }
+.bg-brand-surface { background-color: #FFFFFF !important; }
+.bg-brand-card { background-color: #F7F7FC !important; }
+.text-brand-ink { color: #1F1F39 !important; }
+.text-brand-muted { color: #6E7191 !important; }
+.text-brand-gold { color: #FF006B !important; }
+.bg-brand-gold { background-color: #FF006B !important; color: #FFFFFF !important; }
+.border-slate-800, .border-slate-700 { border-color: #EFF0F6 !important; }
+main .text-white { color: #1F1F39; }
+main .bg-primary.text-white,
+main .bg-brand-gold,
+main .bg-gradient-to-r .text-white,
+main .bg-emerald-600.text-white,
+footer .text-white { color: #FFFFFF !important; }

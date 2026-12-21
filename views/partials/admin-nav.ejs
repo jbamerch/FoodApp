@@ -1,25 +1,63 @@
-<div class="border-b border-slate-800 bg-brand-navy/60">
-  <div class="max-w-7xl mx-auto px-4 flex gap-1.5 overflow-x-auto py-2 text-xs sm:text-sm">
-    <% const navItems = [
-      ['dashboard', '/admin', t('admin.dashboard')],
-      ['orders', '/admin/orders', t('admin.orders')],
-      ['pos', '/admin/pos', 'POS'],
-      ['kds', '/admin/kds', 'KDS'],
-      ['oss', '/admin/oss', 'OSS'],
-      ['menu', '/admin/menu', t('admin.menu')],
-      ['branches', '/admin/branches', t('admin.branches')],
-      ['tables', '/admin/tables', 'Tables/QR'],
-      ['coupons', '/admin/coupons', 'Coupons'],
-      ['staff', '/admin/staff', 'Staff'],
-      ['reports', '/admin/reports', 'Reports'],
-      ['extras', '/admin/extras', 'Extras'],
-      ['settings', '/admin/settings', t('admin.settings')],
-    ]; %>
-    <% navItems.forEach(function([key, href, label]) { %>
-      <a href="<%= href %>" class="px-3 py-1.5 rounded-lg whitespace-nowrap <%= activeNav === key ? 'bg-brand-gold text-brand-navy font-semibold' : 'text-brand-muted hover:text-white hover:bg-brand-card' %>">
-        <%= label %>
-      </a>
-    <% }) %>
-    <a href="/menu" class="px-3 py-1.5 rounded-lg whitespace-nowrap text-brand-muted hover:text-white hover:bg-brand-card ml-auto">Storefront →</a>
-  </div>
+<!-- Mobile Admin Drawer Toggle -->
+<div class="lg:hidden bg-white border-b border-borderline px-4 py-2.5 flex items-center justify-between">
+  <span class="text-sm font-bold text-heading">Restaurant Panel</span>
+  <button id="dbMenuToggle" class="px-3 py-1.5 rounded-full bg-primary-light text-primary text-xs font-semibold">☰ Menu</button>
 </div>
+
+<!-- Fixed Left Sidebar (FoodKing v3.5 style) -->
+<aside id="dbSidebar" class="db-sidebar fixed top-[72px] bottom-0 left-0 z-30 bg-white border-r border-borderline shadow-fk-sidebar overflow-y-auto px-3 py-5 -translate-x-full lg:translate-x-0 transition-transform duration-200">
+  <nav class="space-y-5">
+    <div>
+      <a href="/admin" class="db-sidebar-link <%= activeNav === 'dashboard' ? 'active' : '' %>">
+        <span>📊</span><span><%= t('admin.dashboard') %></span>
+      </a>
+    </div>
+
+    <div>
+      <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Orders & Kitchen</div>
+      <div class="space-y-1">
+        <a href="/admin/orders" class="db-sidebar-link <%= activeNav === 'orders' ? 'active' : '' %>"><span>🧾</span><span><%= t('admin.orders') %></span></a>
+        <a href="/admin/pos" class="db-sidebar-link <%= activeNav === 'pos' ? 'active' : '' %>"><span>🖥️</span><span>POS Terminal</span></a>
+        <a href="/admin/kds" class="db-sidebar-link <%= activeNav === 'kds' ? 'active' : '' %>"><span>👨‍🍳</span><span>Kitchen (KDS)</span></a>
+        <a href="/admin/oss" class="db-sidebar-link <%= activeNav === 'oss' ? 'active' : '' %>"><span>📺</span><span>Status Screen (OSS)</span></a>
+      </div>
+    </div>
+
+    <div>
+      <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Catalog & Locations</div>
+      <div class="space-y-1">
+        <a href="/admin/menu" class="db-sidebar-link <%= activeNav === 'menu' ? 'active' : '' %>"><span>🍛</span><span><%= t('admin.menu') %></span></a>
+        <a href="/admin/branches" class="db-sidebar-link <%= activeNav === 'branches' ? 'active' : '' %>"><span>🏬</span><span><%= t('admin.branches') %></span></a>
+        <a href="/admin/tables" class="db-sidebar-link <%= activeNav === 'tables' ? 'active' : '' %>"><span>📱</span><span>Tables & QR</span></a>
+      </div>
+    </div>
+
+    <div>
+      <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Promo & Marketing</div>
+      <div class="space-y-1">
+        <a href="/admin/coupons" class="db-sidebar-link <%= activeNav === 'coupons' ? 'active' : '' %>"><span>🎟️</span><span>Coupons</span></a>
+        <a href="/admin/extras" class="db-sidebar-link <%= activeNav === 'extras' ? 'active' : '' %>"><span>📣</span><span>Offers, Sliders & Extras</span></a>
+      </div>
+    </div>
+
+    <div>
+      <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Users & Reports</div>
+      <div class="space-y-1">
+        <a href="/admin/staff" class="db-sidebar-link <%= activeNav === 'staff' ? 'active' : '' %>"><span>👥</span><span>Staff & Users</span></a>
+        <a href="/admin/reports" class="db-sidebar-link <%= activeNav === 'reports' ? 'active' : '' %>"><span>📈</span><span>Sales Reports</span></a>
+        <a href="/admin/settings" class="db-sidebar-link <%= activeNav === 'settings' ? 'active' : '' %>"><span>⚙️</span><span><%= t('admin.settings') %></span></a>
+      </div>
+    </div>
+
+    <div class="pt-3 border-t border-borderline">
+      <a href="/menu" class="db-sidebar-link"><span>↗️</span><span>View Storefront</span></a>
+    </div>
+  </nav>
+</aside>
+
+<script>
+  document.body.classList.add('is-admin');
+  document.getElementById('dbMenuToggle')?.addEventListener('click', () => {
+    document.getElementById('dbSidebar')?.classList.toggle('-translate-x-full');
+  });
+</script>
