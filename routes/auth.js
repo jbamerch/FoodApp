@@ -17,6 +17,38 @@ function setAuthCookie(res, token) {
   });
 }
 
+router.post('/register', async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const phone = String(req.body.phone || '').trim() || null;
+    const password = String(req.body.password || '');
+
+    if (!name || !email || password.length < 8) {
+      return res.status(400).json({ error: 'Name, email, and password (8+ chars) are required' });
+    }
+
+    const [[customerRole]] = await db.query("SELECT id FROM roles WHERE name = 'customer' LIMIT 1");
+    if (!customerRole) return res.status(500).json({ error: 'Customer role missing' });
+
+    const passwordHash = await bcrypt.hash(password, 12);
+    const [result] = await db.query(
+      'INSERT INTO users (role_id, name, email, phone, password_hash, preferred_language, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)',
+      [customerRole.id, name, email, phone, passwordHash, req.lang || 'en']
+    );
+
+    const token = jwt.sign({ sub: result.insertId, role: 'customer' }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+    setAuthCookie(res, token);
+    res.status(201).json({
+      user: { id: result.insertId, name, email, phone, role: 'customer' },
+      token,
+    });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Email already registered' });
+    next(err);
+  }
+});
+
 router.post('/login', async (req, res, next) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();

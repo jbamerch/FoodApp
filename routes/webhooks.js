@@ -1,10 +1,12 @@
 const express = require('express');
+const db = require('../config/db');
 const { getStripeClient } = require('../services/paymentService');
+const sse = require('../services/sseService');
 
 const router = express.Router();
 
 // Mounted with express.raw({ type: 'application/json' }) BEFORE express.json() in index.js
-router.post('/stripe', (req, res) => {
+router.post('/stripe', async (req, res) => {
   const stripe = getStripeClient();
   const sig = req.headers['stripe-signature'];
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
@@ -20,9 +22,25 @@ router.post('/stripe', (req, res) => {
     return res.status(400).send(`Webhook Error: ${err.message}`);
   }
 
-  // Phase 3 will update order payment_status & insert into transactions
-  console.log('[Stripe Webhook]', event.type);
-  res.json({ received: true });
+  try {
+    if (event.type === 'checkout.session.completed') {
+      const session = event.data.object;
+      const orderId = Number(session.metadata?.order_id);
+      if (orderId) {
+        await db.query("UPDATE orders SET payment_status = 'paid' WHERE id = ?", [orderId]);
+        await db.query(
+          "UPDATE transactions SET status = 'succeeded', raw_payload = ? WHERE provider_ref = ?",
+          [JSON.stringify(session), session.id]
+        );
+        const [[order]] = await db.query('SELECT id, order_number, branch_id, status, payment_status FROM orders WHERE id = ?', [orderId]);
+        if (order) sse.broadcast('order.updated', order);
+      }
+    }
+    res.json({ received: true });
+  } catch (err) {
+    console.error('[Stripe Webhook DB Error]', err.message);
+    res.status(500).json({ error: 'Webhook processing failed' });
+  }
 });
 
 module.exports = router;

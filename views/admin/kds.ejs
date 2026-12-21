@@ -1,0 +1,57 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+<%- include('../partials/admin-nav') %>
+
+<main class="max-w-7xl mx-auto px-4 py-6 w-full">
+  <div class="flex items-center justify-between mb-5">
+    <h1 class="text-2xl font-extrabold text-brand-gold">Kitchen Display System (KDS)</h1>
+    <span class="text-xs px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">LIVE</span>
+  </div>
+  <div id="kdsGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <p class="text-sm text-brand-muted">Waiting for orders...</p>
+  </div>
+</main>
+
+<script>
+  async function loadKds() {
+    const res = await fetch('/api/admin/kds/orders');
+    const { orders = [] } = await res.json();
+    const el = document.getElementById('kdsGrid');
+    if (!orders.length) {
+      el.innerHTML = '<div class="col-span-full rounded-2xl bg-brand-surface border border-slate-800 p-10 text-center text-brand-muted">Kitchen queue is clear!</div>';
+      return;
+    }
+    el.innerHTML = orders.map(o => {
+      const next = o.status === 'pending' ? 'accepted' : o.status === 'accepted' ? 'preparing' : 'ready';
+      const nextLabel = next === 'accepted' ? 'Accept' : next === 'preparing' ? 'Start Preparing' : 'Mark Ready';
+      return `
+      <div class="rounded-2xl bg-brand-surface border-2 ${o.status === 'preparing' ? 'border-brand-gold' : o.status === 'pending' ? 'border-rose-500/60' : 'border-sky-500/60'} p-4 flex flex-col justify-between gap-3">
+        <div>
+          <div class="flex items-center justify-between">
+            <span class="text-2xl font-extrabold text-brand-gold">#${o.token || '--'}</span>
+            <span class="text-[11px] uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300">${o.status}</span>
+          </div>
+          <div class="text-xs text-brand-muted mt-0.5">${o.order_number} · ${o.order_type}</div>
+          <div class="mt-3 space-y-1.5 border-t border-slate-800 pt-2">
+            ${(o.items || []).map(i => `
+              <div class="text-sm">
+                <span class="font-bold text-white">${i.quantity}×</span> ${i.item_name}
+                ${i.instructions ? `<div class="text-xs text-brand-gold italic">Note: ${i.instructions}</div>` : ''}
+              </div>`).join('')}
+          </div>
+          ${o.notes ? `<div class="mt-2 text-xs text-amber-300 bg-amber-500/10 rounded p-2">Order Note: ${o.notes}</div>` : ''}
+        </div>
+        <button onclick="advance(${o.id}, '${next}')" class="w-full py-2.5 rounded-xl bg-brand-gold text-brand-navy font-extrabold text-sm hover:bg-brand-gold-dark">${nextLabel}</button>
+      </div>`;
+    }).join('');
+  }
+  window.advance = async (id, status) => {
+    await fetch(`/api/admin/orders/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+    loadKds();
+  };
+  loadKds();
+  const es = new EventSource('/api/admin/events');
+  es.addEventListener('order.created', loadKds);
+  es.addEventListener('order.updated', loadKds);
+</script>
+<%- include('../partials/footer') %>

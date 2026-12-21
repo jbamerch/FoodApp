@@ -1,0 +1,465 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const QRCode = require('qrcode');
+const db = require('../config/db');
+const { requireAuth, requirePermission } = require('../middleware/auth');
+const { slugify } = require('../utils/slug');
+const { calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
+const sse = require('../services/sseService');
+
+const router = express.Router();
+router.use(requireAuth);
+
+const VALID_STATUSES = ['pending', 'accepted', 'preparing', 'ready', 'completed', 'canceled', 'rejected'];
+const VALID_PAYMENT_STATUSES = ['unpaid', 'paid', 'refunded'];
+
+function scopedBranchId(req) {
+  if (req.user.role_name === 'admin') {
+    return req.query.branch_id ? Number(req.query.branch_id) : null;
+  }
+  return req.user.branch_id || null;
+}
+
+// --- Orders Management ---
+router.get('/orders/:id', requirePermission('orders.view'), async (req, res, next) => {
+  try {
+    const [[order]] = await db.query(
+      `SELECT o.*, b.name AS branch_name FROM orders o JOIN branches b ON b.id = o.branch_id WHERE o.id = ? LIMIT 1`,
+      [Number(req.params.id)]
+    );
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    const [items] = await db.query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
+    const [transactions] = await db.query('SELECT * FROM transactions WHERE order_id = ? ORDER BY created_at DESC', [order.id]);
+    res.json({ order: { ...order, items, transactions } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/orders/:id/status', requirePermission('orders.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const status = String(req.body.status || '');
+    if (!VALID_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid order status' });
+
+    const [[order]] = await db.query('SELECT * FROM orders WHERE id = ?', [id]);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    await db.query('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
+    const payload = { id, order_number: order.order_number, token: order.token, branch_id: order.branch_id, status, payment_status: order.payment_status };
+    sse.broadcast('order.updated', payload);
+    res.json({ order: payload });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/orders/:id/payment-status', requirePermission('orders.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const paymentStatus = String(req.body.payment_status || '');
+    if (!VALID_PAYMENT_STATUSES.includes(paymentStatus)) return res.status(400).json({ error: 'Invalid payment status' });
+
+    const [[order]] = await db.query('SELECT * FROM orders WHERE id = ?', [id]);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    await db.query('UPDATE orders SET payment_status = ? WHERE id = ?', [paymentStatus, id]);
+    if (paymentStatus === 'paid') {
+      await db.query(
+        `INSERT INTO transactions (order_id, payment_method, amount, currency, status) VALUES (?, ?, ?, 'CAD', 'succeeded')`,
+        [id, order.payment_method, order.total]
+      );
+    }
+    const payload = { id, order_number: order.order_number, branch_id: order.branch_id, status: order.status, payment_status: paymentStatus };
+    sse.broadcast('order.updated', payload);
+    res.json({ order: payload });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- KDS & OSS ---
+router.get('/kds/orders', requirePermission('kds.use'), async (req, res, next) => {
+  try {
+    const branchId = scopedBranchId(req);
+    const params = [];
+    let sql = `SELECT o.*, b.name AS branch_name FROM orders o JOIN branches b ON b.id = o.branch_id
+               WHERE o.status IN ('pending', 'accepted', 'preparing')`;
+    if (branchId) { sql += ' AND o.branch_id = ?'; params.push(branchId); }
+    sql += ' ORDER BY o.created_at ASC LIMIT 80';
+
+    const [orders] = await db.query(sql, params);
+    const orderIds = orders.map((o) => o.id);
+    let items = [];
+    if (orderIds.length) {
+      [items] = await db.query('SELECT * FROM order_items WHERE order_id IN (?)', [orderIds]);
+    }
+    const byOrder = {};
+    for (const it of items) (byOrder[it.order_id] = byOrder[it.order_id] || []).push(it);
+    res.json({ orders: orders.map((o) => ({ ...o, items: byOrder[o.id] || [] })) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) => {
+  try {
+    const branchId = scopedBranchId(req);
+    const params = [];
+    let sql = `SELECT id, order_number, token, status, customer_name, order_type, updated_at
+               FROM orders WHERE status IN ('accepted', 'preparing', 'ready')`;
+    if (branchId) { sql += ' AND branch_id = ?'; params.push(branchId); }
+    sql += ' ORDER BY updated_at DESC LIMIT 60';
+    const [orders] = await db.query(sql, params);
+    res.json({
+      preparing: orders.filter((o) => o.status === 'accepted' || o.status === 'preparing'),
+      ready: orders.filter((o) => o.status === 'ready'),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- POS Order Creation ---
+router.post('/pos/orders', requirePermission('pos.use'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const branchId = Number(req.body.branch_id || req.user.branch_id);
+    const rawItems = Array.isArray(req.body.items) ? req.body.items : [];
+    if (!branchId || !rawItems.length) return res.status(400).json({ error: 'Branch and items required' });
+
+    const itemIds = [...new Set(rawItems.map((i) => Number(i.item_id)).filter(Boolean))];
+    const [dbItems] = await db.query(
+      `SELECT i.id, COALESCE(bi.price_override, i.price) AS effective_price, COALESCE(it.name, i.slug) AS name,
+              t.rate AS tax_rate, t.type AS tax_type
+       FROM items i
+       LEFT JOIN branch_items bi ON bi.item_id = i.id AND bi.branch_id = ?
+       LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = 'en'
+       LEFT JOIN taxes t ON t.id = i.tax_id AND t.is_active = 1
+       WHERE i.id IN (?)`,
+      [branchId, itemIds]
+    );
+    const itemMap = new Map(dbItems.map((i) => [i.id, i]));
+    const pricedLines = [];
+    for (const ri of rawItems) {
+      const d = itemMap.get(Number(ri.item_id));
+      if (!d) continue;
+      pricedLines.push({
+        item_id: d.id,
+        item_name: d.name,
+        quantity: Math.max(1, parseInt(ri.qty || 1, 10)),
+        unit_price: Number(d.effective_price),
+        tax_rate: d.tax_rate || 0,
+        tax_type: d.tax_type || 'percentage',
+        variations_json: null,
+        extras_json: null,
+        instructions: ri.notes || null,
+      });
+    }
+    if (!pricedLines.length) return res.status(400).json({ error: 'No valid items' });
+
+    const totals = calculateOrderTotals(pricedLines, null, 0);
+    const orderNumber = generateOrderNumber();
+    const token = generateKitchenToken();
+    const paymentMethod = String(req.body.payment_method || 'cash');
+    const paymentStatus = req.body.mark_paid === false ? 'unpaid' : 'paid';
+    const orderType = req.body.order_type === 'dine_in' ? 'dine_in' : 'pos';
+
+    await conn.beginTransaction();
+    const [resOrder] = await conn.query(
+      `INSERT INTO orders
+        (order_number, token, branch_id, user_id, order_type, source, status, payment_status, payment_method,
+         customer_name, customer_phone, subtotal, discount_total, tax_total, total, notes)
+       VALUES (?, ?, ?, ?, ?, 'pos', 'accepted', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        orderNumber, token, branchId, req.user.id, orderType, paymentStatus, paymentMethod,
+        req.body.customer_name || 'Walk-in', req.body.customer_phone || null,
+        totals.subtotal, totals.discount_total, totals.tax_total, totals.total, req.body.notes || null,
+      ]
+    );
+    const orderId = resOrder.insertId;
+    for (const line of totals.items) {
+      await conn.query(
+        `INSERT INTO order_items (order_id, item_id, item_name, quantity, unit_price, tax_amount, line_total, instructions)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [orderId, line.item_id, line.item_name, line.quantity, line.unit_price, line.tax_amount, line.line_total, line.instructions]
+      );
+    }
+    if (paymentStatus === 'paid') {
+      await conn.query(
+        `INSERT INTO transactions (order_id, payment_method, amount, currency, status) VALUES (?, ?, ?, 'CAD', 'succeeded')`,
+        [orderId, paymentMethod, totals.total]
+      );
+    }
+    await conn.commit();
+
+    sse.broadcast('order.created', { id: orderId, order_number: orderNumber, token, branch_id: branchId, order_type: orderType, status: 'accepted', total: totals.total });
+    res.status(201).json({ order: { id: orderId, order_number: orderNumber, token, ...totals } });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+// --- Dining Tables + QR Codes ---
+router.get('/tables', requirePermission('tables.manage'), async (req, res, next) => {
+  try {
+    const branchId = scopedBranchId(req);
+    const sql = branchId
+      ? 'SELECT t.*, b.name AS branch_name FROM dining_tables t JOIN branches b ON b.id = t.branch_id WHERE t.branch_id = ? ORDER BY t.id ASC'
+      : 'SELECT t.*, b.name AS branch_name FROM dining_tables t JOIN branches b ON b.id = t.branch_id ORDER BY t.id ASC';
+    const [tables] = await db.query(sql, branchId ? [branchId] : []);
+    res.json({ tables });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/tables', requirePermission('tables.manage'), async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    const branchId = Number(req.body.branch_id);
+    if (!name || !branchId) return res.status(400).json({ error: 'Name and branch required' });
+    const slug = slugify(`${name}-${branchId}-${Date.now().toString(36).slice(-4)}`);
+    const [r] = await db.query(
+      'INSERT INTO dining_tables (branch_id, name, slug, seat_capacity, is_active) VALUES (?, ?, ?, ?, 1)',
+      [branchId, name, slug, Number(req.body.seat_capacity || 4)]
+    );
+    res.status(201).json({ id: r.insertId, slug });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/tables/:id', requirePermission('tables.manage'), async (req, res, next) => {
+  try {
+    await db.query('DELETE FROM dining_tables WHERE id = ?', [Number(req.params.id)]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/tables/:id/qr', requirePermission('tables.manage'), async (req, res, next) => {
+  try {
+    const [[table]] = await db.query('SELECT * FROM dining_tables WHERE id = ?', [Number(req.params.id)]);
+    if (!table) return res.status(404).json({ error: 'Table not found' });
+    const baseUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+    const url = `${baseUrl}/table/${table.slug}`;
+    const svg = await QRCode.toString(url, { type: 'svg', margin: 2, width: 240 });
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.send(svg);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Coupons CRUD ---
+router.get('/coupons', requirePermission('coupons.manage'), async (_req, res, next) => {
+  try {
+    const [coupons] = await db.query('SELECT * FROM coupons ORDER BY id DESC');
+    res.json({ coupons });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/coupons', requirePermission('coupons.manage'), async (req, res, next) => {
+  try {
+    const code = String(req.body.code || '').trim().toUpperCase();
+    const name = String(req.body.name || code).trim();
+    if (!code) return res.status(400).json({ error: 'Coupon code required' });
+    const [r] = await db.query(
+      `INSERT INTO coupons (branch_id, code, name, discount_type, discount_value, min_order, max_discount, starts_at, ends_at, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        req.body.branch_id ? Number(req.body.branch_id) : null,
+        code,
+        name,
+        req.body.discount_type === 'fixed' ? 'fixed' : 'percentage',
+        Number(req.body.discount_value || 0),
+        Number(req.body.min_order || 0),
+        req.body.max_discount ? Number(req.body.max_discount) : null,
+        req.body.starts_at || null,
+        req.body.ends_at || null,
+        req.body.is_active === false ? 0 : 1,
+      ]
+    );
+    res.status(201).json({ id: r.insertId });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Coupon code already exists' });
+    next(err);
+  }
+});
+
+router.delete('/coupons/:id', requirePermission('coupons.manage'), async (req, res, next) => {
+  try {
+    await db.query('DELETE FROM coupons WHERE id = ?', [Number(req.params.id)]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Users & Roles ---
+router.get('/roles', requirePermission('staff.manage'), async (_req, res, next) => {
+  try {
+    const [roles] = await db.query('SELECT id, name, label FROM roles ORDER BY id ASC');
+    res.json({ roles });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/users', requirePermission('staff.manage'), async (_req, res, next) => {
+  try {
+    const [users] = await db.query(
+      `SELECT u.id, u.name, u.email, u.phone, u.branch_id, u.is_active, u.created_at,
+              r.name AS role_name, r.label AS role_label, b.name AS branch_name
+       FROM users u
+       JOIN roles r ON r.id = u.role_id
+       LEFT JOIN branches b ON b.id = u.branch_id
+       ORDER BY u.id DESC LIMIT 200`
+    );
+    res.json({ users });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/users', requirePermission('staff.manage'), async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
+    const roleId = Number(req.body.role_id);
+    if (!name || !email || !roleId || password.length < 8) {
+      return res.status(400).json({ error: 'Name, email, role, and password (8+ chars) required' });
+    }
+    const hash = await bcrypt.hash(password, 12);
+    const [r] = await db.query(
+      'INSERT INTO users (role_id, branch_id, name, email, phone, password_hash, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)',
+      [roleId, req.body.branch_id ? Number(req.body.branch_id) : null, name, email, req.body.phone || null, hash]
+    );
+    res.status(201).json({ id: r.insertId });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Email already exists' });
+    next(err);
+  }
+});
+
+// --- Taxes, Payment Methods, CMS Pages ---
+router.get('/taxes', requirePermission('settings.manage'), async (_req, res, next) => {
+  try {
+    const [taxes] = await db.query('SELECT * FROM taxes ORDER BY id ASC');
+    res.json({ taxes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/taxes', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Tax name required' });
+    const [r] = await db.query(
+      'INSERT INTO taxes (name, code, rate, type, is_active) VALUES (?, ?, ?, ?, 1)',
+      [name, req.body.code || null, Number(req.body.rate || 0), req.body.type === 'fixed' ? 'fixed' : 'percentage']
+    );
+    res.status(201).json({ id: r.insertId });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/payment-methods', requirePermission('settings.manage'), async (_req, res, next) => {
+  try {
+    const [payment_methods] = await db.query('SELECT * FROM payment_methods ORDER BY sort_order ASC');
+    res.json({ payment_methods });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/payment-methods/:id', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    await db.query('UPDATE payment_methods SET is_enabled = ? WHERE id = ?', [req.body.is_enabled ? 1 : 0, Number(req.params.id)]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/pages', requirePermission('pages.manage'), async (_req, res, next) => {
+  try {
+    const [pages] = await db.query('SELECT * FROM pages ORDER BY id DESC');
+    res.json({ pages });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/pages', requirePermission('pages.manage'), async (req, res, next) => {
+  try {
+    const title = String(req.body.title || '').trim();
+    if (!title) return res.status(400).json({ error: 'Page title required' });
+    const slug = slugify(req.body.slug || title);
+    await db.query(
+      `INSERT INTO pages (slug, language_code, title, content_html, is_active) VALUES (?, ?, ?, ?, 1)
+       ON DUPLICATE KEY UPDATE title = VALUES(title), content_html = VALUES(content_html), is_active = VALUES(is_active)`,
+      [slug, req.body.language_code || 'en', title, req.body.content_html || '']
+    );
+    res.status(201).json({ ok: true, slug });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Sales & Items Reports (+ CSV Export) ---
+router.get('/reports/sales', requirePermission('reports.view'), async (req, res, next) => {
+  try {
+    const branchId = scopedBranchId(req);
+    const params = [];
+    let where = "WHERE o.status != 'canceled' AND o.status != 'rejected'";
+    if (branchId) { where += ' AND o.branch_id = ?'; params.push(branchId); }
+    if (req.query.from) { where += ' AND DATE(o.created_at) >= ?'; params.push(req.query.from); }
+    if (req.query.to) { where += ' AND DATE(o.created_at) <= ?'; params.push(req.query.to); }
+
+    const [[summary]] = await db.query(
+      `SELECT COUNT(*) AS orders_count, COALESCE(SUM(subtotal),0) AS subtotal,
+              COALESCE(SUM(discount_total),0) AS discounts, COALESCE(SUM(tax_total),0) AS taxes,
+              COALESCE(SUM(total),0) AS revenue
+       FROM orders o ${where}`,
+      params
+    );
+    const [topItems] = await db.query(
+      `SELECT oi.item_name, SUM(oi.quantity) AS qty_sold, SUM(oi.line_total) AS revenue
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       ${where}
+       GROUP BY oi.item_name ORDER BY qty_sold DESC LIMIT 20`,
+      params
+    );
+    const [daily] = await db.query(
+      `SELECT DATE(o.created_at) AS day, COUNT(*) AS orders_count, SUM(o.total) AS revenue
+       FROM orders o ${where}
+       GROUP BY DATE(o.created_at) ORDER BY day DESC LIMIT 30`,
+      params
+    );
+
+    if (req.query.format === 'csv') {
+      const lines = ['Date,Orders,Revenue', ...daily.map((d) => `${d.day},${d.orders_count},${Number(d.revenue).toFixed(2)}`)];
+      res.setHeader('Content-Type', 'text/csv');
+      res.setHeader('Content-Disposition', 'attachment; filename="sales-report.csv"');
+      return res.send(lines.join('\n'));
+    }
+
+    res.json({ summary, top_items: topItems, daily });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

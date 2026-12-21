@@ -1,0 +1,66 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main class="max-w-4xl mx-auto px-4 py-8 w-full">
+  <span class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-brand-gold/15 text-brand-gold border border-brand-gold/30 mb-2">
+    Dine-In QR Order · Table <%= table.name %>
+  </span>
+  <h1 class="text-2xl font-extrabold text-white mb-6"><%= table.branch_name %></h1>
+
+  <div id="tableMenu" class="grid gap-4 sm:grid-cols-2 mb-24">
+    <p class="text-sm text-brand-muted">Loading menu...</p>
+  </div>
+
+  <div id="tableCartBar" class="fixed bottom-4 inset-x-4 max-w-lg mx-auto hidden">
+    <button id="placeTableOrderBtn" class="w-full rounded-2xl bg-brand-gold text-brand-navy font-extrabold px-5 py-3.5 shadow-xl flex items-center justify-between">
+      <span>Send to Kitchen (<span id="tCount">0</span>)</span>
+      <span id="tTotal">$0.00</span>
+    </button>
+  </div>
+</main>
+
+<script>
+  const SLUG = <%- JSON.stringify(table.slug) %>;
+  const BRANCH_ID = <%- JSON.stringify(table.branch_id) %>;
+  const cart = [];
+  const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+
+  function renderCartBar() {
+    const count = cart.reduce((s, x) => s + x.qty, 0);
+    const total = cart.reduce((s, x) => s + x.qty * x.price, 0);
+    document.getElementById('tCount').textContent = count;
+    document.getElementById('tTotal').textContent = fmt(total);
+    document.getElementById('tableCartBar').classList.toggle('hidden', count === 0);
+  }
+
+  fetch(`/api/menu?branch_id=${BRANCH_ID}`).then(r => r.json()).then(d => {
+    const el = document.getElementById('tableMenu');
+    el.innerHTML = (d.items || []).map(i => `
+      <div class="rounded-xl bg-brand-surface border border-slate-800 p-4 flex items-center justify-between gap-3">
+        <div>
+          <div class="font-bold text-white">${i.name}</div>
+          <div class="text-xs text-brand-muted">${i.description || ''}</div>
+          <div class="text-brand-gold font-bold mt-1">${fmt(i.price)}</div>
+        </div>
+        <button data-id="${i.id}" data-name="${i.name}" data-price="${i.price}" class="t-add px-3 py-2 rounded-lg bg-brand-gold text-brand-navy font-bold text-xs">+ Add</button>
+      </div>`).join('');
+    el.querySelectorAll('.t-add').forEach(btn => btn.addEventListener('click', () => {
+      const id = Number(btn.dataset.id);
+      const ex = cart.find(x => x.item_id === id);
+      if (ex) ex.qty++;
+      else cart.push({ item_id: id, name: btn.dataset.name, price: Number(btn.dataset.price), qty: 1 });
+      renderCartBar();
+    }));
+  });
+
+  document.getElementById('placeTableOrderBtn').addEventListener('click', async () => {
+    const res = await fetch(`/api/table/${encodeURIComponent(SLUG)}/order`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ items: cart }),
+    });
+    const json = await res.json();
+    if (res.ok && json.tracking_url) window.location.href = json.tracking_url;
+  });
+</script>
+<%- include('../partials/footer') %>

@@ -1,16 +1,24 @@
 <div class="border-b border-slate-800 bg-brand-navy/60">
-  <div class="max-w-6xl mx-auto px-4 flex gap-2 overflow-x-auto py-2 text-sm">
-    <a href="/admin" class="px-3 py-1.5 rounded-lg whitespace-nowrap <%= activeNav === 'dashboard' ? 'bg-brand-gold text-brand-navy font-semibold' : 'text-brand-muted hover:text-white hover:bg-brand-card' %>">
-      <%= t('admin.dashboard') %>
-    </a>
-    <a href="/admin/branches" class="px-3 py-1.5 rounded-lg whitespace-nowrap <%= activeNav === 'branches' ? 'bg-brand-gold text-brand-navy font-semibold' : 'text-brand-muted hover:text-white hover:bg-brand-card' %>">
-      <%= t('admin.branches') %>
-    </a>
-    <a href="/admin/menu" class="px-3 py-1.5 rounded-lg whitespace-nowrap <%= activeNav === 'menu' ? 'bg-brand-gold text-brand-navy font-semibold' : 'text-brand-muted hover:text-white hover:bg-brand-card' %>">
-      <%= t('admin.menu') %>
-    </a>
-    <a href="/menu" class="px-3 py-1.5 rounded-lg whitespace-nowrap text-brand-muted hover:text-white hover:bg-brand-card ml-auto">
-      View Storefront →
-    </a>
+  <div class="max-w-7xl mx-auto px-4 flex gap-1.5 overflow-x-auto py-2 text-xs sm:text-sm">
+    <% const navItems = [
+      ['dashboard', '/admin', t('admin.dashboard')],
+      ['orders', '/admin/orders', t('admin.orders')],
+      ['pos', '/admin/pos', 'POS'],
+      ['kds', '/admin/kds', 'KDS'],
+      ['oss', '/admin/oss', 'OSS'],
+      ['menu', '/admin/menu', t('admin.menu')],
+      ['branches', '/admin/branches', t('admin.branches')],
+      ['tables', '/admin/tables', 'Tables/QR'],
+      ['coupons', '/admin/coupons', 'Coupons'],
+      ['staff', '/admin/staff', 'Staff'],
+      ['reports', '/admin/reports', 'Reports'],
+      ['settings', '/admin/settings', t('admin.settings')],
+    ]; %>
+    <% navItems.forEach(function([key, href, label]) { %>
+      <a href="<%= href %>" class="px-3 py-1.5 rounded-lg whitespace-nowrap <%= activeNav === key ? 'bg-brand-gold text-brand-navy font-semibold' : 'text-brand-muted hover:text-white hover:bg-brand-card' %>">
+        <%= label %>
+      </a>
+    <% }) %>
+    <a href="/menu" class="px-3 py-1.5 rounded-lg whitespace-nowrap text-brand-muted hover:text-white hover:bg-brand-card ml-auto">Storefront →</a>
   </div>
 </div>

@@ -1,0 +1,99 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+<%- include('../partials/admin-nav') %>
+
+<main class="max-w-7xl mx-auto px-4 py-6 w-full grid gap-6 lg:grid-cols-3">
+  <section class="lg:col-span-2 space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h1 class="text-2xl font-bold text-white">Point of Sale (POS)</h1>
+      <select id="posBranch" class="rounded-lg bg-brand-surface border border-slate-700 px-3 py-2 text-sm text-white">
+        <% branches.forEach(function(b) { %><option value="<%= b.id %>"><%= b.name %></option><% }) %>
+      </select>
+    </div>
+    <div id="posItems" class="grid gap-3 grid-cols-2 sm:grid-cols-3"></div>
+  </section>
+
+  <aside class="rounded-2xl bg-brand-surface border border-slate-800 p-5 space-y-4 self-start sticky top-20">
+    <h2 class="font-bold text-white text-lg">Current Ticket</h2>
+    <div id="posCart" class="space-y-2 text-sm min-h-[120px]"><p class="text-brand-muted">Tap items to add.</p></div>
+    <div class="border-t border-slate-800 pt-3 flex justify-between font-extrabold text-lg text-white">
+      <span>Total</span><span id="posTotal" class="text-brand-gold">$0.00</span>
+    </div>
+    <input id="posCustomer" placeholder="Customer name (optional)" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white" />
+    <div class="grid grid-cols-2 gap-2">
+      <select id="posOrderType" class="rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white">
+        <option value="pos">Pickup / Counter</option>
+        <option value="dine_in">Dine-In</option>
+      </select>
+      <select id="posPayment" class="rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white">
+        <option value="cash">Cash</option>
+        <option value="card">Card Terminal</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <p id="posMsg" class="text-xs hidden"></p>
+    <button id="posSubmit" class="w-full py-3 rounded-xl bg-brand-gold text-brand-navy font-extrabold hover:bg-brand-gold-dark">Send Ticket & Mark Paid</button>
+  </aside>
+</main>
+
+<script>
+  const cart = [];
+  const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+
+  async function loadPosMenu() {
+    const branchId = document.getElementById('posBranch').value;
+    const res = await fetch(`/api/menu?branch_id=${branchId}`);
+    const { items = [] } = await res.json();
+    document.getElementById('posItems').innerHTML = items.map(i => `
+      <button onclick='addPos(${JSON.stringify({ id: i.id, name: i.name, price: i.price })})' class="rounded-xl bg-brand-surface border border-slate-800 hover:border-brand-gold p-4 text-left transition">
+        <div class="font-bold text-white text-sm">${i.name}</div>
+        <div class="text-brand-gold font-extrabold mt-1">${fmt(i.price)}</div>
+      </button>`).join('');
+  }
+  window.addPos = (item) => {
+    const ex = cart.find(x => x.item_id === item.id);
+    if (ex) ex.qty++; else cart.push({ item_id: item.id, name: item.name, price: Number(item.price), qty: 1 });
+    renderPosCart();
+  };
+  function renderPosCart() {
+    const el = document.getElementById('posCart');
+    if (!cart.length) { el.innerHTML = '<p class="text-brand-muted">Tap items to add.</p>'; document.getElementById('posTotal').textContent = '$0.00'; return; }
+    el.innerHTML = cart.map((c, idx) => `
+      <div class="flex items-center justify-between gap-2">
+        <span>${c.qty}× ${c.name}</span>
+        <div class="flex items-center gap-2">
+          <span class="text-brand-gold font-semibold">${fmt(c.qty * c.price)}</span>
+          <button onclick="cart.splice(${idx},1);renderPosCart()" class="text-rose-400 text-xs">×</button>
+        </div>
+      </div>`).join('');
+    document.getElementById('posTotal').textContent = fmt(cart.reduce((s, x) => s + x.qty * x.price, 0));
+  }
+  document.getElementById('posBranch').addEventListener('change', loadPosMenu);
+  document.getElementById('posSubmit').addEventListener('click', async () => {
+    if (!cart.length) return;
+    const msg = document.getElementById('posMsg');
+    const res = await fetch('/api/admin/pos/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        branch_id: Number(document.getElementById('posBranch').value),
+        order_type: document.getElementById('posOrderType').value,
+        payment_method: document.getElementById('posPayment').value,
+        customer_name: document.getElementById('posCustomer').value.trim() || 'Walk-in',
+        items: cart,
+      }),
+    });
+    const json = await res.json();
+    msg.classList.remove('hidden');
+    if (res.ok) {
+      msg.className = 'text-xs text-emerald-300';
+      msg.textContent = `Ticket #${json.order.token} sent (${json.order.order_number})`;
+      cart.length = 0; renderPosCart();
+    } else {
+      msg.className = 'text-xs text-rose-400';
+      msg.textContent = json.error || 'Failed';
+    }
+  });
+  loadPosMenu();
+</script>
+<%- include('../partials/footer') %>

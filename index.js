@@ -14,7 +14,10 @@ const errorHandler = require('./middleware/errorHandler');
 const webhookRoutes = require('./routes/webhooks');
 const authRoutes = require('./routes/auth');
 const storefrontRoutes = require('./routes/storefront');
+const orderRoutes = require('./routes/orders');
+const tableRoutes = require('./routes/table');
 const adminRoutes = require('./routes/admin');
+const adminOpsRoutes = require('./routes/adminOps');
 const webRoutes = require('./routes/web');
 
 const app = express();
@@ -51,7 +54,10 @@ app.use(i18nMiddleware);
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api', storefrontRoutes);
+app.use('/api', orderRoutes);
+app.use('/api/table', tableRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin', adminOpsRoutes);
 
 // HTML / EJS Routes
 app.use('/', webRoutes);

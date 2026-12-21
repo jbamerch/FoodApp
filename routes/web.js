@@ -32,13 +32,56 @@ router.get('/menu', async (req, res, next) => {
   }
 });
 
+router.get('/checkout', async (_req, res, next) => {
+  try {
+    const [branches] = await db.query('SELECT id, name, address, city FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY id ASC');
+    const [paymentMethods] = await db.query('SELECT slug, name FROM payment_methods WHERE is_enabled = 1 ORDER BY sort_order ASC');
+    res.render('storefront/checkout', { pageTitle: 'Pickup Checkout', branches, paymentMethods });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/order/:orderNumber', (req, res) => {
+  res.render('storefront/order-status', { pageTitle: `Order ${req.params.orderNumber}`, orderNumber: req.params.orderNumber });
+});
+
+router.get('/account', requireAuth, (req, res) => {
+  res.render('storefront/account', { pageTitle: 'My Orders' });
+});
+
+// --- QR Table Ordering ---
+router.get('/table/:slug', async (req, res, next) => {
+  try {
+    const [[table]] = await db.query(
+      `SELECT t.*, b.name AS branch_name FROM dining_tables t JOIN branches b ON b.id = t.branch_id WHERE t.slug = ? AND t.is_active = 1 LIMIT 1`,
+      [req.params.slug]
+    );
+    if (!table) return res.status(404).render('pages/error', { status: 404, message: 'Dining table not found' });
+    res.render('table/menu', { pageTitle: `Table ${table.name}`, table });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- CMS Pages ---
+router.get('/page/:slug', async (req, res, next) => {
+  try {
+    const [[page]] = await db.query('SELECT * FROM pages WHERE slug = ? AND is_active = 1 LIMIT 1', [req.params.slug]);
+    if (!page) return res.status(404).render('pages/error', { status: 404, message: 'Page not found' });
+    res.render('pages/cms', { pageTitle: page.title, page });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Auth ---
 router.get('/login', (req, res) => {
-  if (req.user) return res.redirect('/admin');
+  if (req.user) return res.redirect(req.user.role_name === 'customer' ? '/account' : '/admin');
   res.render('auth/login', { pageTitle: res.locals.t('auth.login_title') });
 });
 
-// --- Admin Portal ---
+// --- Admin & Restaurant Operations Portal (Default-Deny) ---
 router.get('/admin', requireAuth, requirePermission('dashboard.view'), async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT id, name, slug, pickup_enabled, is_active FROM branches ORDER BY id ASC');
@@ -46,6 +89,27 @@ router.get('/admin', requireAuth, requirePermission('dashboard.view'), async (_r
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/admin/orders', requireAuth, requirePermission('orders.view'), (_req, res) => {
+  res.render('admin/orders', { pageTitle: 'Orders Queue', activeNav: 'orders' });
+});
+
+router.get('/admin/pos', requireAuth, requirePermission('pos.use'), async (_req, res, next) => {
+  try {
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    res.render('admin/pos', { pageTitle: 'POS', activeNav: 'pos', branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/kds', requireAuth, requirePermission('kds.use'), (_req, res) => {
+  res.render('admin/kds', { pageTitle: 'Kitchen Display (KDS)', activeNav: 'kds' });
+});
+
+router.get('/admin/oss', requireAuth, requirePermission('oss.view'), (_req, res) => {
+  res.render('admin/oss', { pageTitle: 'Order Status Screen (OSS)', activeNav: 'oss' });
 });
 
 router.get('/admin/branches', requireAuth, requirePermission('branches.manage'), (_req, res) => {
@@ -60,6 +124,36 @@ router.get('/admin/menu', requireAuth, requirePermission('menu.manage'), async (
   } catch (err) {
     next(err);
   }
+});
+
+router.get('/admin/tables', requireAuth, requirePermission('tables.manage'), async (_req, res, next) => {
+  try {
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    res.render('admin/tables', { pageTitle: 'Dining Tables & QR', activeNav: 'tables', branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/coupons', requireAuth, requirePermission('coupons.manage'), (_req, res) => {
+  res.render('admin/coupons', { pageTitle: 'Coupons', activeNav: 'coupons' });
+});
+
+router.get('/admin/staff', requireAuth, requirePermission('staff.manage'), async (_req, res, next) => {
+  try {
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    res.render('admin/staff', { pageTitle: 'Staff & Users', activeNav: 'staff', branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/reports', requireAuth, requirePermission('reports.view'), (_req, res) => {
+  res.render('admin/reports', { pageTitle: 'Sales Reports', activeNav: 'reports' });
+});
+
+router.get('/admin/settings', requireAuth, requirePermission('settings.manage'), (_req, res) => {
+  res.render('admin/settings', { pageTitle: 'Settings', activeNav: 'settings' });
 });
 
 module.exports = router;

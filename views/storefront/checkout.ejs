@@ -1,0 +1,165 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main class="max-w-4xl mx-auto px-4 py-8 w-full">
+  <h1 class="text-2xl sm:text-3xl font-extrabold text-white mb-6">Pickup Checkout</h1>
+
+  <div class="grid gap-6 md:grid-cols-5">
+    <form id="checkoutForm" class="md:col-span-3 space-y-4 rounded-2xl bg-brand-surface border border-slate-800 p-6">
+      <div>
+        <label class="block text-xs text-brand-muted mb-1">Pickup Branch *</label>
+        <select name="branch_id" id="coBranch" required class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm text-white">
+          <% branches.forEach(function(b) { %>
+            <option value="<%= b.id %>"><%= b.name %><%= b.address ? ' — ' + b.address : '' %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs text-brand-muted mb-1">Full Name *</label>
+          <input name="customer_name" required value="<%= user ? user.name : '' %>" class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs text-brand-muted mb-1">Phone Number *</label>
+          <input name="customer_phone" required value="<%= user && user.phone ? user.phone : '' %>" class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm text-white" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs text-brand-muted mb-1">Email (for receipt)</label>
+        <input name="customer_email" type="email" value="<%= user ? user.email : '' %>" class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm text-white" />
+      </div>
+      <div>
+        <label class="block text-xs text-brand-muted mb-1">Order Notes</label>
+        <textarea name="notes" rows="2" placeholder="Curbside note, cutlery preference..." class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white"></textarea>
+      </div>
+
+      <div class="pt-2">
+        <div class="text-xs font-semibold uppercase tracking-wider text-brand-gold mb-2">Payment Method</div>
+        <div class="grid gap-2 sm:grid-cols-3" id="paymentMethodsBox">
+          <% paymentMethods.forEach(function(pm, idx) { %>
+            <label class="flex items-center gap-2 rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm cursor-pointer">
+              <input type="radio" name="payment_method" value="<%= pm.slug %>" <%= idx === 0 ? 'checked' : '' %> />
+              <span><%= pm.name %></span>
+            </label>
+          <% }) %>
+        </div>
+      </div>
+
+      <p id="coError" class="text-sm text-rose-400 hidden"></p>
+      <button type="submit" id="placeOrderBtn" class="w-full py-3 rounded-xl bg-brand-gold text-brand-navy font-extrabold hover:bg-brand-gold-dark transition">
+        Place Pickup Order
+      </button>
+    </form>
+
+    <aside class="md:col-span-2 rounded-2xl bg-brand-surface border border-slate-800 p-6 space-y-4 self-start">
+      <h2 class="font-bold text-white text-lg">Order Summary</h2>
+      <div id="coItems" class="space-y-2 text-sm"></div>
+      <div class="flex gap-2 pt-2">
+        <input id="couponInput" placeholder="Promo code" class="flex-1 rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-xs text-white uppercase" />
+        <button type="button" id="applyCouponBtn" class="px-3 py-2 rounded-lg bg-brand-card border border-slate-700 text-xs font-semibold text-white">Apply</button>
+      </div>
+      <p id="couponMsg" class="text-xs hidden"></p>
+      <div class="border-t border-slate-800 pt-3 space-y-1 text-sm">
+        <div class="flex justify-between text-brand-muted"><span>Subtotal</span><span id="coSub">$0.00</span></div>
+        <div class="flex justify-between text-emerald-300 hidden" id="coDiscRow"><span>Discount</span><span id="coDisc">-$0.00</span></div>
+        <div class="flex justify-between text-white font-extrabold text-base pt-2 border-t border-slate-800"><span>Estimated Total</span><span id="coTotal" class="text-brand-gold">$0.00</span></div>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+  const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
+  let appliedCoupon = '';
+  let discountAmt = 0;
+  const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+
+  function renderSummary() {
+    const box = document.getElementById('coItems');
+    if (!cart.length) {
+      box.innerHTML = '<p class="text-brand-muted">Your cart is empty. <a href="/menu" class="text-brand-gold underline">Browse menu</a></p>';
+      document.getElementById('placeOrderBtn').disabled = true;
+      return;
+    }
+    if (cart[0]?.branch_id) document.getElementById('coBranch').value = cart[0].branch_id;
+    box.innerHTML = cart.map(i => `
+      <div class="flex justify-between gap-2">
+        <span class="text-brand-ink">${i.qty}× ${i.name}</span>
+        <span class="text-brand-gold font-semibold">${fmt(i.lineTotal)}</span>
+      </div>`).join('');
+    const sub = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+    document.getElementById('coSub').textContent = fmt(sub);
+    if (discountAmt > 0) {
+      document.getElementById('coDiscRow').classList.remove('hidden');
+      document.getElementById('coDisc').textContent = '-' + fmt(discountAmt);
+    }
+    document.getElementById('coTotal').textContent = fmt(Math.max(0, sub - discountAmt));
+  }
+
+  document.getElementById('applyCouponBtn').addEventListener('click', async () => {
+    const code = document.getElementById('couponInput').value.trim();
+    const msg = document.getElementById('couponMsg');
+    const sub = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+    const res = await fetch('/api/coupons/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, subtotal: sub, branch_id: document.getElementById('coBranch').value }),
+    });
+    const json = await res.json();
+    msg.classList.remove('hidden');
+    if (!res.ok) {
+      msg.className = 'text-xs text-rose-400';
+      msg.textContent = json.error || 'Invalid coupon';
+      appliedCoupon = ''; discountAmt = 0;
+    } else {
+      msg.className = 'text-xs text-emerald-300';
+      msg.textContent = `Applied ${json.code} (-${fmt(json.discount)})`;
+      appliedCoupon = json.code; discountAmt = Number(json.discount || 0);
+    }
+    renderSummary();
+  });
+
+  document.getElementById('checkoutForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('coError');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('placeOrderBtn');
+    btn.disabled = true; btn.textContent = 'Placing order...';
+
+    const f = new FormData(e.target);
+    const payload = {
+      branch_id: Number(f.get('branch_id')),
+      customer_name: f.get('customer_name'),
+      customer_phone: f.get('customer_phone'),
+      customer_email: f.get('customer_email'),
+      notes: f.get('notes'),
+      payment_method: f.get('payment_method'),
+      coupon_code: appliedCoupon,
+      items: cart.map(c => ({
+        item_id: c.item_id,
+        qty: c.qty,
+        variation_id: c.variation_id || null,
+        extra_ids: c.extra_ids || [],
+        notes: c.notes || '',
+      })),
+    };
+
+    const res = await fetch('/api/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      errEl.textContent = json.error || 'Could not place order';
+      errEl.classList.remove('hidden');
+      btn.disabled = false; btn.textContent = 'Place Pickup Order';
+      return;
+    }
+    localStorage.removeItem('foodapp_pickup_cart');
+    window.location.href = json.checkout_url || json.tracking_url;
+  });
+
+  renderSummary();
+</script>
+<%- include('../partials/footer') %>

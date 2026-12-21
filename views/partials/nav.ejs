@@ -18,7 +18,11 @@
       </div>
 
       <% if (user) { %>
-        <a href="/admin" class="px-3 py-1.5 rounded-lg bg-brand-card hover:bg-slate-700 text-white"><%= t('nav.admin') %></a>
+        <% if (user.role_name === 'customer') { %>
+          <a href="/account" class="px-3 py-1.5 rounded-lg bg-brand-card hover:bg-slate-700 text-white"><%= t('nav.orders') %></a>
+        <% } else { %>
+          <a href="/admin" class="px-3 py-1.5 rounded-lg bg-brand-card hover:bg-slate-700 text-white"><%= t('nav.admin') %></a>
+        <% } %>
         <button id="logoutBtn" class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-brand-gold text-brand-muted hover:text-white">
           <%= t('nav.logout') %>
         </button>
