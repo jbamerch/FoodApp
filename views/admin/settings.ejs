@@ -222,13 +222,25 @@
 
       <div class="grid gap-4 md:grid-cols-2">
         <% [1, 2, 3, 4].forEach(function(n) { %>
-          <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Box <%= n %></div>
-            <div class="grid sm:grid-cols-2 gap-2">
-              <input name="commitment_box<%= n %>_icon" class="fk-input text-xs font-mono" placeholder="Icon (e.g. restaurant_menu)" />
-              <input name="commitment_box<%= n %>_title" class="fk-input text-xs" placeholder="Title" />
+          <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-borderline pb-2">
+              <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Box <%= n %> (Card <%= n %> of 4)</div>
+              <span id="commitmentIconPreview<%= n %>" class="material-symbols-outlined fk-text-primary text-2xl" title="Live icon preview"></span>
             </div>
-            <textarea name="commitment_box<%= n %>_desc" rows="2" class="fk-input text-xs" placeholder="Description"></textarea>
+            <div class="grid sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-heading mb-1">Icon Name (Material Symbol)</label>
+                <input name="commitment_box<%= n %>_icon" class="fk-input text-xs font-mono" placeholder="e.g. restaurant_menu" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-heading mb-1">Box Title</label>
+                <input name="commitment_box<%= n %>_title" class="fk-input text-xs" placeholder="e.g. Authentic Recipes" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-heading mb-1">Box Description</label>
+              <textarea name="commitment_box<%= n %>_desc" rows="2" class="fk-input text-xs" placeholder="Short description shown under the title"></textarea>
+            </div>
           </div>
         <% }) %>
       </div>
@@ -473,9 +485,19 @@
     }
     circleZoomSlider.value = site.hero_circle_zoom || '100';
     applyCircleZoom();
+    [1, 2, 3, 4].forEach(n => syncCommitmentIcon(n));
     heroPickerSelected = new Set(String(site.hero_featured_item_ids || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0));
     await loadHeroDishPicker();
   }
+
+  function syncCommitmentIcon(n) {
+    const inp = sf[`commitment_box${n}_icon`];
+    const prev = document.getElementById(`commitmentIconPreview${n}`);
+    if (prev && inp) prev.textContent = inp.value.trim();
+  }
+  [1, 2, 3, 4].forEach(n => {
+    sf[`commitment_box${n}_icon`]?.addEventListener('input', () => syncCommitmentIcon(n));
+  });
 
   sf.addEventListener('submit', async (e) => {
     e.preventDefault();
