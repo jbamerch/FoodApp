@@ -5,19 +5,39 @@
 <main class="px-4 sm:px-8 py-8 w-full space-y-8">
   <div>
     <h1 class="text-2xl font-bold text-heading">Settings & Site Customizer</h1>
-    <p class="text-sm text-paragraph mt-1">Switch storefront layout (#2–#5), upload logo & header image, extract colors from logo, and edit nav links & footer.</p>
+    <p class="text-sm text-paragraph mt-1">Organize your storefront layout, header/footer, homepage boxes, anti-spam rules, payments, and CMS pages.</p>
   </div>
 
-  <!-- SITE DESIGN & THEME CUSTOMIZER -->
+  <!-- Horizontal Tab Navigation -->
+  <nav id="settingsTabs" class="flex gap-2 overflow-x-auto whitespace-nowrap pb-1 border-b border-borderline">
+    <% const settingsTabList = [
+      { key: 'branding', label: '🎨 Branding & Layout' },
+      { key: 'header-footer', label: '🧭 Header & Footer' },
+      { key: 'homepage', label: '✨ Homepage' },
+      { key: 'security', label: '🛡️ Cash & Anti-Spam' },
+      { key: 'payments', label: '💳 Payments & Taxes' },
+      { key: 'pages', label: '📄 CMS Pages' },
+    ]; %>
+    <% settingsTabList.forEach(function(tab) { %>
+      <button type="button" data-tab-btn="<%= tab.key %>" onclick="switchSettingsTab('<%= tab.key %>')"
+        class="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-borderline bg-white text-paragraph transition hover:border-primary">
+        <%= tab.label %>
+      </button>
+    <% }) %>
+  </nav>
+
+  <!-- SITE DESIGN & THEME CUSTOMIZER (shared form across tabs 1-4) -->
   <form id="siteForm" class="fk-card p-6 space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-borderline pb-4">
-      <h2 class="font-bold text-lg text-heading">Storefront Layout & Branding</h2>
+    <div id="siteFormHeader" class="flex flex-wrap items-center justify-between gap-3 border-b border-borderline pb-4">
+      <h2 id="siteFormTitle" class="font-bold text-lg text-heading">Branding & Layout</h2>
       <div class="flex items-center gap-2">
         <a href="/" target="_blank" class="fk-btn-outline text-xs">Preview Site ↗</a>
-        <button type="submit" class="fk-btn-primary text-xs">Save Appearance</button>
+        <button type="submit" class="fk-btn-primary text-xs">Save Settings</button>
       </div>
     </div>
 
+    <!-- TAB 1: BRANDING & LAYOUT -->
+    <div data-tab-panel="branding" class="space-y-6">
     <!-- 1. Layout Picker (#2, #3, #4, #5) -->
     <div>
       <label class="block text-xs font-bold uppercase tracking-wider text-paragraph mb-2">Choose Layout</label>
@@ -115,7 +135,10 @@
         Darker hover & light tint shades are generated automatically from your chosen color — or pick any swatch extracted from your logo above.
       </div>
     </div>
+    </div><!-- /TAB 1: BRANDING & LAYOUT -->
 
+    <!-- TAB 2: HEADER & FOOTER -->
+    <div data-tab-panel="header-footer" class="hidden space-y-6">
     <!-- 4. Top Navigation Link Toggles -->
     <div>
       <label class="block text-xs font-bold uppercase tracking-wider text-paragraph mb-2">Top Navigation Items (Show / Hide)</label>
@@ -162,9 +185,12 @@
         <input type="checkbox" name="footer_show_newsletter" /> Show Newsletter Signup in Footer
       </label>
     </div>
+    </div><!-- /TAB 2: HEADER & FOOTER -->
 
+    <!-- TAB 4: CASH & ANTI-SPAM (form fields) -->
+    <div data-tab-panel="security" class="hidden space-y-4">
     <!-- 6. Anti-Spam & Cash Payment Rules -->
-    <div class="border-t border-borderline pt-5 space-y-4">
+    <div class="space-y-4">
       <div>
         <h3 class="font-bold text-heading">Anti-Spam & Cash Payment Rules</h3>
         <p class="text-xs text-paragraph">Protect your kitchen from fake Pay-at-Pickup orders and require online payment above your cash cap.</p>
@@ -186,9 +212,12 @@
         </label>
       </div>
     </div>
+    </div><!-- /TAB 4: CASH & ANTI-SPAM (form fields) -->
 
+    <!-- TAB 3: HOMEPAGE -->
+    <div data-tab-panel="homepage" class="hidden space-y-4">
     <!-- 7. Homepage Hero Animations & Commitment Section (4 Boxes) -->
-    <div class="border-t border-borderline pt-5 space-y-4">
+    <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 class="font-bold text-heading">Hero Animations & "Our Commitment" Section</h3>
@@ -254,12 +283,13 @@
         </div>
       </div>
     </div>
+    </div><!-- /TAB 3: HOMEPAGE -->
 
     <p id="siteSaveMsg" class="text-sm font-semibold hidden"></p>
   </form>
 
   <!-- Blocked Phones (No-Shows) -->
-  <section class="fk-card p-6 space-y-3">
+  <section data-tab-panel="security" class="hidden fk-card p-6 space-y-3">
     <div class="flex items-center justify-between">
       <div>
         <h2 class="font-bold text-heading">Blocked Phones (No-Shows)</h2>
@@ -271,7 +301,7 @@
   </section>
 
   <!-- Recent SMS / Email Logs (Test OTP Viewer) -->
-  <section class="fk-card p-6 space-y-3">
+  <section data-tab-panel="security" class="hidden fk-card p-6 space-y-3">
     <div class="flex items-center justify-between">
       <div>
         <h2 class="font-bold text-heading">Recent SMS / Email Logs (Test OTP Viewer)</h2>
@@ -283,13 +313,13 @@
   </section>
 
   <!-- Payment Methods -->
-  <section class="fk-card p-6">
+  <section data-tab-panel="payments" class="hidden fk-card p-6">
     <h2 class="font-bold text-heading mb-3">Payment Methods (Stripe / PayPal / Pay at Pickup)</h2>
     <div id="pmList" class="grid gap-3 sm:grid-cols-3"></div>
   </section>
 
   <!-- Tax Rules -->
-  <section class="fk-card p-6 space-y-4">
+  <section data-tab-panel="payments" class="hidden fk-card p-6 space-y-4">
     <h2 class="font-bold text-heading">Tax Rules</h2>
     <form id="taxForm" class="flex flex-wrap gap-3">
       <input name="name" required placeholder="HST / GST" class="fk-input w-40" />
@@ -303,7 +333,7 @@
   </section>
 
   <!-- CMS Pages -->
-  <section class="fk-card p-6 space-y-4">
+  <section data-tab-panel="pages" class="hidden fk-card p-6 space-y-4">
     <h2 class="font-bold text-heading">CMS Pages</h2>
     <form id="pageForm" class="space-y-2">
       <div class="grid sm:grid-cols-2 gap-2">
@@ -712,6 +742,35 @@
       : '<p class="text-xs text-paragraph">No SMS or email logs yet.</p>';
   }
 
+  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'security']);
+  const SETTINGS_TITLES = {
+    branding: 'Branding & Layout',
+    'header-footer': 'Header & Footer',
+    homepage: 'Homepage Animations, Commitment & Dish Card',
+    security: 'Cash & Anti-Spam Rules',
+  };
+  const VALID_TABS = new Set(['branding', 'header-footer', 'homepage', 'security', 'payments', 'pages']);
+
+  window.switchSettingsTab = (tabKey) => {
+    const key = VALID_TABS.has(tabKey) ? tabKey : 'branding';
+    document.querySelectorAll('[data-tab-btn]').forEach(btn => {
+      const active = btn.dataset.tabBtn === key;
+      btn.className = active
+        ? 'px-4 py-2 rounded-full text-xs sm:text-sm font-semibold fk-bg-primary text-white shadow-sm transition'
+        : 'px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-borderline bg-white text-paragraph transition hover:border-primary';
+    });
+    document.querySelectorAll('[data-tab-panel]').forEach(panel => {
+      panel.classList.toggle('hidden', panel.dataset.tabPanel !== key);
+    });
+    const showSiteForm = SETTINGS_FORM_TABS.has(key);
+    sf.classList.toggle('hidden', !showSiteForm);
+    if (showSiteForm) {
+      document.getElementById('siteFormTitle').textContent = SETTINGS_TITLES[key] || 'Settings';
+    }
+    history.replaceState(null, '', '#' + key);
+  };
+
+  switchSettingsTab(window.location.hash.slice(1) || 'branding');
   loadSiteSettings();
   loadOtherSettings();
   loadBlockedPhones();
