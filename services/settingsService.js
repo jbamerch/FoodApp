@@ -26,6 +26,22 @@ const DEFAULTS = {
   require_phone_verify_for_cash: '1',
   cash_dollar_cap: '60',
   max_open_cash_orders: '1',
+  hero_animations_enabled: '1',
+  commitment_enabled: '1',
+  commitment_eyebrow: 'Our Commitment',
+  commitment_title: 'The Jai Standard',
+  commitment_box1_icon: 'restaurant_menu',
+  commitment_box1_title: 'Authentic Recipes',
+  commitment_box1_desc: 'Time-honored preparation methods passed through generations.',
+  commitment_box2_icon: 'eco',
+  commitment_box2_title: 'Fresh Spices',
+  commitment_box2_desc: 'Premium spices imported directly from the Indian subcontinent.',
+  commitment_box3_icon: 'outdoor_grill',
+  commitment_box3_title: 'Clay Tandoor',
+  commitment_box3_desc: 'Traditional oven cooking for that authentic smoky signature flavor.',
+  commitment_box4_icon: 'volunteer_activism',
+  commitment_box4_title: 'Warm Service',
+  commitment_box4_desc: 'Experience "Atithi Devo Bhava" - Guest is God in our tradition.',
 };
 
 const LAYOUT_DEFAULTS = {

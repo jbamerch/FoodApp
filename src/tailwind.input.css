@@ -169,3 +169,76 @@ body.is-admin main .text-white { color: #1F1F39; }
 body.is-admin main .bg-brand-gold,
 body.is-admin main .fk-bg-primary,
 footer .text-white { color: #FFFFFF !important; }
+
+/* Subtle mandala dot background for Royal Vedantic layout */
+body[data-layout="royal"] {
+  background-image: radial-gradient(circle at 2px 2px, rgba(212, 175, 55, 0.05) 1px, transparent 0);
+  background-size: 48px 48px;
+}
+
+/* Glassmorphic surface adapting cleanly to dark Royal & light layouts */
+.glass-surface {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--fk-border);
+  box-shadow: 0px 8px 28px rgba(23, 31, 70, 0.07);
+}
+body[data-layout="royal"] .glass-surface {
+  background: rgba(11, 33, 54, 0.62);
+  border: 1px solid rgba(212, 175, 55, 0.18);
+  box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+/* Lotus divider matching jaiindian.com */
+.lotus-divider {
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--fk-primary), transparent);
+  position: relative;
+}
+.lotus-divider::after {
+  content: '🌸';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.15rem;
+  background: var(--fk-bg);
+  padding: 0 14px;
+}
+
+/* Hero animations from jaiindian.com */
+@keyframes fk-float {
+  0% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-16px) rotate(5deg); }
+  100% { transform: translateY(0px) rotate(0deg); }
+}
+@keyframes fk-spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes fk-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+}
+
+.floating-ingredient {
+  animation: fk-float 6s ease-in-out infinite;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22));
+  pointer-events: none;
+  user-select: none;
+}
+.fk-spin-slow {
+  animation: fk-spin-slow 60s linear infinite;
+}
+.fk-float-card {
+  animation: fk-bob 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-ingredient,
+  .fk-spin-slow,
+  .fk-float-card {
+    animation: none !important;
+  }
+}

@@ -162,6 +162,53 @@
       </div>
     </div>
 
+    <!-- 7. Homepage Hero Animations & Commitment Section (4 Boxes) -->
+    <div class="border-t border-borderline pt-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-heading">Hero Animations & "Our Commitment" Section</h3>
+          <p class="text-xs text-paragraph">Toggle floating hero animations and customize the 4-box commitment section shown on the homepage.</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-6 text-sm text-heading">
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="hero_animations_enabled" /> Enable Hero Animations (floating accents, spinning ring & dish card)
+        </label>
+        <label class="flex items-center gap-2">
+          <input type="checkbox" name="commitment_enabled" /> Show Commitment Section on Homepage
+        </label>
+      </div>
+
+      <div class="grid gap-3 md:grid-cols-2">
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Eyebrow Label</label>
+          <input name="commitment_eyebrow" class="fk-input" placeholder="Our Commitment" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Section Title</label>
+          <input name="commitment_title" class="fk-input" placeholder="The Jai Standard" />
+        </div>
+      </div>
+
+      <p class="text-[11px] text-paragraph">
+        Common Material Symbol icon names: <code>restaurant_menu</code>, <code>eco</code>, <code>outdoor_grill</code>, <code>volunteer_activism</code>, <code>local_dining</code>, <code>verified</code>, <code>star</code>, <code>schedule</code>, <code>favorite</code>.
+      </p>
+
+      <div class="grid gap-4 md:grid-cols-2">
+        <% [1, 2, 3, 4].forEach(function(n) { %>
+          <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Box <%= n %></div>
+            <div class="grid sm:grid-cols-2 gap-2">
+              <input name="commitment_box<%= n %>_icon" class="fk-input text-xs font-mono" placeholder="Icon (e.g. restaurant_menu)" />
+              <input name="commitment_box<%= n %>_title" class="fk-input text-xs" placeholder="Title" />
+            </div>
+            <textarea name="commitment_box<%= n %>_desc" rows="2" class="fk-input text-xs" placeholder="Description"></textarea>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+
     <p id="siteSaveMsg" class="text-sm font-semibold hidden"></p>
   </form>
 
@@ -228,8 +275,17 @@
   const sf = document.getElementById('siteForm');
   const cp = document.getElementById('colorPicker');
   const ch = document.getElementById('colorHex');
-  const BOOL_FIELDS = ['nav_show_home', 'nav_show_menu', 'nav_show_offers', 'nav_show_kiosk', 'nav_show_lang', 'footer_show_newsletter', 'require_phone_verify_on_signup', 'require_phone_verify_for_cash'];
-  const TEXT_FIELDS = ['brand_name', 'tagline', 'logo_url', 'hero_image_url', 'color_primary', 'footer_address', 'footer_phone', 'footer_email', 'footer_hours', 'footer_copyright', 'social_instagram', 'social_facebook', 'cash_dollar_cap', 'max_open_cash_orders'];
+  const BOOL_FIELDS = ['nav_show_home', 'nav_show_menu', 'nav_show_offers', 'nav_show_kiosk', 'nav_show_lang', 'footer_show_newsletter', 'require_phone_verify_on_signup', 'require_phone_verify_for_cash', 'hero_animations_enabled', 'commitment_enabled'];
+  const TEXT_FIELDS = [
+    'brand_name', 'tagline', 'logo_url', 'hero_image_url', 'color_primary',
+    'footer_address', 'footer_phone', 'footer_email', 'footer_hours', 'footer_copyright',
+    'social_instagram', 'social_facebook', 'cash_dollar_cap', 'max_open_cash_orders',
+    'commitment_eyebrow', 'commitment_title',
+    'commitment_box1_icon', 'commitment_box1_title', 'commitment_box1_desc',
+    'commitment_box2_icon', 'commitment_box2_title', 'commitment_box2_desc',
+    'commitment_box3_icon', 'commitment_box3_title', 'commitment_box3_desc',
+    'commitment_box4_icon', 'commitment_box4_title', 'commitment_box4_desc',
+  ];
 
   cp.addEventListener('input', () => { ch.value = cp.value.toUpperCase(); });
   ch.addEventListener('input', () => { if (/^#[0-9a-fA-F]{6}$/.test(ch.value)) cp.value = ch.value; });
