@@ -1,6 +1,8 @@
 const express = require('express');
 const db = require('../config/db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
+const { uploadImage } = require('../middleware/upload');
+const { slugify } = require('../utils/slug');
 const sse = require('../services/sseService');
 
 const router = express.Router();
@@ -8,6 +10,7 @@ const router = express.Router();
 // DEFAULT-DENY: Every /api/admin/* route requires a valid JWT + active user
 router.use(requireAuth);
 
+// --- Dashboard ---
 router.get('/dashboard', requirePermission('dashboard.view'), async (req, res, next) => {
   try {
     const branchId = req.user.role_name === 'admin' && req.query.branch_id ? Number(req.query.branch_id) : req.user.branch_id;
@@ -17,18 +20,27 @@ router.get('/dashboard', requirePermission('dashboard.view'), async (req, res, n
     const [[ordersRow]] = await db.query(`SELECT COUNT(*) AS count, COALESCE(SUM(total), 0) AS revenue FROM orders ${whereBranch}`, params);
     const [[branchesRow]] = await db.query('SELECT COUNT(*) AS count FROM branches WHERE is_active = 1');
     const [[itemsRow]] = await db.query('SELECT COUNT(*) AS count FROM items WHERE is_active = 1');
+    const [[categoriesRow]] = await db.query('SELECT COUNT(*) AS count FROM item_categories WHERE is_active = 1');
 
     res.json({
       orders_count: ordersRow.count,
       revenue: Number(ordersRow.revenue),
       active_branches: branchesRow.count,
       active_items: itemsRow.count,
+      active_categories: categoriesRow.count,
     });
   } catch (err) {
     next(err);
   }
 });
 
+// --- Image Upload ---
+router.post('/upload', requirePermission('menu.manage'), uploadImage.single('image'), (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'No image file provided' });
+  res.json({ url: `/uploads/${req.file.filename}` });
+});
+
+// --- Branches (Multi-branch CRUD) ---
 router.get('/branches', requirePermission('branches.manage'), async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT * FROM branches ORDER BY id ASC');
@@ -38,6 +50,436 @@ router.get('/branches', requirePermission('branches.manage'), async (_req, res, 
   }
 });
 
+router.post('/branches', requirePermission('branches.manage'), async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Branch name is required' });
+    const slug = slugify(req.body.slug || name);
+    const [result] = await db.query(
+      `INSERT INTO branches (name, slug, email, phone, address, city, state, postal_code, timezone, pickup_enabled, delivery_enabled, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+      [
+        name,
+        slug,
+        req.body.email || null,
+        req.body.phone || null,
+        req.body.address || null,
+        req.body.city || null,
+        req.body.state || null,
+        req.body.postal_code || null,
+        req.body.timezone || 'America/Toronto',
+        req.body.pickup_enabled === false || req.body.pickup_enabled === '0' ? 0 : 1,
+        req.body.is_active === false || req.body.is_active === '0' ? 0 : 1,
+      ]
+    );
+    const [[branch]] = await db.query('SELECT * FROM branches WHERE id = ?', [result.insertId]);
+    res.status(201).json({ branch });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Branch slug already exists' });
+    next(err);
+  }
+});
+
+router.put('/branches/:id', requirePermission('branches.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[existing]] = await db.query('SELECT * FROM branches WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Branch not found' });
+
+    const name = req.body.name !== undefined ? String(req.body.name).trim() : existing.name;
+    const slug = req.body.slug !== undefined ? slugify(req.body.slug || name) : existing.slug;
+    await db.query(
+      `UPDATE branches
+       SET name = ?, slug = ?, email = ?, phone = ?, address = ?, city = ?, state = ?, postal_code = ?,
+           timezone = ?, pickup_enabled = ?, is_active = ?
+       WHERE id = ?`,
+      [
+        name,
+        slug,
+        req.body.email !== undefined ? req.body.email || null : existing.email,
+        req.body.phone !== undefined ? req.body.phone || null : existing.phone,
+        req.body.address !== undefined ? req.body.address || null : existing.address,
+        req.body.city !== undefined ? req.body.city || null : existing.city,
+        req.body.state !== undefined ? req.body.state || null : existing.state,
+        req.body.postal_code !== undefined ? req.body.postal_code || null : existing.postal_code,
+        req.body.timezone !== undefined ? req.body.timezone : existing.timezone,
+        req.body.pickup_enabled !== undefined ? (req.body.pickup_enabled ? 1 : 0) : existing.pickup_enabled,
+        req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+        id,
+      ]
+    );
+    const [[branch]] = await db.query('SELECT * FROM branches WHERE id = ?', [id]);
+    res.json({ branch });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Branch slug already exists' });
+    next(err);
+  }
+});
+
+// --- Languages ---
+router.get('/languages', requirePermission('languages.manage'), async (_req, res, next) => {
+  try {
+    const [languages] = await db.query('SELECT * FROM languages ORDER BY is_default DESC, code ASC');
+    res.json({ languages });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/languages/:id', requirePermission('languages.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[existing]] = await db.query('SELECT * FROM languages WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Language not found' });
+    await db.query(
+      'UPDATE languages SET name = ?, is_active = ? WHERE id = ?',
+      [req.body.name || existing.name, req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active, id]
+    );
+    const [[language]] = await db.query('SELECT * FROM languages WHERE id = ?', [id]);
+    res.json({ language });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Categories (with multi-language translations) ---
+router.get('/categories', requirePermission('menu.manage'), async (_req, res, next) => {
+  try {
+    const [categories] = await db.query('SELECT * FROM item_categories ORDER BY sort_order ASC, id ASC');
+    const [translations] = await db.query('SELECT * FROM item_category_translations');
+    const byCat = {};
+    for (const tr of translations) {
+      if (!byCat[tr.category_id]) byCat[tr.category_id] = {};
+      byCat[tr.category_id][tr.language_code] = { name: tr.name, description: tr.description || '' };
+    }
+    res.json({ categories: categories.map((c) => ({ ...c, translations: byCat[c.id] || {} })) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/categories', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const translations = req.body.translations || {};
+    const enName = String(translations.en?.name || req.body.name || '').trim();
+    if (!enName) return res.status(400).json({ error: 'English category name is required' });
+
+    const slug = slugify(req.body.slug || enName);
+    await conn.beginTransaction();
+    const [result] = await conn.query(
+      'INSERT INTO item_categories (slug, image_url, sort_order, is_active) VALUES (?, ?, ?, ?)',
+      [slug, req.body.image_url || null, Number(req.body.sort_order || 0), req.body.is_active === false ? 0 : 1]
+    );
+    const categoryId = result.insertId;
+
+    const entries = Object.keys(translations).length ? translations : { en: { name: enName, description: req.body.description || '' } };
+    for (const [code, val] of Object.entries(entries)) {
+      if (!val?.name) continue;
+      await conn.query(
+        `INSERT INTO item_category_translations (category_id, language_code, name, description)
+         VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description)`,
+        [categoryId, code.toLowerCase(), String(val.name).trim(), val.description || null]
+      );
+    }
+    await conn.commit();
+    res.status(201).json({ id: categoryId, slug });
+  } catch (err) {
+    await conn.rollback();
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Category slug already exists' });
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.put('/categories/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const id = Number(req.params.id);
+    const [[existing]] = await conn.query('SELECT * FROM item_categories WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Category not found' });
+
+    await conn.beginTransaction();
+    await conn.query(
+      'UPDATE item_categories SET slug = ?, image_url = ?, sort_order = ?, is_active = ? WHERE id = ?',
+      [
+        req.body.slug ? slugify(req.body.slug) : existing.slug,
+        req.body.image_url !== undefined ? req.body.image_url || null : existing.image_url,
+        req.body.sort_order !== undefined ? Number(req.body.sort_order) : existing.sort_order,
+        req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+        id,
+      ]
+    );
+    if (req.body.translations && typeof req.body.translations === 'object') {
+      for (const [code, val] of Object.entries(req.body.translations)) {
+        if (!val?.name) continue;
+        await conn.query(
+          `INSERT INTO item_category_translations (category_id, language_code, name, description)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description)`,
+          [id, code.toLowerCase(), String(val.name).trim(), val.description || null]
+        );
+      }
+    }
+    await conn.commit();
+    res.json({ ok: true, id });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.delete('/categories/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[itemCount]] = await db.query('SELECT COUNT(*) AS count FROM items WHERE category_id = ?', [id]);
+    if (itemCount.count > 0) {
+      return res.status(409).json({ error: 'Move or delete items in this category first' });
+    }
+    await db.query('DELETE FROM item_categories WHERE id = ?', [id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Attributes (e.g., Size, Spice Level) ---
+router.get('/attributes', requirePermission('menu.manage'), async (_req, res, next) => {
+  try {
+    const [attributes] = await db.query('SELECT * FROM item_attributes ORDER BY id ASC');
+    res.json({ attributes });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/attributes', requirePermission('menu.manage'), async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Attribute name is required' });
+    const [result] = await db.query('INSERT INTO item_attributes (name, is_active) VALUES (?, 1)', [name]);
+    res.status(201).json({ attribute: { id: result.insertId, name, is_active: 1 } });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Menu Items (translations, variations, extras, branch overrides) ---
+router.get('/items', requirePermission('menu.manage'), async (_req, res, next) => {
+  try {
+    const [items] = await db.query('SELECT * FROM items ORDER BY sort_order ASC, id ASC');
+    const [translations] = await db.query('SELECT * FROM item_translations');
+    const [variations] = await db.query(
+      `SELECT v.*, a.name AS attribute_name
+       FROM item_variations v
+       JOIN item_attributes a ON a.id = v.attribute_id
+       ORDER BY v.id ASC`
+    );
+    const [extras] = await db.query('SELECT * FROM item_extras ORDER BY id ASC');
+    const [branchOverrides] = await db.query('SELECT * FROM branch_items');
+
+    const mapBy = (rows, key) =>
+      rows.reduce((acc, row) => {
+        (acc[row[key]] = acc[row[key]] || []).push(row);
+        return acc;
+      }, {});
+
+    const trByItem = {};
+    for (const tr of translations) {
+      if (!trByItem[tr.item_id]) trByItem[tr.item_id] = {};
+      trByItem[tr.item_id][tr.language_code] = {
+        name: tr.name,
+        description: tr.description || '',
+        caution: tr.caution || '',
+      };
+    }
+    const varByItem = mapBy(variations, 'item_id');
+    const extByItem = mapBy(extras, 'item_id');
+    const brByItem = mapBy(branchOverrides, 'item_id');
+
+    res.json({
+      items: items.map((item) => ({
+        ...item,
+        price: Number(item.price),
+        translations: trByItem[item.id] || {},
+        variations: (varByItem[item.id] || []).map((v) => ({ ...v, price: Number(v.price) })),
+        extras: (extByItem[item.id] || []).map((e) => ({ ...e, price: Number(e.price) })),
+        branch_overrides: brByItem[item.id] || [],
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/items', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const translations = req.body.translations || {};
+    const enName = String(translations.en?.name || req.body.name || '').trim();
+    const categoryId = Number(req.body.category_id);
+    if (!enName || !categoryId) {
+      return res.status(400).json({ error: 'Category and English item name are required' });
+    }
+
+    const slug = slugify(req.body.slug || enName);
+    await conn.beginTransaction();
+    const [result] = await conn.query(
+      `INSERT INTO items (category_id, slug, price, dietary_type, image_url, is_featured, is_active, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        categoryId,
+        slug,
+        Number(req.body.price || 0),
+        ['veg', 'non_veg', 'vegan', 'other'].includes(req.body.dietary_type) ? req.body.dietary_type : 'other',
+        req.body.image_url || null,
+        req.body.is_featured ? 1 : 0,
+        req.body.is_active === false ? 0 : 1,
+        Number(req.body.sort_order || 0),
+      ]
+    );
+    const itemId = result.insertId;
+
+    const entries = Object.keys(translations).length ? translations : { en: { name: enName, description: req.body.description || '' } };
+    for (const [code, val] of Object.entries(entries)) {
+      if (!val?.name) continue;
+      await conn.query(
+        `INSERT INTO item_translations (item_id, language_code, name, description, caution)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), caution = VALUES(caution)`,
+        [itemId, code.toLowerCase(), String(val.name).trim(), val.description || null, val.caution || null]
+      );
+    }
+
+    if (Array.isArray(req.body.variations)) {
+      for (const v of req.body.variations) {
+        if (!v?.name || !v?.attribute_id) continue;
+        await conn.query(
+          'INSERT INTO item_variations (item_id, attribute_id, name, price, is_active) VALUES (?, ?, ?, ?, 1)',
+          [itemId, Number(v.attribute_id), String(v.name).trim(), Number(v.price || 0)]
+        );
+      }
+    }
+
+    if (Array.isArray(req.body.extras)) {
+      for (const e of req.body.extras) {
+        if (!e?.name) continue;
+        await conn.query(
+          'INSERT INTO item_extras (item_id, name, price, is_active) VALUES (?, ?, ?, 1)',
+          [itemId, String(e.name).trim(), Number(e.price || 0)]
+        );
+      }
+    }
+
+    await conn.commit();
+    res.status(201).json({ id: itemId, slug });
+  } catch (err) {
+    await conn.rollback();
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Item slug already exists' });
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.put('/items/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const id = Number(req.params.id);
+    const [[existing]] = await conn.query('SELECT * FROM items WHERE id = ?', [id]);
+    if (!existing) return res.status(404).json({ error: 'Item not found' });
+
+    await conn.beginTransaction();
+    await conn.query(
+      `UPDATE items
+       SET category_id = ?, slug = ?, price = ?, dietary_type = ?, image_url = ?, is_featured = ?, is_active = ?, sort_order = ?
+       WHERE id = ?`,
+      [
+        req.body.category_id ? Number(req.body.category_id) : existing.category_id,
+        req.body.slug ? slugify(req.body.slug) : existing.slug,
+        req.body.price !== undefined ? Number(req.body.price) : existing.price,
+        ['veg', 'non_veg', 'vegan', 'other'].includes(req.body.dietary_type) ? req.body.dietary_type : existing.dietary_type,
+        req.body.image_url !== undefined ? req.body.image_url || null : existing.image_url,
+        req.body.is_featured !== undefined ? (req.body.is_featured ? 1 : 0) : existing.is_featured,
+        req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+        req.body.sort_order !== undefined ? Number(req.body.sort_order) : existing.sort_order,
+        id,
+      ]
+    );
+
+    if (req.body.translations && typeof req.body.translations === 'object') {
+      for (const [code, val] of Object.entries(req.body.translations)) {
+        if (!val?.name) continue;
+        await conn.query(
+          `INSERT INTO item_translations (item_id, language_code, name, description, caution)
+           VALUES (?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE name = VALUES(name), description = VALUES(description), caution = VALUES(caution)`,
+          [id, code.toLowerCase(), String(val.name).trim(), val.description || null, val.caution || null]
+        );
+      }
+    }
+
+    if (Array.isArray(req.body.variations)) {
+      await conn.query('DELETE FROM item_variations WHERE item_id = ?', [id]);
+      for (const v of req.body.variations) {
+        if (!v?.name || !v?.attribute_id) continue;
+        await conn.query(
+          'INSERT INTO item_variations (item_id, attribute_id, name, price, is_active) VALUES (?, ?, ?, ?, 1)',
+          [id, Number(v.attribute_id), String(v.name).trim(), Number(v.price || 0)]
+        );
+      }
+    }
+
+    if (Array.isArray(req.body.extras)) {
+      await conn.query('DELETE FROM item_extras WHERE item_id = ?', [id]);
+      for (const e of req.body.extras) {
+        if (!e?.name) continue;
+        await conn.query(
+          'INSERT INTO item_extras (item_id, name, price, is_active) VALUES (?, ?, ?, 1)',
+          [id, String(e.name).trim(), Number(e.price || 0)]
+        );
+      }
+    }
+
+    if (Array.isArray(req.body.branch_overrides)) {
+      for (const bo of req.body.branch_overrides) {
+        if (!bo?.branch_id) continue;
+        const priceOverride = bo.price_override === '' || bo.price_override === null || bo.price_override === undefined
+          ? null
+          : Number(bo.price_override);
+        await conn.query(
+          `INSERT INTO branch_items (branch_id, item_id, price_override, is_available)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE price_override = VALUES(price_override), is_available = VALUES(is_available)`,
+          [Number(bo.branch_id), id, priceOverride, bo.is_available === false ? 0 : 1]
+        );
+      }
+    }
+
+    await conn.commit();
+    res.json({ ok: true, id });
+  } catch (err) {
+    await conn.rollback();
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.delete('/items/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  try {
+    await db.query('DELETE FROM items WHERE id = ?', [Number(req.params.id)]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Orders (read endpoint; full workflow in Phase 4) ---
 router.get('/orders', requirePermission('orders.view'), async (req, res, next) => {
   try {
     const branchId = req.user.role_name === 'admin' && req.query.branch_id ? Number(req.query.branch_id) : req.user.branch_id;
@@ -51,7 +493,7 @@ router.get('/orders', requirePermission('orders.view'), async (req, res, next) =
   }
 });
 
-// Live KDS / OSS stream scoped by branch
+// --- Live KDS / OSS stream scoped by branch ---
 router.get('/events', requirePermission('orders.view'), (req, res) => {
   const branchId = req.user.role_name === 'admin' ? req.query.branch_id : req.user.branch_id;
   sse.subscribe(req, res, branchId);

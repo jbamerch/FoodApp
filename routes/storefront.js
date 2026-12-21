@@ -46,7 +46,7 @@ router.get('/payment-methods', async (_req, res, next) => {
   }
 });
 
-// Public pickup menu filtered by branch & language
+// Public pickup menu filtered by branch & language (with variations & extras)
 router.get('/menu', async (req, res, next) => {
   try {
     const lang = req.lang || 'en';
@@ -68,7 +68,8 @@ router.get('/menu', async (req, res, next) => {
       `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.image_url, i.is_featured,
               COALESCE(bi.price_override, i.price) AS price,
               COALESCE(it.name, iten.name, i.slug) AS name,
-              COALESCE(it.description, iten.description, '') AS description
+              COALESCE(it.description, iten.description, '') AS description,
+              COALESCE(it.caution, iten.caution, '') AS caution
        FROM items i
        LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = ?
        LEFT JOIN item_translations iten ON iten.item_id = i.id AND iten.language_code = 'en'
@@ -78,7 +79,39 @@ router.get('/menu', async (req, res, next) => {
       [lang, branchId || 0]
     );
 
-    res.json({ fulfillment: 'pickup', language: lang, branch_id: branchId, categories, items });
+    const [variations] = await db.query(
+      `SELECT v.id, v.item_id, v.attribute_id, v.name, v.price, a.name AS attribute_name
+       FROM item_variations v
+       JOIN item_attributes a ON a.id = v.attribute_id
+       WHERE v.is_active = 1
+       ORDER BY v.id ASC`
+    );
+
+    const [extras] = await db.query(
+      `SELECT id, item_id, name, price FROM item_extras WHERE is_active = 1 ORDER BY id ASC`
+    );
+
+    const varByItem = {};
+    for (const v of variations) {
+      (varByItem[v.item_id] = varByItem[v.item_id] || []).push({ ...v, price: Number(v.price) });
+    }
+    const extByItem = {};
+    for (const e of extras) {
+      (extByItem[e.item_id] = extByItem[e.item_id] || []).push({ ...e, price: Number(e.price) });
+    }
+
+    res.json({
+      fulfillment: 'pickup',
+      language: lang,
+      branch_id: branchId,
+      categories,
+      items: items.map((item) => ({
+        ...item,
+        price: Number(item.price),
+        variations: varByItem[item.id] || [],
+        extras: extByItem[item.id] || [],
+      })),
+    });
   } catch (err) {
     next(err);
   }
