@@ -335,15 +335,34 @@
   <!-- CMS Pages -->
   <section data-tab-panel="pages" class="hidden fk-card p-6 space-y-4">
     <h2 class="font-bold text-heading">CMS Pages</h2>
-    <form id="pageForm" class="space-y-2">
+    <form id="pageForm" class="space-y-3">
+      <input type="hidden" name="id" />
       <div class="grid sm:grid-cols-2 gap-2">
-        <input name="title" required placeholder="About Us" class="fk-input" />
-        <input name="slug" placeholder="about-us" class="fk-input" />
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Page Title *</label>
+          <input name="title" required placeholder="About Us" class="fk-input" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">URL Slug</label>
+          <input name="slug" placeholder="about-us" class="fk-input" />
+        </div>
       </div>
-      <textarea name="content_html" rows="3" placeholder="<p>Page content...</p>" class="fk-input"></textarea>
-      <button class="fk-btn-primary text-xs">Save Page</button>
+      <div>
+        <label class="block text-xs font-semibold text-heading mb-1">Page Content (HTML supported)</label>
+        <textarea name="content_html" rows="5" placeholder="<p>Page content...</p>" class="fk-input"></textarea>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <label class="flex items-center gap-2 text-xs text-heading">
+          <input type="checkbox" name="is_active" checked /> Published
+        </label>
+        <div class="flex items-center gap-2">
+          <button type="button" id="cancelPageEditBtn" onclick="resetCmsPageForm()" class="hidden fk-btn-outline text-xs py-2">Cancel</button>
+          <button type="submit" id="savePageBtn" class="fk-btn-primary text-xs">Save Page</button>
+        </div>
+      </div>
+      <p id="pageMsg" class="text-xs hidden"></p>
     </form>
-    <div id="pageList" class="space-y-1.5 text-sm"></div>
+    <div id="pageList" class="space-y-2 text-sm pt-2 border-t border-borderline"></div>
   </section>
 
   <!-- Visual Icon Picker Modal -->
@@ -687,8 +706,58 @@
         <input type="checkbox" ${p.is_enabled ? 'checked' : ''} onchange="togglePm(${p.id}, this.checked)" />
       </label>`).join('');
     document.getElementById('taxList').innerHTML = (taxes.taxes || []).map(t => `<div>${t.name}: ${t.rate}${t.type === 'percentage' ? '%' : '$'}</div>`).join('') || '<p class="text-paragraph">No taxes configured.</p>';
-    document.getElementById('pageList').innerHTML = (pages.pages || []).map(p => `<div><a href="/page/${p.slug}" target="_blank" class="fk-text-primary underline">/page/${p.slug}</a> — ${p.title}</div>`).join('') || '<p class="text-paragraph">No CMS pages yet.</p>';
+    pagesCache = pages.pages || [];
+    document.getElementById('pageList').innerHTML = pagesCache.length
+      ? pagesCache.map(p => `
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas border border-borderline px-4 py-3">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-heading">${p.title}</span>
+              <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${p.is_active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-200 text-slate-700'}">${p.is_active ? 'Published' : 'Draft'}</span>
+            </div>
+            <a href="/page/${p.slug}" target="_blank" class="text-xs fk-text-primary underline">/page/${p.slug}</a>
+          </div>
+          <div class="flex items-center gap-3 text-xs">
+            <button type="button" onclick="editCmsPage(${p.id})" class="font-semibold fk-text-primary hover:underline">Edit</button>
+            <button type="button" onclick="deleteCmsPage(${p.id}, '${String(p.title || '').replace(/'/g, '')}')" class="text-rose-500 hover:underline">Delete</button>
+          </div>
+        </div>`).join('')
+      : '<p class="text-xs text-paragraph">No CMS pages yet.</p>';
   }
+
+  let pagesCache = [];
+  window.editCmsPage = (id) => {
+    const p = pagesCache.find(x => Number(x.id) === Number(id));
+    if (!p) return;
+    const pf = document.getElementById('pageForm');
+    pf.id.value = p.id;
+    pf.title.value = p.title || '';
+    pf.slug.value = p.slug || '';
+    pf.content_html.value = p.content_html || '';
+    pf.is_active.checked = Boolean(p.is_active);
+    document.getElementById('savePageBtn').textContent = 'Update Page';
+    document.getElementById('cancelPageEditBtn').classList.remove('hidden');
+    document.getElementById('pageMsg').classList.add('hidden');
+    pf.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  window.resetCmsPageForm = () => {
+    const pf = document.getElementById('pageForm');
+    pf.reset();
+    pf.id.value = '';
+    pf.is_active.checked = true;
+    document.getElementById('savePageBtn').textContent = 'Save Page';
+    document.getElementById('cancelPageEditBtn').classList.add('hidden');
+  };
+
+  window.deleteCmsPage = async (id, title) => {
+    if (!confirm(`Delete page "${title}"?`)) return;
+    const res = await fetch(`/api/admin/pages/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      if (String(document.getElementById('pageForm').id.value) === String(id)) resetCmsPageForm();
+      loadOtherSettings();
+    }
+  };
 
   window.togglePm = async (id, is_enabled) => {
     await fetch(`/api/admin/payment-methods/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ is_enabled }) });
@@ -700,8 +769,30 @@
   });
   document.getElementById('pageForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    await fetch('/api/admin/pages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(e.target).entries())) });
-    e.target.reset(); loadOtherSettings();
+    const pf = e.target;
+    const pageId = pf.id.value;
+    const msg = document.getElementById('pageMsg');
+    const res = await fetch(pageId ? `/api/admin/pages/${pageId}` : '/api/admin/pages', {
+      method: pageId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: pf.title.value,
+        slug: pf.slug.value,
+        content_html: pf.content_html.value,
+        is_active: pf.is_active.checked,
+      }),
+    });
+    const json = await res.json();
+    msg.classList.remove('hidden');
+    if (!res.ok) {
+      msg.className = 'text-xs text-rose-500';
+      msg.textContent = json.error || 'Failed to save page.';
+      return;
+    }
+    msg.className = 'text-xs font-semibold text-emerald-600';
+    msg.textContent = pageId ? 'Page updated!' : 'Page created!';
+    resetCmsPageForm();
+    loadOtherSettings();
   });
 
   async function loadBlockedPhones() {

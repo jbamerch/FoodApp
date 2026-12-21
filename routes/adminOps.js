@@ -524,12 +524,42 @@ router.post('/pages', requirePermission('pages.manage'), async (req, res, next) 
     const title = String(req.body.title || '').trim();
     if (!title) return res.status(400).json({ error: 'Page title required' });
     const slug = slugify(req.body.slug || title);
+    const isActive = req.body.is_active === false || req.body.is_active === '0' ? 0 : 1;
     await db.query(
-      `INSERT INTO pages (slug, language_code, title, content_html, is_active) VALUES (?, ?, ?, ?, 1)
+      `INSERT INTO pages (slug, language_code, title, content_html, is_active) VALUES (?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE title = VALUES(title), content_html = VALUES(content_html), is_active = VALUES(is_active)`,
-      [slug, req.body.language_code || 'en', title, req.body.content_html || '']
+      [slug, req.body.language_code || 'en', title, req.body.content_html || '', isActive]
     );
     res.status(201).json({ ok: true, slug });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/pages/:id', requirePermission('pages.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const title = String(req.body.title || '').trim();
+    if (!title) return res.status(400).json({ error: 'Page title required' });
+    const slug = slugify(req.body.slug || title);
+    const isActive = req.body.is_active === false || req.body.is_active === '0' ? 0 : 1;
+
+    const [result] = await db.query(
+      'UPDATE pages SET title = ?, slug = ?, content_html = ?, is_active = ? WHERE id = ?',
+      [title, slug, req.body.content_html || '', isActive, id]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: 'Page not found' });
+    res.json({ ok: true, id, slug });
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Another page already uses that slug' });
+    next(err);
+  }
+});
+
+router.delete('/pages/:id', requirePermission('pages.manage'), async (req, res, next) => {
+  try {
+    await db.query('DELETE FROM pages WHERE id = ?', [Number(req.params.id)]);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
