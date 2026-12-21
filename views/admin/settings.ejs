@@ -138,8 +138,56 @@
       </label>
     </div>
 
+    <!-- 6. Anti-Spam & Cash Payment Rules -->
+    <div class="border-t border-borderline pt-5 space-y-4">
+      <div>
+        <h3 class="font-bold text-heading">Anti-Spam & Cash Payment Rules</h3>
+        <p class="text-xs text-paragraph">Protect your kitchen from fake Pay-at-Pickup orders and require online payment above your cash cap.</p>
+      </div>
+      <div class="grid gap-3 md:grid-cols-2">
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Cash Dollar Cap ($) — orders above this require Card/Stripe or PayPal (0 = no cap)</label>
+          <input type="number" step="0.01" min="0" name="cash_dollar_cap" class="fk-input" placeholder="60" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Max Active Unpaid Cash Orders per Phone (0 = unlimited)</label>
+          <input type="number" step="1" min="0" name="max_open_cash_orders" class="fk-input" placeholder="1" />
+        </div>
+        <label class="flex items-center gap-2 text-sm text-heading">
+          <input type="checkbox" name="require_phone_verify_on_signup" /> Require SMS Phone Verification on Signup
+        </label>
+        <label class="flex items-center gap-2 text-sm text-heading">
+          <input type="checkbox" name="require_phone_verify_for_cash" /> Require Verified Phone for Pay at Pickup (Cash)
+        </label>
+      </div>
+    </div>
+
     <p id="siteSaveMsg" class="text-sm font-semibold hidden"></p>
   </form>
+
+  <!-- Blocked Phones (No-Shows) -->
+  <section class="fk-card p-6 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-bold text-heading">Blocked Phones (No-Shows)</h2>
+        <p class="text-xs text-paragraph">These phone numbers cannot place Pay-at-Pickup (cash) orders and must prepay online.</p>
+      </div>
+      <button type="button" onclick="loadBlockedPhones()" class="fk-btn-outline text-xs py-1.5">Refresh</button>
+    </div>
+    <div id="blockedPhonesList" class="space-y-2 text-sm"></div>
+  </section>
+
+  <!-- Recent SMS / Email Logs (Test OTP Viewer) -->
+  <section class="fk-card p-6 space-y-3">
+    <div class="flex items-center justify-between">
+      <div>
+        <h2 class="font-bold text-heading">Recent SMS / Email Logs (Test OTP Viewer)</h2>
+        <p class="text-xs text-paragraph">When Twilio keys are not configured, 6-digit SMS OTP codes appear here for testing.</p>
+      </div>
+      <button type="button" onclick="loadNotificationLogs()" class="fk-btn-outline text-xs py-1.5">Refresh</button>
+    </div>
+    <div id="notificationLogsList" class="space-y-1.5 text-xs overflow-x-auto"></div>
+  </section>
 
   <!-- Payment Methods -->
   <section class="fk-card p-6">
@@ -180,8 +228,8 @@
   const sf = document.getElementById('siteForm');
   const cp = document.getElementById('colorPicker');
   const ch = document.getElementById('colorHex');
-  const BOOL_FIELDS = ['nav_show_home', 'nav_show_menu', 'nav_show_offers', 'nav_show_kiosk', 'nav_show_lang', 'footer_show_newsletter'];
-  const TEXT_FIELDS = ['brand_name', 'tagline', 'logo_url', 'hero_image_url', 'color_primary', 'footer_address', 'footer_phone', 'footer_email', 'footer_hours', 'footer_copyright', 'social_instagram', 'social_facebook'];
+  const BOOL_FIELDS = ['nav_show_home', 'nav_show_menu', 'nav_show_offers', 'nav_show_kiosk', 'nav_show_lang', 'footer_show_newsletter', 'require_phone_verify_on_signup', 'require_phone_verify_for_cash'];
+  const TEXT_FIELDS = ['brand_name', 'tagline', 'logo_url', 'hero_image_url', 'color_primary', 'footer_address', 'footer_phone', 'footer_email', 'footer_hours', 'footer_copyright', 'social_instagram', 'social_facebook', 'cash_dollar_cap', 'max_open_cash_orders'];
 
   cp.addEventListener('input', () => { ch.value = cp.value.toUpperCase(); });
   ch.addEventListener('input', () => { if (/^#[0-9a-fA-F]{6}$/.test(ch.value)) cp.value = ch.value; });
@@ -316,7 +364,47 @@
     e.target.reset(); loadOtherSettings();
   });
 
+  async function loadBlockedPhones() {
+    const res = await fetch('/api/admin/blocked-phones');
+    if (!res.ok) return;
+    const { phones = [] } = await res.json();
+    document.getElementById('blockedPhonesList').innerHTML = phones.length
+      ? phones.map(p => `
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-canvas border border-borderline px-3.5 py-2.5">
+          <div>
+            <span class="font-mono font-bold text-heading">${p.phone}</span>
+            <span class="text-xs text-paragraph ml-2">${p.reason || 'Blocked'}</span>
+          </div>
+          <button type="button" onclick="unblockPhone(${p.id})" class="text-xs font-semibold text-emerald-700 hover:underline">Unblock</button>
+        </div>`).join('')
+      : '<p class="text-xs text-paragraph">No blocked phone numbers.</p>';
+  }
+
+  window.unblockPhone = async (id) => {
+    await fetch(`/api/admin/blocked-phones/${id}`, { method: 'DELETE' });
+    loadBlockedPhones();
+  };
+
+  async function loadNotificationLogs() {
+    const res = await fetch('/api/admin/notification-logs');
+    if (!res.ok) return;
+    const { logs = [] } = await res.json();
+    document.getElementById('notificationLogsList').innerHTML = logs.length
+      ? logs.map(l => `
+        <div class="rounded-lg bg-canvas border border-borderline px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="uppercase font-bold px-1.5 py-0.5 rounded text-[10px] ${l.channel === 'sms' ? 'bg-sky-100 text-sky-800' : 'bg-slate-200 text-slate-700'}">${l.channel}</span>
+            <span class="font-mono text-heading ml-1.5">${l.recipient}</span>
+            <span class="text-paragraph ml-2">${l.subject ? l.subject + ' — ' : ''}${l.body}</span>
+          </div>
+          <span class="text-[10px] text-paragraph whitespace-nowrap">${l.status} · ${new Date(l.created_at).toLocaleString()}</span>
+        </div>`).join('')
+      : '<p class="text-xs text-paragraph">No SMS or email logs yet.</p>';
+  }
+
   loadSiteSettings();
   loadOtherSettings();
+  loadBlockedPhones();
+  loadNotificationLogs();
 </script>
 <%- include('../partials/footer') %>

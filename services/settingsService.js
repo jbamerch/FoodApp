@@ -22,6 +22,10 @@ const DEFAULTS = {
   footer_show_newsletter: '1',
   social_instagram: '',
   social_facebook: '',
+  require_phone_verify_on_signup: '1',
+  require_phone_verify_for_cash: '1',
+  cash_dollar_cap: '60',
+  max_open_cash_orders: '1',
 };
 
 const LAYOUT_DEFAULTS = {
@@ -84,6 +88,14 @@ async function saveSiteSettings(input = {}) {
     let val = String(v ?? '').trim();
     if (k === 'theme_layout' && !validLayouts.has(val)) val = 'foodking';
     if (k === 'color_primary' && !/^#[0-9a-fA-F]{6}$/.test(val)) continue;
+    if (k === 'cash_dollar_cap') {
+      const n = Number(val);
+      val = Number.isFinite(n) && n >= 0 ? String(n) : '0';
+    }
+    if (k === 'max_open_cash_orders') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 0 ? String(n) : '0';
+    }
     updates[k] = val;
   }
 

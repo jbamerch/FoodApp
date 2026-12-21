@@ -25,7 +25,11 @@ Verify:
 ## 2. Security & Auth Checks
 - [ ] **Default-deny check (while logged out):** Open `http://YOUR_UNRAID_IP:3003/api/admin/orders` → must return `401 Authentication required`.
 - [ ] **Admin login:** Open `/login`, sign in with `DEFAULT_ADMIN_EMAIL` / `DEFAULT_ADMIN_PASSWORD` → redirects to `/admin` with left-sidebar dashboard.
-- [ ] **Customer Sign Up:** Open `/login` in an incognito window → **Create Account** tab → register a test customer → redirects to `/account`.
+- [ ] **Customer Sign Up with Phone OTP:** Open `/login` in an incognito window → **Create Account** tab → enter a 10-digit phone → click **Send Code** → view the 6-digit OTP in `/admin/settings` → **Recent SMS / Email Logs (Test OTP Viewer)** (when Twilio isn't configured) → enter code & click **Verify** → complete registration → redirects to `/account`.
+- [ ] **Cash Dollar Cap Enforcement:** In `/admin/settings` → **Anti-Spam & Cash Payment Rules**, verify **Cash Dollar Cap** (default `60`). Add > \$60 of food to cart → go to `/checkout` → confirm **Pay at Pickup (cash)** is disabled, the amber banner appears, and Stripe/PayPal/Wallet is auto-selected.
+- [ ] **No-Show Blocking:** Place an unpaid cash order under the cap → open `/admin/orders` → click **No-Show / Block Cash** → confirm the phone appears in `/admin/settings` → **Blocked Phones (No-Shows)** and that phone can no longer place cash orders.
+- [ ] **Admin Store Credit Wallet:** In `/admin/staff`, click **`+ Credit`** on a customer → enter `100` → confirm wallet balance updates and checkout with **Store Credit Wallet** marks the order `PAID` atomically.
+- [ ] **Stripe Checkout (LAN Return-URL Fallback)** *(requires `STRIPE_SECRET_KEY` in `.env`)*: Select Card (Stripe) → complete test card `4242...` → returning to `/order/ORD-...?session_id=...` automatically confirms and marks the order `PAID` even without a public webhook.
 - [ ] **Forgot Password:** On `/login`, click **Forgot password?**, submit an email → confirms reset code logged in `notification_logs`.
 - [ ] **Role isolation:** As a logged-in customer, try visiting `/admin` → returns `403 Access denied`.
 

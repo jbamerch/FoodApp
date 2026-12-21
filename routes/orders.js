@@ -1,13 +1,17 @@
 const express = require('express');
+const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 const { calculateCouponDiscount, calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
+const { normalizePhone } = require('../utils/phone');
 const { getStripeClient } = require('../services/paymentService');
+const { getSiteSettings } = require('../services/settingsService');
 const paypalService = require('../services/paypalService');
 const notificationService = require('../services/notificationService');
 const sse = require('../services/sseService');
 
 const router = express.Router();
+const JWT_SECRET = process.env.JWT_SECRET || 'dev_only_replace_in_production';
 
 // Validate a promo coupon against a subtotal
 router.post('/coupons/validate', async (req, res, next) => {
@@ -41,7 +45,7 @@ router.post('/orders', async (req, res, next) => {
     const rawItems = Array.isArray(req.body.items) ? req.body.items : [];
     const paymentMethod = ['stripe', 'paypal', 'cash', 'wallet'].includes(req.body.payment_method) ? req.body.payment_method : 'cash';
     const customerName = String(req.body.customer_name || req.user?.name || '').trim();
-    const customerPhone = String(req.body.customer_phone || req.user?.phone || '').trim();
+    const customerPhone = normalizePhone(req.body.customer_phone || req.user?.phone);
     const customerEmail = String(req.body.customer_email || req.user?.email || '').trim();
     const notes = String(req.body.notes || '').trim() || null;
     const scheduledPickupAt = req.body.scheduled_pickup_at || null;
@@ -50,8 +54,32 @@ router.post('/orders', async (req, res, next) => {
     if (!branchId || !rawItems.length) {
       return res.status(400).json({ error: 'Branch and at least one item are required' });
     }
-    if (!customerName || !customerPhone) {
-      return res.status(400).json({ error: 'Customer name and phone number are required for pickup' });
+    if (!customerName) {
+      return res.status(400).json({ error: 'Customer name is required for pickup' });
+    }
+    if (!customerPhone) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit phone number' });
+    }
+
+    const site = await getSiteSettings();
+
+    // Verify payment method availability & configuration BEFORE starting transaction
+    if (paymentMethod === 'wallet') {
+      if (!req.user) return res.status(401).json({ error: 'Sign in to pay with store credit' });
+    } else {
+      const [[pmRow]] = await db.query(
+        'SELECT is_enabled FROM payment_methods WHERE slug = ? LIMIT 1',
+        [paymentMethod]
+      );
+      if (!pmRow || !pmRow.is_enabled) {
+        return res.status(400).json({ error: 'Selected payment method is currently disabled.' });
+      }
+      if (paymentMethod === 'stripe' && !getStripeClient()) {
+        return res.status(400).json({ error: 'Card (Stripe) is not configured yet. Please select another payment method.' });
+      }
+      if (paymentMethod === 'paypal' && !paypalService.isConfigured()) {
+        return res.status(400).json({ error: 'PayPal is not configured yet. Please select another payment method.' });
+      }
     }
 
     const [[branch]] = await db.query('SELECT * FROM branches WHERE id = ? AND is_active = 1 AND pickup_enabled = 1', [branchId]);
@@ -130,20 +158,90 @@ router.post('/orders', async (req, res, next) => {
     }
 
     const totals = calculateOrderTotals(pricedLines, coupon, 0);
+
+    // --- Cash (Pay at Pickup) Anti-Spam Guardrails (ALL checked BEFORE transaction) ---
+    if (paymentMethod === 'cash') {
+      const cashCap = Number(site.cash_dollar_cap || 0);
+      if (cashCap > 0 && totals.total > cashCap) {
+        return res.status(400).json({
+          error: `Pay at Pickup is limited to orders up to $${cashCap.toFixed(2)}. Please pay by Card (Stripe) or PayPal.`,
+          code: 'CASH_CAP_EXCEEDED',
+          cash_cap: cashCap,
+        });
+      }
+
+      const [[blocked]] = await db.query('SELECT id FROM blocked_phones WHERE phone = ? LIMIT 1', [customerPhone]);
+      if (blocked || req.user?.cash_blocked) {
+        return res.status(403).json({
+          error: 'Pay at Pickup is disabled for this phone number. Please pay online with Card (Stripe) or PayPal.',
+        });
+      }
+
+      if (site.require_phone_verify_for_cash !== '0') {
+        const userPhoneVerified = Boolean(
+          req.user && req.user.phone_verified_at && normalizePhone(req.user.phone) === customerPhone
+        );
+        let tokenVerified = false;
+        const verifyToken = String(req.body.phone_verify_token || '');
+        if (!userPhoneVerified && verifyToken) {
+          try {
+            const payload = jwt.verify(verifyToken, JWT_SECRET);
+            tokenVerified = payload.type === 'phone_verified' && payload.phone === customerPhone;
+          } catch {
+            tokenVerified = false;
+          }
+        }
+        if (!userPhoneVerified && !tokenVerified) {
+          return res.status(403).json({
+            error: 'Please verify your phone number via SMS code to use Pay at Pickup, or pay online with Card/PayPal.',
+            code: 'PHONE_VERIFY_REQUIRED',
+          });
+        }
+      }
+
+      const maxOpen = Number(site.max_open_cash_orders || 0);
+      if (maxOpen > 0) {
+        const [[openRow]] = await db.query(
+          `SELECT COUNT(*) AS count FROM orders
+           WHERE customer_phone = ? AND payment_method = 'cash' AND payment_status = 'unpaid'
+             AND status IN ('pending', 'accepted', 'preparing', 'ready')`,
+          [customerPhone]
+        );
+        if (openRow.count >= maxOpen) {
+          return res.status(429).json({
+            error: `You already have ${openRow.count} active unpaid pickup order(s). Please pick it up first or pay online with Card/PayPal.`,
+          });
+        }
+      }
+    }
+
     const orderNumber = generateOrderNumber();
     const token = generateKitchenToken();
+    let initialPaymentStatus = 'unpaid';
 
     await conn.beginTransaction();
+
+    // Atomic wallet balance check & status inside transaction
+    if (paymentMethod === 'wallet') {
+      const [[u]] = await conn.query('SELECT balance FROM users WHERE id = ? FOR UPDATE', [req.user.id]);
+      if (Number(u?.balance || 0) < totals.total) {
+        await conn.rollback();
+        return res.status(400).json({ error: 'Insufficient store credit balance' });
+      }
+      initialPaymentStatus = 'paid';
+    }
+
     const [orderResult] = await conn.query(
       `INSERT INTO orders
         (order_number, token, branch_id, user_id, order_type, source, status, payment_status, payment_method,
          customer_name, customer_phone, customer_email, scheduled_pickup_at, subtotal, discount_total, tax_total, total, notes)
-       VALUES (?, ?, ?, ?, 'pickup', 'web', 'pending', 'unpaid', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, 'pickup', 'web', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderNumber,
         token,
         branchId,
         req.user?.id || null,
+        initialPaymentStatus,
         paymentMethod,
         customerName,
         customerPhone,
@@ -167,6 +265,18 @@ router.post('/orders', async (req, res, next) => {
       );
     }
 
+    if (paymentMethod === 'wallet') {
+      await conn.query('UPDATE users SET balance = balance - ? WHERE id = ?', [totals.total, req.user.id]);
+      await conn.query(
+        "INSERT INTO wallet_transactions (user_id, order_id, type, amount, note) VALUES (?, ?, 'debit', ?, ?)",
+        [req.user.id, orderId, totals.total, `Order ${orderNumber}`]
+      );
+      await conn.query(
+        "INSERT INTO transactions (order_id, payment_method, amount, currency, status) VALUES (?, 'wallet', ?, 'CAD', 'succeeded')",
+        [orderId, totals.total]
+      );
+    }
+
     await conn.commit();
 
     // Notify live KDS / Admin screens via SSE
@@ -178,29 +288,14 @@ router.post('/orders', async (req, res, next) => {
       order_type: 'pickup',
       status: 'pending',
       payment_method: paymentMethod,
+      payment_status: initialPaymentStatus,
       total: totals.total,
       customer_name: customerName,
     });
 
-    // Optional Stripe / PayPal / Wallet checkout handling
+    // Stripe / PayPal hosted checkout redirects
     let checkoutUrl = null;
-    if (paymentMethod === 'wallet') {
-      if (!req.user) return res.status(401).json({ error: 'Sign in to pay with store credit' });
-      const [[u]] = await db.query('SELECT balance FROM users WHERE id = ?', [req.user.id]);
-      if (Number(u?.balance || 0) < totals.total) {
-        return res.status(400).json({ error: 'Insufficient store credit balance' });
-      }
-      await db.query('UPDATE users SET balance = balance - ? WHERE id = ?', [totals.total, req.user.id]);
-      await db.query("UPDATE orders SET payment_status = 'paid' WHERE id = ?", [orderId]);
-      await db.query(
-        "INSERT INTO wallet_transactions (user_id, order_id, type, amount, note) VALUES (?, ?, 'debit', ?, ?)",
-        [req.user.id, orderId, totals.total, `Order ${orderNumber}`]
-      );
-      await db.query(
-        "INSERT INTO transactions (order_id, payment_method, amount, currency, status) VALUES (?, 'wallet', ?, 'CAD', 'succeeded')",
-        [orderId, totals.total]
-      );
-    } else if (paymentMethod === 'paypal' && paypalService.isConfigured() && totals.total > 0) {
+    if (paymentMethod === 'paypal' && totals.total > 0) {
       const baseUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
       const pp = await paypalService.createPayPalOrder({
         amount: totals.total,
@@ -216,34 +311,32 @@ router.post('/orders', async (req, res, next) => {
           [orderId, pp.paypalOrderId, totals.total]
         );
       }
-    } else if (paymentMethod === 'stripe') {
+    } else if (paymentMethod === 'stripe' && totals.total > 0) {
       const stripe = getStripeClient();
-      if (stripe && totals.total > 0) {
-        const baseUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
-        const session = await stripe.checkout.sessions.create({
-          mode: 'payment',
-          customer_email: customerEmail || undefined,
-          line_items: [
-            {
-              price_data: {
-                currency: 'cad',
-                product_data: { name: `Pickup Order ${orderNumber} (${branch.name})` },
-                unit_amount: Math.round(totals.total * 100),
-              },
-              quantity: 1,
+      const baseUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+      const session = await stripe.checkout.sessions.create({
+        mode: 'payment',
+        customer_email: customerEmail || undefined,
+        line_items: [
+          {
+            price_data: {
+              currency: 'cad',
+              product_data: { name: `Pickup Order ${orderNumber} (${branch.name})` },
+              unit_amount: Math.round(totals.total * 100),
             },
-          ],
-          metadata: { order_id: String(orderId), order_number: orderNumber },
-          success_url: `${baseUrl}/order/${orderNumber}?paid=1`,
-          cancel_url: `${baseUrl}/order/${orderNumber}?canceled=1`,
-        });
-        checkoutUrl = session.url;
-        await db.query(
-          `INSERT INTO transactions (order_id, payment_method, provider_ref, amount, currency, status)
-           VALUES (?, 'stripe', ?, ?, 'CAD', 'pending')`,
-          [orderId, session.id, totals.total]
-        );
-      }
+            quantity: 1,
+          },
+        ],
+        metadata: { order_id: String(orderId), order_number: orderNumber },
+        success_url: `${baseUrl}/order/${orderNumber}?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${baseUrl}/order/${orderNumber}?canceled=1`,
+      });
+      checkoutUrl = session.url;
+      await db.query(
+        `INSERT INTO transactions (order_id, payment_method, provider_ref, amount, currency, status)
+         VALUES (?, 'stripe', ?, ?, 'CAD', 'pending')`,
+        [orderId, session.id, totals.total]
+      );
     }
 
     if (customerEmail) {
@@ -259,7 +352,7 @@ router.post('/orders', async (req, res, next) => {
         order_number: orderNumber,
         token,
         status: 'pending',
-        payment_status: 'unpaid',
+        payment_status: initialPaymentStatus,
         payment_method: paymentMethod,
         ...totals,
       },
@@ -271,6 +364,44 @@ router.post('/orders', async (req, res, next) => {
     next(err);
   } finally {
     conn.release();
+  }
+});
+
+// Stripe LAN return-URL confirmation fallback (idempotent)
+router.post('/orders/:orderNumber/confirm-stripe', async (req, res, next) => {
+  try {
+    const stripe = getStripeClient();
+    const sessionId = String(req.body.session_id || '').trim();
+    const orderNumber = String(req.params.orderNumber || '').trim();
+    if (!stripe) return res.status(503).json({ error: 'Stripe is not configured' });
+    if (!sessionId) return res.status(400).json({ error: 'session_id is required' });
+
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session.payment_status !== 'paid' || session.metadata?.order_number !== orderNumber) {
+      return res.status(400).json({ error: 'Payment not completed or session mismatch' });
+    }
+
+    const [[order]] = await db.query('SELECT * FROM orders WHERE order_number = ? LIMIT 1', [orderNumber]);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    if (order.payment_status === 'unpaid') {
+      await db.query("UPDATE orders SET payment_status = 'paid' WHERE id = ? AND payment_status = 'unpaid'", [order.id]);
+      await db.query(
+        "UPDATE transactions SET status = 'succeeded', raw_payload = ? WHERE provider_ref = ?",
+        [JSON.stringify(session), session.id]
+      );
+      sse.broadcast('order.updated', {
+        id: order.id,
+        order_number: order.order_number,
+        branch_id: order.branch_id,
+        status: order.status,
+        payment_status: 'paid',
+      });
+    }
+
+    res.json({ ok: true, payment_status: 'paid' });
+  } catch (err) {
+    next(err);
   }
 });
 

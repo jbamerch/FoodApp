@@ -12,7 +12,8 @@ function extractToken(req) {
 
 async function loadUserWithPermissions(userId) {
   const [users] = await db.query(
-    `SELECT u.id, u.name, u.email, u.phone, u.branch_id, u.preferred_language, u.is_active,
+    `SELECT u.id, u.name, u.email, u.phone, u.phone_verified_at, u.cash_blocked, u.no_show_count, u.balance,
+            u.branch_id, u.preferred_language, u.is_active,
             r.id AS role_id, r.name AS role_name, r.label AS role_label
      FROM users u
      JOIN roles r ON r.id = u.role_id

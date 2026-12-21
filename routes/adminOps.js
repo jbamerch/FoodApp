@@ -4,6 +4,7 @@ const QRCode = require('qrcode');
 const db = require('../config/db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
 const { slugify } = require('../utils/slug');
+const { normalizePhone } = require('../utils/phone');
 const { calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
 const sse = require('../services/sseService');
 const { getSiteSettings, saveSiteSettings } = require('../services/settingsService');
@@ -74,6 +75,76 @@ router.patch('/orders/:id/payment-status', requirePermission('orders.manage'), a
     const payload = { id, order_number: order.order_number, branch_id: order.branch_id, status: order.status, payment_status: paymentStatus };
     sse.broadcast('order.updated', payload);
     res.json({ order: payload });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Mark unpaid cash order as No-Show & block phone from future cash orders
+router.post('/orders/:id/no-show', requirePermission('orders.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[order]] = await db.query('SELECT * FROM orders WHERE id = ?', [id]);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    const newStatus = order.status === 'completed' || order.status === 'canceled' ? order.status : 'canceled';
+    if (newStatus !== order.status) {
+      await db.query('UPDATE orders SET status = ? WHERE id = ?', [newStatus, id]);
+    }
+
+    const phone = normalizePhone(order.customer_phone);
+    if (phone) {
+      await db.query(
+        'INSERT IGNORE INTO blocked_phones (phone, reason, blocked_by) VALUES (?, ?, ?)',
+        [phone, `No-show on ${order.order_number}`, req.user.id]
+      );
+    }
+    if (order.user_id) {
+      await db.query('UPDATE users SET cash_blocked = 1, no_show_count = no_show_count + 1 WHERE id = ?', [order.user_id]);
+    }
+
+    const payload = { id, order_number: order.order_number, token: order.token, branch_id: order.branch_id, status: newStatus, payment_status: order.payment_status };
+    sse.broadcast('order.updated', payload);
+    res.json({ ok: true, blocked_phone: phone, order: payload });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Blocked Phones (No-Show Cash Blocking) ---
+router.get('/blocked-phones', requirePermission('orders.manage'), async (_req, res, next) => {
+  try {
+    const [phones] = await db.query(
+      `SELECT bp.*, u.name AS blocked_by_name
+       FROM blocked_phones bp
+       LEFT JOIN users u ON u.id = bp.blocked_by
+       ORDER BY bp.id DESC`
+    );
+    res.json({ phones });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/blocked-phones/:id', requirePermission('orders.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[row]] = await db.query('SELECT * FROM blocked_phones WHERE id = ?', [id]);
+    if (!row) return res.status(404).json({ error: 'Blocked phone not found' });
+
+    await db.query('DELETE FROM blocked_phones WHERE id = ?', [id]);
+    await db.query('UPDATE users SET cash_blocked = 0 WHERE phone = ?', [row.phone]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Recent Notification Logs (Test OTP Viewer) ---
+router.get('/notification-logs', requirePermission('settings.manage'), async (_req, res, next) => {
+  try {
+    const [logs] = await db.query('SELECT * FROM notification_logs ORDER BY id DESC LIMIT 25');
+    res.json({ logs });
   } catch (err) {
     next(err);
   }
@@ -317,7 +388,8 @@ router.get('/roles', requirePermission('staff.manage'), async (_req, res, next) 
 router.get('/users', requirePermission('staff.manage'), async (_req, res, next) => {
   try {
     const [users] = await db.query(
-      `SELECT u.id, u.name, u.email, u.phone, u.branch_id, u.is_active, u.created_at,
+      `SELECT u.id, u.name, u.email, u.phone, u.phone_verified_at, u.balance, u.cash_blocked, u.no_show_count,
+              u.branch_id, u.is_active, u.created_at,
               r.name AS role_name, r.label AS role_label, b.name AS branch_name
        FROM users u
        JOIN roles r ON r.id = u.role_id
@@ -325,6 +397,32 @@ router.get('/users', requirePermission('staff.manage'), async (_req, res, next) 
        ORDER BY u.id DESC LIMIT 200`
     );
     res.json({ users });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/users/:id/cash-block', requirePermission('staff.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[user]] = await db.query('SELECT id, phone, cash_blocked FROM users WHERE id = ?', [id]);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const nextBlocked = req.body.cash_blocked !== undefined ? (req.body.cash_blocked ? 1 : 0) : (user.cash_blocked ? 0 : 1);
+    await db.query('UPDATE users SET cash_blocked = ? WHERE id = ?', [nextBlocked, id]);
+
+    const phone = normalizePhone(user.phone);
+    if (phone) {
+      if (nextBlocked) {
+        await db.query(
+          'INSERT IGNORE INTO blocked_phones (phone, reason, blocked_by) VALUES (?, ?, ?)',
+          [phone, 'Blocked by admin', req.user.id]
+        );
+      } else {
+        await db.query('DELETE FROM blocked_phones WHERE phone = ?', [phone]);
+      }
+    }
+    res.json({ ok: true, cash_blocked: Boolean(nextBlocked) });
   } catch (err) {
     next(err);
   }

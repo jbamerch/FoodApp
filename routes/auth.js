@@ -1,12 +1,25 @@
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
 const db = require('../config/db');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, optionalAuth } = require('../middleware/auth');
+const { normalizePhone } = require('../utils/phone');
+const notificationService = require('../services/notificationService');
+const { getSiteSettings } = require('../services/settingsService');
 
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_only_replace_in_production';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+
+const otpSendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many OTP requests. Please wait before trying again.' },
+});
 
 function setAuthCookie(res, token) {
   res.cookie('foodapp_token', token, {
@@ -17,15 +30,115 @@ function setAuthCookie(res, token) {
   });
 }
 
+// Send 6-digit SMS OTP for signup / cash checkout / profile verification
+router.post('/otp/send', otpSendLimiter, async (req, res, next) => {
+  try {
+    const phone = normalizePhone(req.body.phone);
+    if (!phone) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit phone number.' });
+    }
+    const purpose = ['register', 'checkout', 'verify'].includes(req.body.purpose) ? req.body.purpose : 'verify';
+
+    const [[recent]] = await db.query(
+      'SELECT COUNT(*) AS count FROM phone_otps WHERE phone = ? AND created_at >= (NOW() - INTERVAL 15 MINUTE)',
+      [phone]
+    );
+    if (recent.count >= 4) {
+      return res.status(429).json({ error: 'Too many verification codes sent. Please wait a few minutes.' });
+    }
+
+    const code = String(crypto.randomInt(100000, 999999));
+    const codeHash = await bcrypt.hash(code, 10);
+    await db.query(
+      'INSERT INTO phone_otps (phone, code_hash, purpose, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))',
+      [phone, codeHash, purpose]
+    );
+
+    await notificationService.sendSms(phone, `Your verification code is: ${code} (valid for 10 minutes)`);
+    const smsConfigured = Boolean(
+      process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_FROM_NUMBER
+    );
+    res.json({ ok: true, phone, sms_configured: smsConfigured });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Verify 6-digit SMS OTP and return short-lived verification JWT
+router.post('/otp/verify', optionalAuth, async (req, res, next) => {
+  try {
+    const phone = normalizePhone(req.body.phone);
+    const code = String(req.body.code || '').trim();
+    if (!phone || !/^\d{6}$/.test(code)) {
+      return res.status(400).json({ error: 'Valid phone number and 6-digit code are required.' });
+    }
+
+    const [[row]] = await db.query(
+      'SELECT * FROM phone_otps WHERE phone = ? AND verified_at IS NULL AND expires_at >= NOW() ORDER BY id DESC LIMIT 1',
+      [phone]
+    );
+    if (!row || row.attempts >= 5) {
+      return res.status(400).json({ error: 'Code expired or too many attempts. Request a new code.' });
+    }
+
+    await db.query('UPDATE phone_otps SET attempts = attempts + 1 WHERE id = ?', [row.id]);
+    const match = await bcrypt.compare(code, row.code_hash);
+    if (!match) {
+      return res.status(400).json({ error: 'Invalid verification code' });
+    }
+
+    await db.query('UPDATE phone_otps SET verified_at = NOW() WHERE id = ?', [row.id]);
+    if (req.user) {
+      await db.query('UPDATE users SET phone = ?, phone_verified_at = NOW() WHERE id = ?', [phone, req.user.id]);
+    }
+
+    const phoneVerifyToken = jwt.sign({ phone, type: 'phone_verified' }, JWT_SECRET, { expiresIn: '30m' });
+    res.json({ ok: true, phone, phone_verify_token: phoneVerifyToken });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/register', async (req, res, next) => {
   try {
     const name = String(req.body.name || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
-    const phone = String(req.body.phone || '').trim() || null;
+    const phone = normalizePhone(req.body.phone);
     const password = String(req.body.password || '');
+    const site = await getSiteSettings();
+    const requireVerify = site.require_phone_verify_on_signup !== '0';
 
     if (!name || !email || password.length < 8) {
       return res.status(400).json({ error: 'Name, email, and password (8+ chars) are required' });
+    }
+
+    let phoneVerifiedAt = null;
+    if (requireVerify) {
+      if (!phone) {
+        return res.status(400).json({ error: 'A valid 10-digit phone number is required.' });
+      }
+      const verifyToken = String(req.body.phone_verify_token || '');
+      if (!verifyToken) {
+        return res.status(400).json({ error: 'Please verify your phone number via SMS code first.' });
+      }
+      let payload;
+      try {
+        payload = jwt.verify(verifyToken, JWT_SECRET);
+      } catch {
+        return res.status(400).json({ error: 'Phone verification expired. Please verify again.' });
+      }
+      if (payload.type !== 'phone_verified' || payload.phone !== phone) {
+        return res.status(400).json({ error: 'Phone verification does not match this phone number.' });
+      }
+
+      const [[existingPhone]] = await db.query(
+        'SELECT id FROM users WHERE phone = ? AND phone_verified_at IS NOT NULL LIMIT 1',
+        [phone]
+      );
+      if (existingPhone) {
+        return res.status(409).json({ error: 'This phone number is already linked to another account' });
+      }
+      phoneVerifiedAt = new Date();
     }
 
     const [[customerRole]] = await db.query("SELECT id FROM roles WHERE name = 'customer' LIMIT 1");
@@ -33,14 +146,14 @@ router.post('/register', async (req, res, next) => {
 
     const passwordHash = await bcrypt.hash(password, 12);
     const [result] = await db.query(
-      'INSERT INTO users (role_id, name, email, phone, password_hash, preferred_language, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)',
-      [customerRole.id, name, email, phone, passwordHash, req.lang || 'en']
+      'INSERT INTO users (role_id, name, email, phone, phone_verified_at, password_hash, preferred_language, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
+      [customerRole.id, name, email, phone, phoneVerifiedAt, passwordHash, req.lang || 'en']
     );
 
     const token = jwt.sign({ sub: result.insertId, role: 'customer' }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
     setAuthCookie(res, token);
     res.status(201).json({
-      user: { id: result.insertId, name, email, phone, role: 'customer' },
+      user: { id: result.insertId, name, email, phone, phone_verified_at: phoneVerifiedAt, role: 'customer' },
       token,
     });
   } catch (err) {

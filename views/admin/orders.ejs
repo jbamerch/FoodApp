@@ -37,7 +37,10 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-extrabold text-brand-gold mr-2">${fmt(o.total)}</span>
-          <button onclick="markPaid(${o.id}, '${o.payment_status === 'paid' ? 'unpaid' : 'paid'}')" class="text-xs px-2.5 py-1.5 rounded-lg border ${o.payment_status === 'paid' ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-amber-500/40 bg-amber-500/15 text-amber-300'}">${o.payment_status.toUpperCase()}</button>
+          <button onclick="markPaid(${o.id}, '${o.payment_status === 'paid' ? 'unpaid' : 'paid'}')" class="text-xs px-2.5 py-1.5 rounded-lg border ${o.payment_status === 'paid' ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700' : 'border-amber-500/40 bg-amber-500/15 text-amber-800'}">${o.payment_status.toUpperCase()}</button>
+          ${o.payment_method === 'cash' && o.payment_status === 'unpaid' && o.status !== 'completed' && o.status !== 'canceled'
+            ? `<button onclick="markNoShow(${o.id}, '${o.order_number}')" class="text-xs px-2.5 py-1.5 rounded-lg border border-rose-300 bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100">No-Show / Block Cash</button>`
+            : ''}
           <select onchange="changeStatus(${o.id}, this.value)" class="text-xs rounded-lg bg-brand-navy border border-slate-700 px-2.5 py-1.5 text-white">
             ${NEXT_STATES.map(s => `<option value="${s}" ${o.status === s ? 'selected' : ''}>${s.toUpperCase()}</option>`).join('')}
           </select>
@@ -52,6 +55,11 @@
   };
   window.markPaid = async (id, payment_status) => {
     await fetch(`/api/admin/orders/${id}/payment-status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ payment_status }) });
+    loadOrders();
+  };
+  window.markNoShow = async (id, orderNo) => {
+    if (!confirm(`Mark ${orderNo} as No-Show, cancel it, and block this phone from future cash orders?`)) return;
+    await fetch(`/api/admin/orders/${id}/no-show`, { method: 'POST' });
     loadOrders();
   };
 

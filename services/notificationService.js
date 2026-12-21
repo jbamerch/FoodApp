@@ -23,6 +23,8 @@ async function sendSms(to, body) {
     } catch {
       status = 'failed';
     }
+  } else {
+    console.log('[SMS LOG]', to, body);
   }
 
   await db.query(

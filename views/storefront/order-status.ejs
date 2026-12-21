@@ -62,7 +62,21 @@
     `;
   }
 
-  loadOrder();
+  (async () => {
+    const params = new URLSearchParams(window.location.search);
+    const sessionId = params.get('session_id');
+    if (sessionId) {
+      await fetch(`/api/orders/${encodeURIComponent(ORDER_NO)}/confirm-stripe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ session_id: sessionId }),
+      }).catch(() => {});
+      params.delete('session_id');
+      const clean = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
+      window.history.replaceState({}, '', clean);
+    }
+    loadOrder();
+  })();
   const es = new EventSource(`/api/orders/${encodeURIComponent(ORDER_NO)}/events`);
   es.addEventListener('order.updated', () => loadOrder());
 </script>

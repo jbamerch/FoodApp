@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../config/db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
+const { getEnabledProviders } = require('../services/paymentService');
 
 const router = express.Router();
 
@@ -35,7 +36,12 @@ router.get('/menu', async (req, res, next) => {
 router.get('/checkout', async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT id, name, address, city FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY id ASC');
-    const [paymentMethods] = await db.query('SELECT slug, name FROM payment_methods WHERE is_enabled = 1 ORDER BY sort_order ASC');
+    const [pmRows] = await db.query('SELECT slug, name FROM payment_methods WHERE is_enabled = 1 ORDER BY sort_order ASC');
+    const configuredMap = new Map(getEnabledProviders().map((p) => [p.slug, p.configured]));
+    const paymentMethods = pmRows.map((p) => ({
+      ...p,
+      configured: configuredMap.has(p.slug) ? Boolean(configuredMap.get(p.slug)) : true,
+    }));
     res.render('storefront/checkout', { pageTitle: 'Pickup Checkout', branches, paymentMethods });
   } catch (err) {
     next(err);

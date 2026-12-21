@@ -1,14 +1,14 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<main class="max-w-4xl mx-auto px-4 py-8 w-full">
-  <h1 class="text-2xl sm:text-3xl font-extrabold text-white mb-6">Pickup Checkout</h1>
+<main class="max-w-4xl mx-auto px-4 py-8 w-full pb-24 md:pb-12">
+  <h1 class="text-2xl sm:text-3xl font-extrabold mb-6" style="color: var(--fk-heading)">Pickup Checkout</h1>
 
   <div class="grid gap-6 md:grid-cols-5">
-    <form id="checkoutForm" class="md:col-span-3 space-y-4 rounded-2xl bg-brand-surface border border-slate-800 p-6">
+    <form id="checkoutForm" class="md:col-span-3 space-y-4 fk-card p-6">
       <div>
-        <label class="block text-xs text-brand-muted mb-1">Pickup Branch *</label>
-        <select name="branch_id" id="coBranch" required class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm text-white">
+        <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Pickup Branch *</label>
+        <select name="branch_id" id="coBranch" required class="fk-input">
           <% branches.forEach(function(b) { %>
             <option value="<%= b.id %>"><%= b.name %><%= b.address ? ' — ' + b.address : '' %></option>
           <% }) %>
@@ -16,59 +16,76 @@
       </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
-          <label class="block text-xs text-brand-muted mb-1">Full Name *</label>
-          <input name="customer_name" required value="<%= user ? user.name : '' %>" class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm text-white" />
+          <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Full Name *</label>
+          <input name="customer_name" required value="<%= user ? user.name : '' %>" class="fk-input" />
         </div>
         <div>
-          <label class="block text-xs text-brand-muted mb-1">Phone Number *</label>
-          <input name="customer_phone" required value="<%= user && user.phone ? user.phone : '' %>" class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm text-white" />
+          <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Phone Number *</label>
+          <input name="customer_phone" id="coPhone" required placeholder="416-555-1234" value="<%= user && user.phone ? user.phone : '' %>" class="fk-input" />
         </div>
       </div>
       <div>
-        <label class="block text-xs text-brand-muted mb-1">Email (for receipt)</label>
-        <input name="customer_email" type="email" value="<%= user ? user.email : '' %>" class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm text-white" />
+        <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Email (for receipt)</label>
+        <input name="customer_email" type="email" value="<%= user ? user.email : '' %>" class="fk-input" />
       </div>
       <div>
-        <label class="block text-xs text-brand-muted mb-1">Order Notes</label>
-        <textarea name="notes" rows="2" placeholder="Curbside note, cutlery preference..." class="w-full rounded-xl bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white"></textarea>
+        <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Order Notes</label>
+        <textarea name="notes" rows="2" placeholder="Curbside note, cutlery preference..." class="fk-input"></textarea>
       </div>
 
-      <div class="pt-2">
-        <div class="text-xs font-semibold uppercase tracking-wider text-brand-gold mb-2">Payment Method</div>
-        <div class="grid gap-2 sm:grid-cols-3" id="paymentMethodsBox">
+      <div class="pt-2 space-y-2.5">
+        <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Payment Method</div>
+
+        <div id="cashCapBanner" class="hidden rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 font-medium"></div>
+
+        <div class="grid gap-2 sm:grid-cols-2" id="paymentMethodsBox">
           <% paymentMethods.forEach(function(pm, idx) { %>
-            <label class="flex items-center gap-2 rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm cursor-pointer">
-              <input type="radio" name="payment_method" value="<%= pm.slug %>" <%= idx === 0 ? 'checked' : '' %> />
-              <span><%= pm.name %></span>
+            <% const disabledInit = !pm.configured; %>
+            <label data-pm-label="<%= pm.slug %>" class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm <%= disabledInit ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' %>" style="border-color: var(--fk-border); background: var(--fk-bg); color: var(--fk-heading);">
+              <input type="radio" name="payment_method" value="<%= pm.slug %>" <%= disabledInit ? 'disabled' : '' %> <%= (!disabledInit && idx === 0) ? 'checked' : '' %> />
+              <span><%= pm.name %><%= disabledInit ? ' (Not configured)' : '' %></span>
             </label>
           <% }) %>
           <% if (user) { %>
-            <label class="flex items-center gap-2 rounded-xl bg-brand-navy border border-slate-700 px-3 py-2.5 text-sm cursor-pointer">
+            <label data-pm-label="wallet" class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm cursor-pointer" style="border-color: var(--fk-border); background: var(--fk-bg); color: var(--fk-heading);">
               <input type="radio" name="payment_method" value="wallet" />
-              <span>Store Credit Wallet</span>
+              <span>Store Credit Wallet ($<%= Number(user.balance || 0).toFixed(2) %>)</span>
             </label>
           <% } %>
         </div>
+
+        <!-- Inline Phone OTP box for Pay at Pickup (Cash) -->
+        <div id="cashOtpCard" class="hidden rounded-xl border border-sky-200 bg-sky-50 p-3.5 space-y-2">
+          <div class="text-xs font-bold text-sky-900">Verify phone number for Pay at Pickup</div>
+          <p class="text-[11px] text-sky-800">To prevent fake cash orders, please verify your phone via a 6-digit SMS code (or pay online with Card/PayPal).</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="coSendOtpBtn" class="fk-btn-outline text-xs py-1.5 px-3">Send SMS Code</button>
+            <input type="text" id="coOtpCode" maxlength="6" inputmode="numeric" placeholder="6-digit code" class="hidden fk-input w-32 py-1.5 text-xs font-mono" />
+            <button type="button" id="coVerifyOtpBtn" class="hidden fk-btn-primary text-xs py-1.5 px-3">Verify</button>
+          </div>
+          <p id="coOtpMsg" class="text-xs hidden"></p>
+        </div>
+        <input type="hidden" name="phone_verify_token" id="coPhoneToken" />
       </div>
 
-      <p id="coError" class="text-sm text-rose-400 hidden"></p>
-      <button type="submit" id="placeOrderBtn" class="w-full py-3 rounded-xl bg-brand-gold text-brand-navy font-extrabold hover:bg-brand-gold-dark transition">
+      <p id="coError" class="text-sm text-rose-500 hidden"></p>
+      <button type="submit" id="placeOrderBtn" class="w-full fk-btn-primary py-3 text-base">
         Place Pickup Order
       </button>
     </form>
 
-    <aside class="md:col-span-2 rounded-2xl bg-brand-surface border border-slate-800 p-6 space-y-4 self-start">
-      <h2 class="font-bold text-white text-lg">Order Summary</h2>
+    <aside class="md:col-span-2 fk-card p-6 space-y-4 self-start">
+      <h2 class="font-bold text-lg" style="color: var(--fk-heading)">Order Summary</h2>
       <div id="coItems" class="space-y-2 text-sm"></div>
       <div class="flex gap-2 pt-2">
-        <input id="couponInput" placeholder="Promo code" class="flex-1 rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-xs text-white uppercase" />
-        <button type="button" id="applyCouponBtn" class="px-3 py-2 rounded-lg bg-brand-card border border-slate-700 text-xs font-semibold text-white">Apply</button>
+        <input id="couponInput" placeholder="Promo code" class="fk-input flex-1 py-2 text-xs uppercase" />
+        <button type="button" id="applyCouponBtn" class="fk-btn-outline text-xs py-2 px-3">Apply</button>
       </div>
       <p id="couponMsg" class="text-xs hidden"></p>
-      <div class="border-t border-slate-800 pt-3 space-y-1 text-sm">
-        <div class="flex justify-between text-brand-muted"><span>Subtotal</span><span id="coSub">$0.00</span></div>
-        <div class="flex justify-between text-emerald-300 hidden" id="coDiscRow"><span>Discount</span><span id="coDisc">-$0.00</span></div>
-        <div class="flex justify-between text-white font-extrabold text-base pt-2 border-t border-slate-800"><span>Estimated Total</span><span id="coTotal" class="text-brand-gold">$0.00</span></div>
+      <div class="border-t pt-3 space-y-1 text-sm" style="border-color: var(--fk-border)">
+        <div class="flex justify-between" style="color: var(--fk-paragraph)"><span>Subtotal</span><span id="coSub">$0.00</span></div>
+        <div class="flex justify-between text-emerald-600 hidden" id="coDiscRow"><span>Discount</span><span id="coDisc">-$0.00</span></div>
+        <div class="flex justify-between font-extrabold text-base pt-2 border-t" style="border-color: var(--fk-border); color: var(--fk-heading)"><span>Estimated Total</span><span id="coTotal" class="fk-text-primary">$0.00</span></div>
       </div>
     </aside>
   </div>
@@ -76,31 +93,152 @@
 
 <script>
   const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
+  const CASH_CAP = Number(<%- JSON.stringify(site?.cash_dollar_cap || 0) %>);
+  const REQUIRE_PHONE_VERIFY_CASH = <%- JSON.stringify(site?.require_phone_verify_for_cash !== '0') %>;
+  const USER_VERIFIED_PHONE = <%- JSON.stringify(user && user.phone_verified_at ? (user.phone || '') : '') %>;
+  const USER_CASH_BLOCKED = <%- JSON.stringify(Boolean(user && user.cash_blocked)) %>;
+
   let appliedCoupon = '';
   let discountAmt = 0;
+  let verifiedPhoneDigits = '';
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+  const onlyDigits = (s) => String(s || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+
+  function ensureValidRadioSelected() {
+    const checked = document.querySelector('input[name="payment_method"]:checked');
+    if (checked && !checked.disabled) return;
+    const preferred = ['stripe', 'paypal', 'wallet', 'cash'];
+    for (const slug of preferred) {
+      const inp = document.querySelector(`input[name="payment_method"][value="${slug}"]`);
+      if (inp && !inp.disabled) { inp.checked = true; return; }
+    }
+  }
+
+  function updateCashOtpVisibility() {
+    const selected = document.querySelector('input[name="payment_method"]:checked')?.value;
+    const card = document.getElementById('cashOtpCard');
+    if (!card) return;
+    if (selected !== 'cash' || !REQUIRE_PHONE_VERIFY_CASH) {
+      card.classList.add('hidden');
+      return;
+    }
+    const enteredDigits = onlyDigits(document.getElementById('coPhone').value);
+    const alreadyUserVerified = Boolean(USER_VERIFIED_PHONE) && onlyDigits(USER_VERIFIED_PHONE) === enteredDigits;
+    const alreadyTokenVerified = Boolean(document.getElementById('coPhoneToken').value) && verifiedPhoneDigits === enteredDigits;
+    card.classList.toggle('hidden', alreadyUserVerified || alreadyTokenVerified);
+  }
+
+  function applyCashGuardrails(estTotal) {
+    const cashRadio = document.querySelector('input[name="payment_method"][value="cash"]');
+    const cashLabel = document.querySelector('[data-pm-label="cash"]');
+    const banner = document.getElementById('cashCapBanner');
+    if (!cashRadio) return;
+
+    if (USER_CASH_BLOCKED) {
+      cashRadio.disabled = true;
+      cashRadio.checked = false;
+      if (cashLabel) cashLabel.classList.add('opacity-50', 'cursor-not-allowed');
+      banner.classList.remove('hidden');
+      banner.textContent = 'Pay at Pickup is disabled for your account. Please pay online using Card (Stripe), PayPal, or Store Credit.';
+      ensureValidRadioSelected();
+    } else if (CASH_CAP > 0 && estTotal > CASH_CAP) {
+      cashRadio.disabled = true;
+      cashRadio.checked = false;
+      if (cashLabel) cashLabel.classList.add('opacity-50', 'cursor-not-allowed');
+      banner.classList.remove('hidden');
+      banner.textContent = `Orders over ${fmt(CASH_CAP)} must be paid online using Card (Stripe), PayPal, or Store Credit.`;
+      ensureValidRadioSelected();
+    } else {
+      cashRadio.disabled = false;
+      if (cashLabel) cashLabel.classList.remove('opacity-50', 'cursor-not-allowed');
+      banner.classList.add('hidden');
+      ensureValidRadioSelected();
+    }
+    updateCashOtpVisibility();
+  }
 
   function renderSummary() {
     const box = document.getElementById('coItems');
     if (!cart.length) {
-      box.innerHTML = '<p class="text-brand-muted">Your cart is empty. <a href="/menu" class="text-brand-gold underline">Browse menu</a></p>';
+      box.innerHTML = '<p style="color: var(--fk-paragraph)">Your cart is empty. <a href="/menu" class="fk-text-primary underline">Browse menu</a></p>';
       document.getElementById('placeOrderBtn').disabled = true;
       return;
     }
     if (cart[0]?.branch_id) document.getElementById('coBranch').value = cart[0].branch_id;
     box.innerHTML = cart.map(i => `
       <div class="flex justify-between gap-2">
-        <span class="text-brand-ink">${i.qty}× ${i.name}</span>
-        <span class="text-brand-gold font-semibold">${fmt(i.lineTotal)}</span>
+        <span style="color: var(--fk-heading)">${i.qty}× ${i.name}</span>
+        <span class="fk-text-primary font-semibold">${fmt(i.lineTotal)}</span>
       </div>`).join('');
     const sub = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+    const estTotal = Math.max(0, sub - discountAmt);
     document.getElementById('coSub').textContent = fmt(sub);
     if (discountAmt > 0) {
       document.getElementById('coDiscRow').classList.remove('hidden');
       document.getElementById('coDisc').textContent = '-' + fmt(discountAmt);
+    } else {
+      document.getElementById('coDiscRow').classList.add('hidden');
     }
-    document.getElementById('coTotal').textContent = fmt(Math.max(0, sub - discountAmt));
+    document.getElementById('coTotal').textContent = fmt(estTotal);
+    applyCashGuardrails(estTotal);
   }
+
+  document.querySelectorAll('input[name="payment_method"]').forEach(r => r.addEventListener('change', updateCashOtpVisibility));
+  document.getElementById('coPhone').addEventListener('input', () => {
+    const current = onlyDigits(document.getElementById('coPhone').value);
+    if (current !== verifiedPhoneDigits) {
+      document.getElementById('coPhoneToken').value = '';
+    }
+    updateCashOtpVisibility();
+  });
+
+  document.getElementById('coSendOtpBtn').addEventListener('click', async () => {
+    const phone = document.getElementById('coPhone').value.trim();
+    const msg = document.getElementById('coOtpMsg');
+    msg.classList.remove('hidden');
+    msg.className = 'text-xs text-sky-800';
+    msg.textContent = 'Sending code...';
+    const res = await fetch('/api/auth/otp/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, purpose: 'checkout' }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      msg.className = 'text-xs text-rose-600';
+      msg.textContent = json.error || 'Could not send code';
+      return;
+    }
+    document.getElementById('coOtpCode').classList.remove('hidden');
+    document.getElementById('coVerifyOtpBtn').classList.remove('hidden');
+    msg.className = 'text-xs text-emerald-700';
+    msg.textContent = json.sms_configured
+      ? `Code sent to ${json.phone}.`
+      : `Test mode: SMS code logged for ${json.phone}. Check /admin/settings → Recent SMS Logs.`;
+  });
+
+  document.getElementById('coVerifyOtpBtn').addEventListener('click', async () => {
+    const phone = document.getElementById('coPhone').value.trim();
+    const code = document.getElementById('coOtpCode').value.trim();
+    const msg = document.getElementById('coOtpMsg');
+    const res = await fetch('/api/auth/otp/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone, code }),
+    });
+    const json = await res.json();
+    msg.classList.remove('hidden');
+    if (!res.ok) {
+      msg.className = 'text-xs text-rose-600';
+      msg.textContent = json.error || 'Invalid code';
+      return;
+    }
+    document.getElementById('coPhoneToken').value = json.phone_verify_token;
+    verifiedPhoneDigits = onlyDigits(json.phone);
+    msg.className = 'text-xs font-semibold text-emerald-700';
+    msg.textContent = `✓ Phone ${json.phone} verified!`;
+    updateCashOtpVisibility();
+  });
 
   document.getElementById('applyCouponBtn').addEventListener('click', async () => {
     const code = document.getElementById('couponInput').value.trim();
@@ -114,11 +252,11 @@
     const json = await res.json();
     msg.classList.remove('hidden');
     if (!res.ok) {
-      msg.className = 'text-xs text-rose-400';
+      msg.className = 'text-xs text-rose-500';
       msg.textContent = json.error || 'Invalid coupon';
       appliedCoupon = ''; discountAmt = 0;
     } else {
-      msg.className = 'text-xs text-emerald-300';
+      msg.className = 'text-xs text-emerald-600';
       msg.textContent = `Applied ${json.code} (-${fmt(json.discount)})`;
       appliedCoupon = json.code; discountAmt = Number(json.discount || 0);
     }
@@ -133,13 +271,22 @@
     btn.disabled = true; btn.textContent = 'Placing order...';
 
     const f = new FormData(e.target);
+    const paymentMethod = f.get('payment_method');
+    if (!paymentMethod) {
+      errEl.textContent = 'No payment method is currently available.';
+      errEl.classList.remove('hidden');
+      btn.disabled = false; btn.textContent = 'Place Pickup Order';
+      return;
+    }
+
     const payload = {
       branch_id: Number(f.get('branch_id')),
       customer_name: f.get('customer_name'),
       customer_phone: f.get('customer_phone'),
       customer_email: f.get('customer_email'),
       notes: f.get('notes'),
-      payment_method: f.get('payment_method'),
+      payment_method: paymentMethod,
+      phone_verify_token: f.get('phone_verify_token') || '',
       coupon_code: appliedCoupon,
       items: cart.map(c => ({
         item_id: c.item_id,
@@ -166,6 +313,7 @@
     window.location.href = json.checkout_url || json.tracking_url;
   });
 
+  ensureValidRadioSelected();
   renderSummary();
 </script>
 <%- include('../partials/footer') %>
