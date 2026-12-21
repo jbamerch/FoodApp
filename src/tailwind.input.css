@@ -42,10 +42,6 @@ body[data-layout="bistro"] {
 }
 
 @layer base {
-  html,
-  body {
-    overflow-x: clip;
-  }
   body {
     background-color: var(--fk-bg);
     color: var(--fk-heading);
@@ -172,6 +168,7 @@ html[data-admin-theme="light"] body.is-admin {
   background-color: var(--fk-bg);
   background-image: none;
   color: var(--fk-heading);
+  overflow-x: clip;
 }
 
 body.is-admin .site-header,
@@ -275,6 +272,7 @@ html[data-admin-theme="dark"] body.is-admin {
   background-color: var(--fk-bg);
   background-image: none;
   color: var(--fk-heading);
+  overflow-x: clip;
 }
 
 html[data-admin-theme="dark"] body.is-admin .site-header,

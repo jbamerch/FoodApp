@@ -34,4 +34,8 @@
     </style>
   <% } %>
 </head>
-<body <%= isAdminPage ? '' : `data-layout="${site?.theme_layout || 'royal'}"` %> class="min-h-screen flex flex-col<%= isAdminPage ? ' is-admin' : '' %><%= (isAdminPage && activeNav === 'oss') ? ' is-admin-oss' : '' %>">
+<% if (isAdminPage) { %>
+<body class="min-h-screen flex flex-col is-admin<%= activeNav === 'oss' ? ' is-admin-oss' : '' %>">
+<% } else { %>
+<body data-layout="<%= site?.theme_layout || 'royal' %>" class="min-h-screen flex flex-col">
+<% } %>
