@@ -268,6 +268,29 @@ router.post('/attributes', requirePermission('menu.manage'), async (req, res, ne
   }
 });
 
+router.put('/attributes/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  try {
+    const name = String(req.body.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Attribute name is required' });
+    await db.query('UPDATE item_attributes SET name = ? WHERE id = ?', [name, Number(req.params.id)]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.delete('/attributes/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[used]] = await db.query('SELECT COUNT(*) AS count FROM item_variations WHERE attribute_id = ?', [id]);
+    if (used.count > 0) return res.status(409).json({ error: 'Remove variations using this attribute first' });
+    await db.query('DELETE FROM item_attributes WHERE id = ?', [id]);
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // --- Menu Items (translations, variations, extras, branch overrides) ---
 router.get('/items', requirePermission('menu.manage'), async (_req, res, next) => {
   try {

@@ -121,10 +121,43 @@
           </div>
         <% }) %>
 
+        <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-semibold text-brand-gold">Spice Scale / Variations (one per line: Label | Extra Price)</div>
+            <div class="flex items-center gap-1.5">
+              <select id="variationAttrSelect" class="rounded bg-brand-surface border border-slate-700 px-2 py-1 text-xs text-white"></select>
+              <button type="button" id="addAttrBtn" class="text-[11px] px-2 py-1 rounded border border-slate-700 text-brand-ink hover:border-brand-gold">+ Attr</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applySpicePreset('classic')" class="text-[11px] px-2.5 py-1 rounded-full bg-brand-surface border border-slate-700 hover:border-brand-gold text-brand-ink">Mild / Medium / Spicy</button>
+            <button type="button" onclick="applySpicePreset('six')" class="text-[11px] px-2.5 py-1 rounded-full bg-brand-surface border border-slate-700 hover:border-brand-gold text-brand-ink">1–6 Scale</button>
+            <button type="button" onclick="applySpicePreset('ten')" class="text-[11px] px-2.5 py-1 rounded-full bg-brand-surface border border-slate-700 hover:border-brand-gold text-brand-ink">1–10 Scale</button>
+            <button type="button" onclick="document.querySelector('[name=variations_text]').value=''" class="text-[11px] px-2.5 py-1 rounded-full border border-slate-700 text-brand-muted">Clear</button>
+          </div>
+          <textarea name="variations_text" rows="3" placeholder="1 - Extra Mild | 0.00&#10;2 - Mild | 0.00&#10;3 - Little Spicy | 0.00&#10;4 - Medium | 0.00&#10;5 - Hot | 0.00&#10;6 - Extra Hot | 0.00"
+            class="w-full rounded bg-brand-surface border border-slate-700 px-3 py-2 text-white text-xs"></textarea>
+        </div>
+
         <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3">
-          <div class="text-xs font-semibold text-brand-gold mb-2">Extras (one per line: Name | Price)</div>
+          <div class="text-xs font-semibold text-brand-gold mb-2">Extras / Toppings (one per line: Name | Price)</div>
           <textarea name="extras_text" rows="2" placeholder="Extra Mint Chutney | 1.50&#10;Side Basmati Rice | 3.99"
             class="w-full rounded bg-brand-surface border border-slate-700 px-3 py-2 text-white text-xs"></textarea>
+        </div>
+
+        <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3 space-y-2">
+          <div class="text-xs font-semibold text-brand-gold">Per-Branch Price Override & Availability</div>
+          <div id="branchOverridesBox" class="space-y-1.5 text-xs">
+            <% branches.forEach(function(b) { %>
+              <div class="flex items-center justify-between gap-3">
+                <label class="flex items-center gap-2 text-brand-ink">
+                  <input type="checkbox" data-bo-avail="<%= b.id %>" checked /> <%= b.name %>
+                </label>
+                <input type="number" step="0.01" min="0" data-bo-price="<%= b.id %>" placeholder="Use base price"
+                  class="w-36 rounded bg-brand-surface border border-slate-700 px-2 py-1 text-white text-xs" />
+              </div>
+            <% }) %>
+          </div>
         </div>
 
         <p id="itemError" class="text-sm text-rose-400 hidden"></p>
@@ -139,8 +172,39 @@
 
 <script>
   const LANG_CODES = <%- JSON.stringify(languages.map(l => l.code)) %>;
+  const BRANCH_IDS = <%- JSON.stringify(branches.map(b => b.id)) %>;
   let categoriesCache = [];
   let itemsCache = [];
+  let attributesCache = [];
+
+  const SPICE_PRESETS = {
+    classic: ['Mild | 0.00', 'Medium | 0.00', 'Spicy | 0.00'],
+    six: [
+      '1 - Extra Mild | 0.00',
+      '2 - Mild | 0.00',
+      '3 - Little Spicy | 0.00',
+      '4 - Medium | 0.00',
+      '5 - Spicy | 0.00',
+      '6 - Extra Spicy | 0.00',
+    ],
+    ten: [
+      '1 - No Spice | 0.00',
+      '2 - Extra Mild | 0.00',
+      '3 - Mild | 0.00',
+      '4 - Little Spicy | 0.00',
+      '5 - Medium | 0.00',
+      '6 - Medium Hot | 0.00',
+      '7 - Spicy | 0.00',
+      '8 - Very Spicy | 0.00',
+      '9 - Extra Hot | 0.00',
+      '10 - Indian Hot | 0.00',
+    ],
+  };
+
+  window.applySpicePreset = (key) => {
+    const lines = SPICE_PRESETS[key];
+    if (lines) document.querySelector('[name=variations_text]').value = lines.join('\n');
+  };
 
   window.closeModal = (id) => {
     const el = document.getElementById(id);
@@ -154,13 +218,41 @@
     el.classList.add('flex');
   }
 
+  function renderAttributes() {
+    const sel = document.getElementById('variationAttrSelect');
+    if (!sel) return;
+    sel.innerHTML = attributesCache.map(a => `<option value="${a.id}">${a.name}</option>`).join('') || '<option value="">No attributes</option>';
+  }
+
   async function loadAll() {
-    const [catRes, itemRes] = await Promise.all([fetch('/api/admin/categories'), fetch('/api/admin/items')]);
+    const [catRes, itemRes, attrRes] = await Promise.all([
+      fetch('/api/admin/categories'),
+      fetch('/api/admin/items'),
+      fetch('/api/admin/attributes'),
+    ]);
     categoriesCache = (await catRes.json()).categories || [];
     itemsCache = (await itemRes.json()).items || [];
+    attributesCache = (await attrRes.json()).attributes || [];
+    renderAttributes();
     renderCategories();
     renderItems();
   }
+
+  document.getElementById('addAttrBtn')?.addEventListener('click', async () => {
+    const name = prompt('New attribute name (e.g., Spice Level, Size, Portion):');
+    if (!name || !name.trim()) return;
+    const res = await fetch('/api/admin/attributes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: name.trim() }),
+    });
+    if (res.ok) {
+      const { attribute } = await res.json();
+      attributesCache.push(attribute);
+      renderAttributes();
+      document.getElementById('variationAttrSelect').value = attribute.id;
+    }
+  });
 
   function renderCategories() {
     const sel = document.getElementById('itemCategorySelect');
@@ -261,6 +353,13 @@
   document.getElementById('openItemBtn').addEventListener('click', () => {
     const f = document.getElementById('itemForm');
     f.reset(); f.id.value = ''; f.image_url.value = '';
+    f.variations_text.value = '';
+    BRANCH_IDS.forEach(bid => {
+      const cb = document.querySelector(`[data-bo-avail="${bid}"]`);
+      const pr = document.querySelector(`[data-bo-price="${bid}"]`);
+      if (cb) cb.checked = true;
+      if (pr) pr.value = '';
+    });
     document.getElementById('itemImagePreview').classList.add('hidden');
     document.getElementById('itemModalTitle').textContent = 'Add Item';
     openModal('itemModal');
@@ -287,7 +386,20 @@
       f[`name_${code}`].value = i.translations?.[code]?.name || '';
       f[`desc_${code}`].value = i.translations?.[code]?.description || '';
     });
+    if (i.variations && i.variations.length) {
+      document.getElementById('variationAttrSelect').value = i.variations[0].attribute_id;
+      f.variations_text.value = i.variations.map(v => `${v.name} | ${Number(v.price).toFixed(2)}`).join('\n');
+    } else {
+      f.variations_text.value = '';
+    }
     f.extras_text.value = (i.extras || []).map(ex => `${ex.name} | ${ex.price}`).join('\n');
+    BRANCH_IDS.forEach(bid => {
+      const ov = (i.branch_overrides || []).find(o => Number(o.branch_id) === Number(bid));
+      const cb = document.querySelector(`[data-bo-avail="${bid}"]`);
+      const pr = document.querySelector(`[data-bo-price="${bid}"]`);
+      if (cb) cb.checked = ov ? Boolean(ov.is_available) : true;
+      if (pr) pr.value = ov && ov.price_override !== null ? ov.price_override : '';
+    });
     document.getElementById('itemModalTitle').textContent = 'Edit Item';
     openModal('itemModal');
   };
@@ -320,6 +432,17 @@
       const name = f[`name_${code}`].value.trim();
       if (name) translations[code] = { name, description: f[`desc_${code}`].value.trim() };
     });
+    const attrId = Number(document.getElementById('variationAttrSelect').value || 0);
+    const variations = f.variations_text.value
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean)
+      .map(line => {
+        const [name, price] = line.split('|').map(s => s.trim());
+        return { attribute_id: attrId, name, price: Number(price || 0) };
+      })
+      .filter(v => v.name && v.attribute_id);
+
     const extras = f.extras_text.value
       .split('\n')
       .map(line => line.trim())
@@ -329,6 +452,12 @@
         return { name, price: Number(price || 0) };
       })
       .filter(ex => ex.name);
+
+    const branch_overrides = BRANCH_IDS.map(bid => ({
+      branch_id: bid,
+      is_available: Boolean(document.querySelector(`[data-bo-avail="${bid}"]`)?.checked),
+      price_override: document.querySelector(`[data-bo-price="${bid}"]`)?.value ?? '',
+    }));
 
     const res = await fetch(f.id.value ? `/api/admin/items/${f.id.value}` : '/api/admin/items', {
       method: f.id.value ? 'PUT' : 'POST',
@@ -341,7 +470,9 @@
         is_featured: f.is_featured.checked,
         is_active: f.is_active.checked,
         translations,
+        variations,
         extras,
+        branch_overrides,
       }),
     });
     const json = await res.json();
