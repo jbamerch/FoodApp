@@ -425,49 +425,280 @@ router.delete('/categories/:id', requirePermission('menu.manage'), async (req, r
   }
 });
 
-// --- Attributes (e.g., Size, Spice Level) ---
+// --- Attributes / Reusable Variation Groups (e.g., Size, Spice Level) ---
+function normalizeVariationOptions(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((o) => ({
+      name: String(o?.name || '').trim(),
+      price: Number(o?.price || 0),
+    }))
+    .filter((o) => o.name && Number.isFinite(o.price) && o.price >= 0);
+}
+
+function parseSavedOptions(jsonStr) {
+  if (!jsonStr) return [];
+  try {
+    const parsed = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+    return normalizeVariationOptions(parsed);
+  } catch {
+    return [];
+  }
+}
+
 router.get('/attributes', requirePermission('menu.manage'), async (_req, res, next) => {
   try {
     const [attributes] = await db.query('SELECT * FROM item_attributes ORDER BY id ASC');
-    res.json({ attributes });
+    const [assignedRows] = await db.query(
+      'SELECT attribute_id, item_id FROM item_variations GROUP BY attribute_id, item_id ORDER BY item_id ASC'
+    );
+    const assignedMap = new Map();
+    for (const row of assignedRows) {
+      if (!assignedMap.has(row.attribute_id)) assignedMap.set(row.attribute_id, []);
+      assignedMap.get(row.attribute_id).push(Number(row.item_id));
+    }
+
+    res.json({
+      attributes: attributes.map((a) => {
+        const assignedItemIds = assignedMap.get(a.id) || [];
+        return {
+          ...a,
+          display_style: a.display_style === 'dropdown' ? 'dropdown' : 'radio',
+          options: parseSavedOptions(a.default_options_json),
+          assigned_item_ids: assignedItemIds,
+          assigned_count: assignedItemIds.length,
+        };
+      }),
+    });
   } catch (err) {
     next(err);
   }
 });
 
 router.post('/attributes', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
   try {
     const name = String(req.body.name || '').trim();
-    if (!name) return res.status(400).json({ error: 'Attribute name is required' });
-    const [[existing]] = await db.query('SELECT * FROM item_attributes WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
-    if (existing) return res.json({ attribute: existing });
-    const [result] = await db.query('INSERT INTO item_attributes (name, is_active) VALUES (?, 1)', [name]);
-    res.status(201).json({ attribute: { id: result.insertId, name, is_active: 1 } });
+    if (!name) return res.status(400).json({ error: 'Variation name is required' });
+    const displayStyle = req.body.display_style === 'dropdown' ? 'dropdown' : 'radio';
+    const options = req.body.options !== undefined ? normalizeVariationOptions(req.body.options) : [];
+    const reuseExisting = Boolean(req.body.reuse_existing);
+
+    await conn.beginTransaction();
+    const [[existing]] = await conn.query('SELECT * FROM item_attributes WHERE LOWER(name) = LOWER(?) LIMIT 1', [name]);
+    if (existing) {
+      await conn.rollback();
+      if (reuseExisting) {
+        return res.json({
+          attribute: {
+            ...existing,
+            display_style: existing.display_style === 'dropdown' ? 'dropdown' : 'radio',
+            options: parseSavedOptions(existing.default_options_json),
+            assigned_item_ids: [],
+            assigned_count: 0,
+          },
+        });
+      }
+      return res.status(409).json({ error: 'A variation with this name already exists' });
+    }
+
+    const defaultOptionsJson = options.length ? JSON.stringify(options) : null;
+    const [result] = await conn.query(
+      'INSERT INTO item_attributes (name, display_style, default_options_json, is_active) VALUES (?, ?, ?, 1)',
+      [name, displayStyle, defaultOptionsJson]
+    );
+    const attrId = result.insertId;
+
+    let assignedItemIds = [];
+    if (Array.isArray(req.body.item_ids) && req.body.item_ids.length && options.length) {
+      const requestedIds = [...new Set(req.body.item_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+      if (requestedIds.length) {
+        const [validRows] = await conn.query('SELECT id FROM items WHERE id IN (?)', [requestedIds]);
+        assignedItemIds = validRows.map((r) => Number(r.id));
+        for (const itemId of assignedItemIds) {
+          for (const opt of options) {
+            await conn.query(
+              'INSERT INTO item_variations (item_id, attribute_id, name, price, display_style, is_active) VALUES (?, ?, ?, ?, ?, 1)',
+              [itemId, attrId, opt.name, opt.price, displayStyle]
+            );
+          }
+        }
+      }
+    }
+
+    await conn.commit();
+    res.status(201).json({
+      attribute: {
+        id: attrId,
+        name,
+        display_style: displayStyle,
+        default_options_json: defaultOptionsJson,
+        options,
+        assigned_item_ids: assignedItemIds,
+        assigned_count: assignedItemIds.length,
+        is_active: 1,
+      },
+    });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     next(err);
+  } finally {
+    conn.release();
   }
 });
 
 router.put('/attributes/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
   try {
+    const id = Number(req.params.id);
     const name = String(req.body.name || '').trim();
-    if (!name) return res.status(400).json({ error: 'Attribute name is required' });
-    await db.query('UPDATE item_attributes SET name = ? WHERE id = ?', [name, Number(req.params.id)]);
-    res.json({ ok: true });
+    if (!name) return res.status(400).json({ error: 'Variation name is required' });
+
+    await conn.beginTransaction();
+    const [[existing]] = await conn.query('SELECT * FROM item_attributes WHERE id = ?', [id]);
+    if (!existing) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Variation not found' });
+    }
+
+    const displayStyle = req.body.display_style !== undefined
+      ? (req.body.display_style === 'dropdown' ? 'dropdown' : 'radio')
+      : (existing.display_style === 'dropdown' ? 'dropdown' : 'radio');
+    const options = req.body.options !== undefined
+      ? normalizeVariationOptions(req.body.options)
+      : parseSavedOptions(existing.default_options_json);
+    const defaultOptionsJson = options.length ? JSON.stringify(options) : null;
+
+    await conn.query(
+      'UPDATE item_attributes SET name = ?, display_style = ?, default_options_json = ? WHERE id = ?',
+      [name, displayStyle, defaultOptionsJson, id]
+    );
+
+    let updatedItemsCount = 0;
+    const applyToAssigned = req.body.apply_to_assigned !== false;
+    if (applyToAssigned && options.length) {
+      const [assignedRows] = await conn.query(
+        'SELECT DISTINCT item_id FROM item_variations WHERE attribute_id = ?',
+        [id]
+      );
+      const assignedIds = assignedRows.map((r) => Number(r.item_id));
+      for (const itemId of assignedIds) {
+        await conn.query('DELETE FROM item_variations WHERE item_id = ? AND attribute_id = ?', [itemId, id]);
+        for (const opt of options) {
+          await conn.query(
+            'INSERT INTO item_variations (item_id, attribute_id, name, price, display_style, is_active) VALUES (?, ?, ?, ?, ?, 1)',
+            [itemId, id, opt.name, opt.price, displayStyle]
+          );
+        }
+      }
+      updatedItemsCount = assignedIds.length;
+    }
+
+    await conn.commit();
+    res.json({
+      ok: true,
+      updated_items_count: updatedItemsCount,
+      attribute: {
+        ...existing,
+        name,
+        display_style: displayStyle,
+        default_options_json: defaultOptionsJson,
+        options,
+      },
+    });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.put('/attributes/:id/items', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const id = Number(req.params.id);
+    const rawIds = Array.isArray(req.body.item_ids) ? req.body.item_ids : [];
+    const requestedIds = [...new Set(rawIds.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+
+    await conn.beginTransaction();
+    const [[attr]] = await conn.query('SELECT * FROM item_attributes WHERE id = ?', [id]);
+    if (!attr) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Variation not found' });
+    }
+
+    const options = parseSavedOptions(attr.default_options_json);
+    if (!options.length && requestedIds.length) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Add at least one option to this variation before assigning it to menu items.' });
+    }
+
+    let validItemIds = [];
+    if (requestedIds.length) {
+      const [validRows] = await conn.query('SELECT id FROM items WHERE id IN (?)', [requestedIds]);
+      validItemIds = validRows.map((r) => Number(r.id));
+    }
+
+    // Remove from items that were unchecked
+    if (validItemIds.length) {
+      await conn.query('DELETE FROM item_variations WHERE attribute_id = ? AND item_id NOT IN (?)', [id, validItemIds]);
+    } else {
+      await conn.query('DELETE FROM item_variations WHERE attribute_id = ?', [id]);
+    }
+
+    // Sync selected items with the variation template's options & display style
+    const displayStyle = attr.display_style === 'dropdown' ? 'dropdown' : 'radio';
+    for (const itemId of validItemIds) {
+      await conn.query('DELETE FROM item_variations WHERE item_id = ? AND attribute_id = ?', [itemId, id]);
+      for (const opt of options) {
+        await conn.query(
+          'INSERT INTO item_variations (item_id, attribute_id, name, price, display_style, is_active) VALUES (?, ?, ?, ?, ?, 1)',
+          [itemId, id, opt.name, opt.price, displayStyle]
+        );
+      }
+    }
+
+    await conn.commit();
+    res.json({ ok: true, attribute_id: id, assigned_count: validItemIds.length });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    next(err);
+  } finally {
+    conn.release();
   }
 });
 
 router.delete('/attributes/:id', requirePermission('menu.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
   try {
     const id = Number(req.params.id);
-    const [[used]] = await db.query('SELECT COUNT(*) AS count FROM item_variations WHERE attribute_id = ?', [id]);
-    if (used.count > 0) return res.status(409).json({ error: 'Remove variations using this attribute first' });
-    await db.query('DELETE FROM item_attributes WHERE id = ?', [id]);
-    res.json({ ok: true });
+    const force = req.query.force === '1' || req.query.force === 'true' || req.body?.force === true;
+    await conn.beginTransaction();
+
+    const [[usedRow]] = await conn.query(
+      'SELECT COUNT(DISTINCT item_id) AS count FROM item_variations WHERE attribute_id = ?',
+      [id]
+    );
+    const assignedCount = Number(usedRow.count || 0);
+    if (assignedCount > 0 && !force) {
+      await conn.rollback();
+      return res.status(409).json({
+        error: 'This variation is currently assigned to menu items. Confirm deletion to remove it from all assigned items.',
+        assigned_count: assignedCount,
+      });
+    }
+    if (assignedCount > 0 && force) {
+      await conn.query('DELETE FROM item_variations WHERE attribute_id = ?', [id]);
+    }
+    await conn.query('DELETE FROM item_attributes WHERE id = ?', [id]);
+    await conn.commit();
+    res.json({ ok: true, removed_from_items: assignedCount });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     next(err);
+  } finally {
+    conn.release();
   }
 });
 

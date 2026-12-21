@@ -1,0 +1,485 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+<%- include('../partials/admin-nav') %>
+
+<main class="max-w-6xl mx-auto px-4 py-8 w-full space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-white">Variations & Option Groups</h1>
+      <p class="text-sm text-brand-muted mt-1">Create reusable variation groups (e.g., Spice Level, Size, Choice of Protein) and bulk-assign them to multiple menu items at once.</p>
+    </div>
+    <button type="button" id="openVarModalBtn" class="px-4 py-2 rounded-xl bg-brand-gold text-brand-navy font-bold text-sm hover:bg-brand-gold-dark self-start sm:self-auto">
+      + New Variation
+    </button>
+  </div>
+
+  <div id="variationBanner" class="hidden rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-300"></div>
+
+  <div id="variationList" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <p class="text-sm text-brand-muted">Loading variations...</p>
+  </div>
+
+  <!-- Create / Edit Variation Modal -->
+  <div id="varModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-3 sm:p-4 z-50">
+    <div class="bg-brand-surface border border-slate-700 rounded-2xl p-4 sm:p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <h2 id="varModalTitle" class="text-xl font-bold text-white">New Variation</h2>
+        <button type="button" onclick="closeModal('varModal')" class="w-8 h-8 rounded-full border border-slate-700 text-brand-muted text-xl leading-none flex items-center justify-center">&times;</button>
+      </div>
+
+      <form id="varForm" class="space-y-4">
+        <input type="hidden" name="id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-brand-muted mb-1">Variation Name *</label>
+            <input name="name" required placeholder="e.g., Spice Level, Size" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-brand-muted mb-1">Display Style</label>
+            <select name="display_style" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm">
+              <option value="radio">Radio Buttons</option>
+              <option value="dropdown">Dropdown</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="text-xs font-semibold text-brand-gold">Quick Presets</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applyPreset('classic')" class="text-[11px] px-2.5 py-1 rounded-full bg-brand-navy border border-slate-700 hover:border-brand-gold text-brand-ink">Mild / Med / Spicy</button>
+            <button type="button" onclick="applyPreset('six')" class="text-[11px] px-2.5 py-1 rounded-full bg-brand-navy border border-slate-700 hover:border-brand-gold text-brand-ink">1–6 Scale</button>
+            <button type="button" onclick="applyPreset('ten')" class="text-[11px] px-2.5 py-1 rounded-full bg-brand-navy border border-slate-700 hover:border-brand-gold text-brand-ink">1–10 Scale</button>
+            <button type="button" onclick="applyPreset('size')" class="text-[11px] px-2.5 py-1 rounded-full bg-brand-navy border border-slate-700 hover:border-brand-gold text-brand-ink">Small / Med / Large</button>
+            <button type="button" onclick="applyPreset('clear')" class="text-[11px] px-2.5 py-1 rounded-full border border-slate-700 text-brand-muted">Clear</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-brand-muted mb-1">Options (one per line: Label | Extra Price)</label>
+          <textarea name="options_text" rows="5" placeholder="Mild | 0.00&#10;Medium | 0.00&#10;Spicy | 0.00" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-xs font-mono"></textarea>
+        </div>
+
+        <label id="applyAssignedWrap" class="hidden flex items-center gap-2 text-xs text-brand-ink">
+          <input type="checkbox" name="apply_to_assigned" checked />
+          <span id="applyAssignedLabel">Update options & display style on all assigned items</span>
+        </label>
+
+        <p id="varError" class="text-sm text-rose-400 hidden"></p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('varModal')" class="px-4 py-2 rounded-lg border border-slate-700 text-brand-muted text-sm">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-brand-gold text-brand-navy font-bold text-sm">Save Variation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Assign to Menu Items Modal (Multi-Select) -->
+  <div id="assignModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-3 sm:p-4 z-50">
+    <div class="bg-brand-surface border border-slate-700 rounded-2xl p-4 sm:p-6 w-full max-w-3xl max-h-[92vh] flex flex-col gap-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h2 class="text-xl font-bold text-white truncate">Assign "<span id="assignVarName"></span>" to Menu Items</h2>
+          <div id="assignVarMeta" class="flex flex-wrap items-center gap-1.5 mt-1.5"></div>
+        </div>
+        <button type="button" onclick="closeModal('assignModal')" class="w-8 h-8 rounded-full border border-slate-700 text-brand-muted text-xl leading-none flex items-center justify-center shrink-0">&times;</button>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <input id="assignSearch" type="search" placeholder="Search menu items or categories..." class="flex-1 rounded-lg bg-brand-navy border border-slate-700 px-3.5 py-2 text-sm text-white" />
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="assignSelectAllBtn" class="px-3 py-1.5 rounded-lg bg-brand-navy border border-slate-700 hover:border-brand-gold text-xs font-semibold text-white">Select All</button>
+          <button type="button" id="assignClearAllBtn" class="px-3 py-1.5 rounded-lg bg-brand-navy border border-slate-700 hover:border-brand-gold text-xs font-semibold text-brand-muted">Clear All</button>
+          <span id="assignCountBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-brand-gold/15 text-brand-gold">0 / 0 selected</span>
+        </div>
+      </div>
+
+      <div id="assignGroupsList" class="overflow-y-auto flex-1 space-y-4 pr-1 min-h-[200px]">
+        <p class="text-sm text-brand-muted">Loading menu items...</p>
+      </div>
+
+      <p id="assignError" class="text-sm text-rose-400 hidden"></p>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+        <button type="button" onclick="closeModal('assignModal')" class="px-4 py-2 rounded-lg border border-slate-700 text-brand-muted text-sm">Cancel</button>
+        <button type="button" id="saveAssignBtn" class="px-5 py-2 rounded-lg bg-brand-gold text-brand-navy font-bold text-sm">Save Assignments</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  const PRESETS = {
+    classic: ['Mild | 0.00', 'Medium | 0.00', 'Spicy | 0.00'],
+    six: [
+      '1 - Extra Mild | 0.00',
+      '2 - Mild | 0.00',
+      '3 - Little Spicy | 0.00',
+      '4 - Medium | 0.00',
+      '5 - Spicy | 0.00',
+      '6 - Extra Spicy | 0.00',
+    ],
+    ten: [
+      '1 - No Spice | 0.00',
+      '2 - Extra Mild | 0.00',
+      '3 - Mild | 0.00',
+      '4 - Little Spicy | 0.00',
+      '5 - Medium | 0.00',
+      '6 - Medium Hot | 0.00',
+      '7 - Spicy | 0.00',
+      '8 - Very Spicy | 0.00',
+      '9 - Extra Hot | 0.00',
+      '10 - Indian Hot | 0.00',
+    ],
+    size: ['Small | 0.00', 'Medium | 2.00', 'Large | 4.00'],
+  };
+
+  let variationsCache = [];
+  let categoriesCache = [];
+  let itemsCache = [];
+  let activeAssignVarId = null;
+  let selectedItemIds = new Set();
+
+  function escHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function fmt(n) {
+    return '$' + Number(n || 0).toFixed(2);
+  }
+
+  function showBanner(msg) {
+    const el = document.getElementById('variationBanner');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showBanner._t);
+    showBanner._t = setTimeout(() => el.classList.add('hidden'), 4500);
+  }
+
+  function openModal(id) {
+    const el = document.getElementById(id);
+    el.classList.remove('hidden');
+    el.classList.add('flex');
+  }
+
+  window.closeModal = (id) => {
+    const el = document.getElementById(id);
+    el.classList.add('hidden');
+    el.classList.remove('flex');
+  };
+
+  ['varModal', 'assignModal'].forEach((id) => {
+    const el = document.getElementById(id);
+    el?.addEventListener('click', (e) => {
+      if (e.target === el) closeModal(id);
+    });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    ['assignModal', 'varModal'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && !el.classList.contains('hidden')) closeModal(id);
+    });
+  });
+
+  window.applyPreset = (key) => {
+    const ta = document.querySelector('#varForm [name="options_text"]');
+    if (!ta) return;
+    ta.value = key === 'clear' ? '' : (PRESETS[key] || []).join('\n');
+  };
+
+  function parseOptionsText(text) {
+    return String(text || '')
+      .split('\n')
+      .map(line => line.trim())
+      .filter(Boolean)
+      .map(line => {
+        const [name, price] = line.split('|').map(s => s.trim());
+        return { name, price: Number(price || 0) };
+      })
+      .filter(o => o.name);
+  }
+
+  async function loadAll() {
+    const [attrRes, catRes, itemRes] = await Promise.all([
+      fetch('/api/admin/attributes'),
+      fetch('/api/admin/categories'),
+      fetch('/api/admin/items'),
+    ]);
+    variationsCache = (await attrRes.json()).attributes || [];
+    categoriesCache = (await catRes.json()).categories || [];
+    itemsCache = (await itemRes.json()).items || [];
+    renderVariations();
+  }
+
+  function renderVariations() {
+    const el = document.getElementById('variationList');
+    if (!variationsCache.length) {
+      el.innerHTML = '<div class="col-span-full rounded-xl bg-brand-surface border border-slate-800 p-8 text-center text-sm text-brand-muted">No variations created yet. Click <strong>+ New Variation</strong> to create Spice Level, Size, Protein, etc.</div>';
+      return;
+    }
+    el.innerHTML = variationsCache.map(v => {
+      const opts = Array.isArray(v.options) ? v.options : [];
+      const styleLabel = v.display_style === 'dropdown' ? 'Dropdown' : 'Radio Buttons';
+      const count = Number(v.assigned_count || 0);
+      return `
+      <div onclick="editVariation(${v.id})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();editVariation(${v.id});}"
+        class="rounded-xl bg-brand-surface border border-slate-800 hover:border-brand-gold p-5 flex flex-col justify-between gap-4 cursor-pointer transition">
+        <div class="space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="font-bold text-lg text-white leading-snug">${escHtml(v.name)}</h3>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 bg-brand-gold/15 text-brand-gold">${styleLabel}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${opts.length
+              ? opts.map(o => `<span class="text-[11px] px-2 py-0.5 rounded bg-brand-navy border border-slate-700 text-brand-ink">${escHtml(o.name)}${Number(o.price) > 0 ? ' (+' + fmt(o.price) + ')' : ''}</span>`).join('')
+              : '<span class="text-xs text-amber-400 italic">No options saved yet — click Edit to add options.</span>'}
+          </div>
+          <div class="text-xs text-brand-muted">${count} menu item${count === 1 ? '' : 's'} assigned</div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800 text-xs">
+          <button type="button" onclick="event.stopPropagation();openAssignModal(${v.id})" class="px-3 py-1.5 rounded-lg bg-brand-gold text-brand-navy font-bold hover:bg-brand-gold-dark">Assign to Items</button>
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="event.stopPropagation();editVariation(${v.id})" class="text-brand-gold font-semibold py-1 hover:underline">Edit</button>
+            <button type="button" onclick="event.stopPropagation();deleteVariation(${v.id})" class="text-rose-400 font-semibold py-1 hover:underline">Delete</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('openVarModalBtn').addEventListener('click', () => {
+    const f = document.getElementById('varForm');
+    f.reset();
+    f.id.value = '';
+    f.display_style.value = 'radio';
+    document.getElementById('varError').classList.add('hidden');
+    document.getElementById('varModalTitle').textContent = 'New Variation';
+    document.getElementById('applyAssignedWrap').classList.add('hidden');
+    openModal('varModal');
+  });
+
+  window.editVariation = (id) => {
+    const v = variationsCache.find(x => Number(x.id) === Number(id));
+    if (!v) return;
+    const f = document.getElementById('varForm');
+    f.reset();
+    f.id.value = v.id;
+    f.name.value = v.name || '';
+    f.display_style.value = v.display_style === 'dropdown' ? 'dropdown' : 'radio';
+    f.options_text.value = (v.options || []).map(o => `${o.name} | ${Number(o.price || 0).toFixed(2)}`).join('\n');
+    f.apply_to_assigned.checked = true;
+    const count = Number(v.assigned_count || 0);
+    const wrap = document.getElementById('applyAssignedWrap');
+    if (count > 0) {
+      document.getElementById('applyAssignedLabel').textContent = `Update options & display style on all ${count} assigned item${count === 1 ? '' : 's'}`;
+      wrap.classList.remove('hidden');
+    } else {
+      wrap.classList.add('hidden');
+    }
+    document.getElementById('varError').classList.add('hidden');
+    document.getElementById('varModalTitle').textContent = 'Edit Variation';
+    openModal('varModal');
+  };
+
+  document.getElementById('varForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const errEl = document.getElementById('varError');
+    errEl.classList.add('hidden');
+    const id = f.id.value;
+    const options = parseOptionsText(f.options_text.value);
+    const payload = {
+      name: f.name.value.trim(),
+      display_style: f.display_style.value === 'dropdown' ? 'dropdown' : 'radio',
+      options,
+      apply_to_assigned: f.apply_to_assigned.checked,
+    };
+
+    const res = await fetch(id ? `/api/admin/attributes/${id}` : '/api/admin/attributes', {
+      method: id ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      errEl.textContent = json.error || 'Could not save variation';
+      errEl.classList.remove('hidden');
+      return;
+    }
+    closeModal('varModal');
+    await loadAll();
+    showBanner(id
+      ? `Saved "${payload.name}"${json.updated_items_count ? ` and updated ${json.updated_items_count} item(s)` : ''}.`
+      : `Created "${payload.name}". Click "Assign to Items" to add it to dishes.`);
+  });
+
+  window.deleteVariation = async (id) => {
+    const v = variationsCache.find(x => Number(x.id) === Number(id));
+    if (!v) return;
+    const count = Number(v.assigned_count || 0);
+    const msg = count > 0
+      ? `Delete "${v.name}" and remove it from all ${count} assigned menu item${count === 1 ? '' : 's'}?`
+      : `Delete "${v.name}"?`;
+    if (!confirm(msg)) return;
+    const url = count > 0 ? `/api/admin/attributes/${id}?force=1` : `/api/admin/attributes/${id}`;
+    const res = await fetch(url, { method: 'DELETE' });
+    const json = await res.json();
+    if (!res.ok) {
+      alert(json.error || 'Could not delete variation');
+      return;
+    }
+    await loadAll();
+    showBanner(`Deleted "${v.name}".`);
+  };
+
+  // --- Multi-Select Assign Modal ---
+  function updateAssignBadge() {
+    document.getElementById('assignCountBadge').textContent = `${selectedItemIds.size} / ${itemsCache.length} selected`;
+  }
+
+  function renderAssignList() {
+    const q = (document.getElementById('assignSearch')?.value || '').trim().toLowerCase();
+    const container = document.getElementById('assignGroupsList');
+    const catMap = Object.fromEntries(categoriesCache.map(c => [c.id, c.translations?.en?.name || c.slug]));
+
+    const groups = categoriesCache.map(cat => {
+      const catName = cat.translations?.en?.name || cat.slug;
+      const items = itemsCache.filter(i => {
+        if (Number(i.category_id) !== Number(cat.id)) return false;
+        if (q) {
+          const itemName = i.translations?.en?.name || i.slug || '';
+          if (!`${itemName} ${catName}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+      return { catId: cat.id, catName, items };
+    }).filter(g => g.items.length > 0);
+
+    // Include any items whose category isn't in categoriesCache
+    const knownCatIds = new Set(categoriesCache.map(c => Number(c.id)));
+    const uncategorized = itemsCache.filter(i => {
+      if (knownCatIds.has(Number(i.category_id))) return false;
+      if (q && !(i.translations?.en?.name || i.slug || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (uncategorized.length) groups.push({ catId: 0, catName: 'Other Items', items: uncategorized });
+
+    if (!groups.length) {
+      container.innerHTML = '<p class="text-sm text-brand-muted py-6 text-center">No menu items match your search.</p>';
+      updateAssignBadge();
+      return;
+    }
+
+    container.innerHTML = groups.map(g => {
+      const ids = g.items.map(i => Number(i.id));
+      const checkedCount = ids.filter(id => selectedItemIds.has(id)).length;
+      const allChecked = checkedCount === ids.length;
+      return `
+      <div class="rounded-xl bg-brand-navy/70 border border-slate-800 p-3.5 space-y-2.5">
+        <label class="flex items-center justify-between gap-2 cursor-pointer border-b border-slate-800 pb-2">
+          <span class="flex items-center gap-2 font-bold text-sm text-white">
+            <input type="checkbox" data-cat-toggle="${g.catId}" ${allChecked ? 'checked' : ''} />
+            <span>${escHtml(g.catName)}</span>
+          </span>
+          <span class="text-[11px] font-semibold text-brand-muted">${checkedCount} / ${ids.length}</span>
+        </label>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${g.items.map(i => {
+            const id = Number(i.id);
+            const name = i.translations?.en?.name || i.slug;
+            return `
+            <label class="flex items-center justify-between gap-2 rounded-lg bg-brand-surface border border-slate-700 px-3 py-2 text-xs cursor-pointer hover:border-brand-gold">
+              <span class="flex items-center gap-2 min-w-0">
+                <input type="checkbox" data-item-check="${id}" ${selectedItemIds.has(id) ? 'checked' : ''} />
+                <span class="font-semibold text-white truncate">${escHtml(name)}</span>
+              </span>
+              <span class="text-brand-gold font-bold shrink-0">${fmt(i.price)}</span>
+            </label>`;
+          }).join('')}
+        </div>
+      </div>`;
+    }).join('');
+
+    container.querySelectorAll('[data-item-check]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const id = Number(cb.dataset.itemCheck);
+        if (cb.checked) selectedItemIds.add(id);
+        else selectedItemIds.delete(id);
+        renderAssignList();
+      });
+    });
+
+    container.querySelectorAll('[data-cat-toggle]').forEach(cb => {
+      cb.addEventListener('change', () => {
+        const catId = Number(cb.dataset.catToggle);
+        const grp = groups.find(g => Number(g.catId) === catId);
+        if (!grp) return;
+        grp.items.forEach(i => {
+          const id = Number(i.id);
+          if (cb.checked) selectedItemIds.add(id);
+          else selectedItemIds.delete(id);
+        });
+        renderAssignList();
+      });
+    });
+
+    updateAssignBadge();
+  }
+
+  window.openAssignModal = (id) => {
+    const v = variationsCache.find(x => Number(x.id) === Number(id));
+    if (!v) return;
+    activeAssignVarId = Number(v.id);
+    selectedItemIds = new Set((v.assigned_item_ids || []).map(Number));
+    document.getElementById('assignVarName').textContent = v.name;
+    document.getElementById('assignError').classList.add('hidden');
+    document.getElementById('assignSearch').value = '';
+
+    const styleBadge = `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-gold/15 text-brand-gold">${v.display_style === 'dropdown' ? 'Dropdown' : 'Radio Buttons'}</span>`;
+    const optBadges = (v.options || []).map(o => `<span class="text-[11px] px-2 py-0.5 rounded bg-brand-navy border border-slate-700 text-brand-ink">${escHtml(o.name)}${Number(o.price) > 0 ? ' (+' + fmt(o.price) + ')' : ''}</span>`).join('');
+    document.getElementById('assignVarMeta').innerHTML = styleBadge + (optBadges || '<span class="text-xs text-amber-400">Add options before assigning!</span>');
+
+    renderAssignList();
+    openModal('assignModal');
+  };
+
+  document.getElementById('assignSearch').addEventListener('input', renderAssignList);
+  document.getElementById('assignSelectAllBtn').addEventListener('click', () => {
+    itemsCache.forEach(i => selectedItemIds.add(Number(i.id)));
+    renderAssignList();
+  });
+  document.getElementById('assignClearAllBtn').addEventListener('click', () => {
+    selectedItemIds.clear();
+    renderAssignList();
+  });
+
+  document.getElementById('saveAssignBtn').addEventListener('click', async () => {
+    if (!activeAssignVarId) return;
+    const errEl = document.getElementById('assignError');
+    errEl.classList.add('hidden');
+    const btn = document.getElementById('saveAssignBtn');
+    btn.disabled = true; btn.textContent = 'Saving...';
+    try {
+      const res = await fetch(`/api/admin/attributes/${activeAssignVarId}/items`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ item_ids: [...selectedItemIds] }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        errEl.textContent = json.error || 'Could not save assignments';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const v = variationsCache.find(x => Number(x.id) === Number(activeAssignVarId));
+      closeModal('assignModal');
+      await loadAll();
+      showBanner(`Updated "${v ? v.name : 'Variation'}" — assigned to ${json.assigned_count} menu item${json.assigned_count === 1 ? '' : 's'}.`);
+    } finally {
+      btn.disabled = false; btn.textContent = 'Save Assignments';
+    }
+  });
+
+  loadAll();
+</script>
+
+<%- include('../partials/footer') %>

@@ -197,6 +197,10 @@ router.get('/admin/menu', requireAuth, requirePermission('menu.manage'), async (
   }
 });
 
+router.get('/admin/variations', requireAuth, requirePermission('menu.manage'), (_req, res) => {
+  res.render('admin/variations', { pageTitle: 'Variations', activeNav: 'variations' });
+});
+
 router.get('/admin/tables', requireAuth, requirePermission('tables.manage'), async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');

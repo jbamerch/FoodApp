@@ -163,15 +163,15 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div class="text-xs font-semibold text-brand-gold">Variations (Spice Level, Size, Protein, etc.)</div>
-              <p class="text-[11px] text-brand-muted">Add multiple variation groups per item and choose Radio Buttons or Dropdown for each.</p>
+              <p class="text-[11px] text-brand-muted">Attach saved variation groups here, or create & bulk-assign them in Variations.</p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
               <button type="button" id="addVarGroupBtn" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-brand-gold text-brand-navy">+ Add Variation Group</button>
-              <button type="button" id="addAttrBtn" class="text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 text-brand-ink hover:border-brand-gold">+ New Attribute</button>
+              <a href="/admin/variations" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-slate-700 text-brand-ink hover:border-brand-gold">Manage Variations ↗</a>
             </div>
           </div>
           <div id="variationGroupsContainer" class="space-y-3"></div>
-          <p id="noVarGroupsHint" class="text-[11px] text-brand-muted italic">No variation groups yet. Click "+ Add Variation Group" to add Spice Level, Size, Protein, etc.</p>
+          <p id="noVarGroupsHint" class="text-[11px] text-brand-muted italic">No variation groups yet. Click "+ Add Variation Group" or manage reusable groups in <a href="/admin/variations" class="text-brand-gold underline">Variations</a>.</p>
         </div>
 
         <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3">
@@ -320,8 +320,14 @@
       defaultAttrId = (freeAttr || attributesCache[0]).id;
     }
 
-    const style = config.display_style === 'dropdown' ? 'dropdown' : 'radio';
-    const lines = config.lines || '';
+    const savedAttr = attributesCache.find(a => Number(a.id) === Number(defaultAttrId));
+    const hasExplicitLines = typeof config.lines === 'string';
+    const style = (config.display_style === 'dropdown' || config.display_style === 'radio')
+      ? config.display_style
+      : (savedAttr?.display_style === 'dropdown' ? 'dropdown' : 'radio');
+    const lines = hasExplicitLines
+      ? config.lines
+      : (savedAttr?.options || []).map(o => `${o.name} | ${Number(o.price || 0).toFixed(2)}`).join('\n');
 
     const card = document.createElement('div');
     card.setAttribute('data-var-group-card', '1');
@@ -359,6 +365,22 @@
       </div>
     `;
 
+    const attrSel = card.querySelector('[data-vg-attr]');
+    const styleSel = card.querySelector('[data-vg-style]');
+    const ta = card.querySelector('[data-vg-lines]');
+    let lastAutoText = hasExplicitLines ? null : lines;
+
+    attrSel.addEventListener('change', () => {
+      const picked = attributesCache.find(a => Number(a.id) === Number(attrSel.value));
+      if (!picked) return;
+      if (!ta.value.trim() || ta.value === lastAutoText) {
+        const nextLines = (picked.options || []).map(o => `${o.name} | ${Number(o.price || 0).toFixed(2)}`).join('\n');
+        ta.value = nextLines;
+        styleSel.value = picked.display_style === 'dropdown' ? 'dropdown' : 'radio';
+        lastAutoText = nextLines;
+      }
+    });
+
     card.querySelector('[data-vg-remove]').addEventListener('click', () => {
       card.remove();
       syncNoVarGroupsHint();
@@ -366,9 +388,9 @@
     card.querySelectorAll('[data-vg-preset]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.dataset.vgPreset;
-        const ta = card.querySelector('[data-vg-lines]');
         if (!ta) return;
         ta.value = key === 'clear' ? '' : (VARIATION_PRESETS[key] || []).join('\n');
+        lastAutoText = null;
       });
     });
 
@@ -391,7 +413,7 @@
 
   document.getElementById('addVarGroupBtn')?.addEventListener('click', () => {
     if (!attributesCache.length) {
-      alert('Click "+ New Attribute" first (e.g., Spice Level or Size).');
+      alert('Create a variation group in Variations first (/admin/variations).');
       return;
     }
     window.addVariationGroup();
