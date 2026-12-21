@@ -3,29 +3,109 @@
 <%- include('../partials/admin-nav') %>
 
 <main class="max-w-6xl mx-auto px-4 py-8 w-full space-y-6">
-  <div class="flex flex-wrap items-center justify-between gap-4">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <h1 class="text-2xl font-bold text-white">Sales & Items Report</h1>
-    <a href="/api/admin/reports/sales?format=csv" class="px-4 py-2 rounded-xl bg-brand-gold text-brand-navy font-bold text-sm">Export CSV</a>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" id="viewZReportBtn" class="px-4 py-2 rounded-xl bg-brand-surface border border-slate-700 text-white font-semibold text-sm">End-of-Day Z-Report</button>
+      <button type="button" id="emailZReportBtn" class="px-4 py-2 rounded-xl bg-brand-surface border border-slate-700 text-white font-semibold text-sm">Email Z-Report</button>
+      <a id="csvExportLink" href="/api/admin/reports/sales?format=csv" class="px-4 py-2 rounded-xl bg-brand-gold text-brand-navy font-bold text-sm">Export CSV</a>
+    </div>
   </div>
-  <div id="repSummary" class="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4"></div>
-  <section class="rounded-2xl bg-brand-surface border border-slate-800 p-5">
-    <h2 class="font-bold text-white mb-3">Top Selling Items</h2>
-    <div id="repTopItems" class="space-y-2 text-sm"></div>
+
+  <!-- Date Filters -->
+  <form id="repFilterForm" class="rounded-2xl bg-brand-surface border border-slate-800 p-4 flex flex-wrap items-end gap-3">
+    <div>
+      <label class="block text-xs text-brand-muted mb-1">From</label>
+      <input type="date" id="repFrom" class="rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white" />
+    </div>
+    <div>
+      <label class="block text-xs text-brand-muted mb-1">To</label>
+      <input type="date" id="repTo" class="rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white" />
+    </div>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-brand-gold text-brand-navy font-bold text-sm">Apply</button>
+    <button type="button" id="repResetBtn" class="px-3 py-2 rounded-lg border border-slate-700 text-brand-muted text-sm">All Time</button>
+  </form>
+
+  <div id="repSummary" class="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-5"></div>
+
+  <div class="grid gap-6 lg:grid-cols-2">
+    <section class="rounded-2xl bg-brand-surface border border-slate-800 p-5">
+      <h2 class="font-bold text-white mb-3">Payment Method Breakdown</h2>
+      <div id="repByPayment" class="space-y-2 text-sm"></div>
+    </section>
+    <section class="rounded-2xl bg-brand-surface border border-slate-800 p-5">
+      <h2 class="font-bold text-white mb-3">Top Selling Items</h2>
+      <div id="repTopItems" class="space-y-2 text-sm"></div>
+    </section>
+  </div>
+
+  <!-- Z-Report Output Card -->
+  <section id="zReportCard" class="hidden rounded-2xl bg-brand-surface border border-slate-800 p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="font-bold text-brand-gold">End-of-Day Z-Report</h2>
+      <button type="button" onclick="window.print()" class="text-xs px-3 py-1 rounded border border-slate-700 text-white">Print</button>
+    </div>
+    <pre id="zReportText" class="text-xs font-mono bg-brand-navy border border-slate-800 rounded-xl p-4 overflow-x-auto text-white whitespace-pre-wrap"></pre>
   </section>
 </main>
 <script>
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
-  fetch('/api/admin/reports/sales').then(r => r.json()).then(d => {
+  async function loadReports() {
+    const from = document.getElementById('repFrom').value;
+    const to = document.getElementById('repTo').value;
+    const qs = new URLSearchParams();
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+    const csvQs = new URLSearchParams(qs);
+    csvQs.set('format', 'csv');
+    document.getElementById('csvExportLink').href = `/api/admin/reports/sales?${csvQs.toString()}`;
+
+    const d = await (await fetch(`/api/admin/reports/sales?${qs.toString()}`)).json();
     const s = d.summary || {};
     document.getElementById('repSummary').innerHTML = [
       ['Orders', s.orders_count || 0],
       ['Gross Sales', fmt(s.subtotal)],
-      ['Discounts', fmt(s.discounts)],
+      ['Discounts', fmt(Number(s.discounts || 0) + Number(s.loyalty_discounts || 0))],
+      ['Tips', fmt(s.tips)],
       ['Net Revenue', fmt(s.revenue)],
-    ].map(([k, v]) => `<div class="rounded-xl bg-brand-surface border border-slate-800 p-5"><div class="text-xs text-brand-muted uppercase">${k}</div><div class="text-2xl font-extrabold text-brand-gold mt-1">${v}</div></div>`).join('');
+    ].map(([k, v]) => `<div class="rounded-xl bg-brand-surface border border-slate-800 p-4"><div class="text-[11px] text-brand-muted uppercase">${k}</div><div class="text-xl sm:text-2xl font-extrabold text-brand-gold mt-1">${v}</div></div>`).join('');
+
+    document.getElementById('repByPayment').innerHTML = (d.by_payment || []).map(p => `
+      <div class="flex justify-between border-b border-slate-800 pb-2">
+        <span class="uppercase font-semibold">${p.payment_method} (${p.orders_count})</span>
+        <span><strong class="text-brand-gold">${fmt(p.revenue)}</strong> <span class="text-xs text-brand-muted">tips ${fmt(p.tips)}</span></span>
+      </div>`).join('') || '<p class="text-brand-muted">No sales yet.</p>';
+
     document.getElementById('repTopItems').innerHTML = (d.top_items || []).map(i => `
       <div class="flex justify-between border-b border-slate-800 pb-2"><span>${i.item_name} (${i.qty_sold} sold)</span><span class="font-bold text-brand-gold">${fmt(i.revenue)}</span></div>`
     ).join('') || '<p class="text-brand-muted">No sales yet.</p>';
+  }
+
+  document.getElementById('repFilterForm').addEventListener('submit', (e) => { e.preventDefault(); loadReports(); });
+  document.getElementById('repResetBtn').addEventListener('click', () => {
+    document.getElementById('repFrom').value = '';
+    document.getElementById('repTo').value = '';
+    loadReports();
   });
+
+  document.getElementById('viewZReportBtn').addEventListener('click', async () => {
+    const day = document.getElementById('repTo').value || new Date().toISOString().slice(0, 10);
+    const d = await (await fetch(`/api/admin/reports/z-report?date=${encodeURIComponent(day)}`)).json();
+    document.getElementById('zReportText').textContent = d.text || '';
+    document.getElementById('zReportCard').classList.remove('hidden');
+  });
+
+  document.getElementById('emailZReportBtn').addEventListener('click', async () => {
+    const day = document.getElementById('repTo').value || new Date().toISOString().slice(0, 10);
+    const res = await fetch('/api/admin/reports/z-report/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: day }),
+    });
+    const d = await res.json();
+    alert(res.ok ? `Z-Report queued/sent for ${d.date} to: ${(d.recipients || []).join(', ') || 'configured logs'}` : (d.error || 'Failed'));
+  });
+
+  loadReports();
 </script>
 <%- include('../partials/footer') %>

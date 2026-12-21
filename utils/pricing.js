@@ -38,8 +38,10 @@ function calculateCouponDiscount(subtotal, coupon) {
 
 /**
  * Calculate line item pricing from authoritative DB records.
+ * Supports optional tipAmount (added AFTER tax, never discounted)
+ * and loyaltyDiscount (capped to remaining subtotal after coupon).
  */
-function calculateOrderTotals(lineItems, coupon = null, defaultTaxRate = 0) {
+function calculateOrderTotals(lineItems, coupon = null, defaultTaxRate = 0, options = {}) {
   let subtotal = 0;
   let taxTotal = 0;
 
@@ -65,14 +67,20 @@ function calculateOrderTotals(lineItems, coupon = null, defaultTaxRate = 0) {
 
   subtotal = round2(subtotal);
   const discountTotal = calculateCouponDiscount(subtotal, coupon);
+  const rawLoyalty = Math.max(0, Number(options.loyaltyDiscount || 0));
+  const loyaltyDiscount = round2(Math.min(rawLoyalty, Math.max(0, subtotal - discountTotal)));
   taxTotal = round2(taxTotal);
-  const total = round2(Math.max(0, subtotal - discountTotal + taxTotal));
+  const rawTip = Number(options.tipAmount || 0);
+  const tipAmount = Number.isFinite(rawTip) && rawTip > 0 ? round2(Math.min(rawTip, 500)) : 0;
+  const total = round2(Math.max(0, subtotal - discountTotal - loyaltyDiscount + taxTotal) + tipAmount);
 
   return {
     items: computedItems,
     subtotal,
     discount_total: discountTotal,
+    loyalty_discount: loyaltyDiscount,
     tax_total: taxTotal,
+    tip_amount: tipAmount,
     total,
   };
 }

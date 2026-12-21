@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kitchen Ticket #<%= order.token || order.order_number %></title>
+  <style>
+    body { font-family: 'Courier New', monospace; width: 300px; max-width: 100%; margin: 12px auto; color: #000; font-size: 13px; }
+    .center { text-align: center; }
+    .bold { font-weight: 800; }
+    .big { font-size: 26px; font-weight: 900; }
+    hr { border: 0; border-top: 2px dashed #000; margin: 8px 0; }
+    .row { display: flex; justify-content: space-between; gap: 8px; }
+    .sub { margin-left: 14px; font-size: 12px; }
+    .badge { border: 2px solid #000; padding: 4px; text-align: center; font-weight: 900; margin: 6px 0; }
+    @media print { .no-print { display: none; } body { margin: 0; width: 100%; } }
+  </style>
+</head>
+<body>
+  <div class="no-print center" style="margin-bottom:10px;">
+    <button onclick="window.print()" style="padding:8px 16px;font-weight:bold;cursor:pointer;">🖨 Print Ticket</button>
+  </div>
+  <div class="center bold"><%= order.branch_name %></div>
+  <div class="center big">TOKEN #<%= order.token || '--' %></div>
+  <div class="center"><%= order.order_number %> · <%= String(order.order_type || 'pickup').toUpperCase() %></div>
+  <div class="center" style="font-size:11px;"><%= new Date(order.created_at).toLocaleString() %></div>
+  <% if (order.scheduled_pickup_at) { %>
+    <div class="badge">SCHEDULED: <%= new Date(order.scheduled_pickup_at).toLocaleString() %></div>
+  <% } else if (order.estimated_ready_at) { %>
+    <div class="badge">READY BY: <%= new Date(order.estimated_ready_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) %></div>
+  <% } %>
+  <hr />
+  <div><strong>Customer:</strong> <%= order.customer_name || 'Guest' %></div>
+  <% if (order.customer_phone) { %><div><strong>Phone:</strong> <%= order.customer_phone %></div><% } %>
+  <div class="badge">
+    <%= order.payment_status === 'paid' ? 'PAID (' + String(order.payment_method).toUpperCase() + ')' : 'COLLECT $' + Number(order.total).toFixed(2) + ' (' + String(order.payment_method).toUpperCase() + ')' %>
+  </div>
+  <hr />
+  <% items.forEach(function(it) {
+    let vars = [], exts = [];
+    try { vars = it.variations_json ? JSON.parse(it.variations_json) : []; } catch {}
+    try { exts = it.extras_json ? JSON.parse(it.extras_json) : []; } catch {}
+  %>
+    <div style="margin-bottom:6px;">
+      <div class="row bold">
+        <span><%= it.quantity %>x <%= it.item_name %></span>
+        <span>$<%= Number(it.line_total).toFixed(2) %></span>
+      </div>
+      <% vars.forEach(function(v) { %><div class="sub">- <%= v.name %></div><% }) %>
+      <% exts.forEach(function(e) { %><div class="sub">+ <%= e.name %></div><% }) %>
+      <% if (it.instructions) { %><div class="sub"><strong>NOTE:</strong> <%= it.instructions %></div><% } %>
+    </div>
+  <% }) %>
+  <% if (order.notes) { %>
+    <hr />
+    <div><strong>ORDER NOTE:</strong> <%= order.notes %></div>
+  <% } %>
+  <hr />
+  <div class="row"><span>Subtotal</span><span>$<%= Number(order.subtotal).toFixed(2) %></span></div>
+  <% if (Number(order.discount_total || 0) > 0) { %><div class="row"><span>Discount</span><span>-$<%= Number(order.discount_total).toFixed(2) %></span></div><% } %>
+  <% if (Number(order.loyalty_discount || 0) > 0) { %><div class="row"><span>Loyalty</span><span>-$<%= Number(order.loyalty_discount).toFixed(2) %></span></div><% } %>
+  <div class="row"><span>Tax</span><span>$<%= Number(order.tax_total).toFixed(2) %></span></div>
+  <% if (Number(order.tip_amount || 0) > 0) { %><div class="row"><span>Tip</span><span>$<%= Number(order.tip_amount).toFixed(2) %></span></div><% } %>
+  <div class="row bold" style="font-size:16px;margin-top:4px;"><span>TOTAL</span><span>$<%= Number(order.total).toFixed(2) %></span></div>
+  <% if (typeof autoprint !== 'undefined' && autoprint) { %>
+    <script>window.addEventListener('load', () => setTimeout(() => window.print(), 200));</script>
+  <% } %>
+</body>
+</html>

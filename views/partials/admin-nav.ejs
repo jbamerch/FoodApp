@@ -23,6 +23,7 @@
     <div>
       <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Orders & Kitchen</div>
       <div class="space-y-1">
+        <a href="/admin/tablet" class="db-sidebar-link <%= activeNav === 'tablet' ? 'active' : '' %>"><span>🔔</span><span>Order Receiver</span></a>
         <a href="/admin/orders" class="db-sidebar-link <%= activeNav === 'orders' ? 'active' : '' %>"><span>🧾</span><span><%= t('admin.orders') %></span></a>
         <a href="/admin/pos" class="db-sidebar-link <%= activeNav === 'pos' ? 'active' : '' %>"><span>🖥️</span><span>POS Terminal</span></a>
         <a href="/admin/kds" class="db-sidebar-link <%= activeNav === 'kds' ? 'active' : '' %>"><span>👨‍🍳</span><span>Kitchen (KDS)</span></a>
@@ -53,6 +54,7 @@
       <div class="space-y-1">
         <a href="/admin/staff" class="db-sidebar-link <%= activeNav === 'staff' ? 'active' : '' %>"><span>👥</span><span>Staff & Users</span></a>
         <a href="/admin/reports" class="db-sidebar-link <%= activeNav === 'reports' ? 'active' : '' %>"><span>📈</span><span>Sales Reports</span></a>
+        <a href="/admin/printers" class="db-sidebar-link <%= activeNav === 'printers' ? 'active' : '' %>"><span>🖨️</span><span>Printers</span></a>
         <a href="/admin/settings" class="db-sidebar-link <%= activeNav === 'settings' ? 'active' : '' %>"><span>⚙️</span><span><%= t('admin.settings') %></span></a>
       </div>
     </div>

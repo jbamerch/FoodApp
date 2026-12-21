@@ -8,6 +8,8 @@ const { normalizePhone } = require('../utils/phone');
 const { calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
 const sse = require('../services/sseService');
 const { getSiteSettings, saveSiteSettings } = require('../services/settingsService');
+const { sendSms } = require('../services/notificationService');
+const { queueOrderPrintJobs } = require('../services/printerService');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -44,11 +46,65 @@ router.patch('/orders/:id/status', requirePermission('orders.manage'), async (re
     const status = String(req.body.status || '');
     if (!VALID_STATUSES.includes(status)) return res.status(400).json({ error: 'Invalid order status' });
 
-    const [[order]] = await db.query('SELECT * FROM orders WHERE id = ?', [id]);
+    const [[order]] = await db.query(
+      'SELECT o.*, b.name AS branch_name FROM orders o JOIN branches b ON b.id = o.branch_id WHERE o.id = ?',
+      [id]
+    );
     if (!order) return res.status(404).json({ error: 'Order not found' });
 
-    await db.query('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
-    const payload = { id, order_number: order.order_number, token: order.token, branch_id: order.branch_id, status, payment_status: order.payment_status };
+    const site = await getSiteSettings();
+    const prepMinutesRaw = req.body.prep_minutes !== undefined ? parseInt(req.body.prep_minutes, 10) : null;
+    const prepMinutes = Number.isFinite(prepMinutesRaw) && prepMinutesRaw > 0 ? Math.min(240, prepMinutesRaw) : null;
+    let estimatedReadyAt = order.estimated_ready_at;
+
+    if (status === 'accepted' && prepMinutes) {
+      estimatedReadyAt = new Date(Date.now() + prepMinutes * 60 * 1000);
+      await db.query('UPDATE orders SET status = ?, prep_minutes = ?, estimated_ready_at = ? WHERE id = ?', [status, prepMinutes, estimatedReadyAt, id]);
+    } else {
+      await db.query('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
+    }
+
+    // Award loyalty points on completion when paid & not yet awarded
+    if (status === 'completed' && order.payment_status === 'paid' && order.user_id && Number(order.loyalty_points_earned || 0) === 0 && site.loyalty_enabled !== '0') {
+      const rate = Math.max(0, Number(site.loyalty_points_per_dollar || 10));
+      const earnPts = Math.floor(Math.max(0, Number(order.subtotal || 0) - Number(order.discount_total || 0) - Number(order.loyalty_discount || 0)) * rate);
+      if (earnPts > 0) {
+        await db.query('UPDATE orders SET loyalty_points_earned = ? WHERE id = ?', [earnPts, id]);
+        await db.query('UPDATE users SET loyalty_points = loyalty_points + ? WHERE id = ?', [earnPts, order.user_id]);
+        await db.query(
+          "INSERT INTO loyalty_transactions (user_id, order_id, type, points, note) VALUES (?, ?, 'earn', ?, ?)",
+          [order.user_id, id, earnPts, `Order ${order.order_number}`]
+        ).catch(() => {});
+      }
+    }
+
+    if (status === 'accepted') {
+      queueOrderPrintJobs(id, 'accepted');
+    }
+
+    // Customer SMS status updates
+    if (site.customer_sms_updates !== '0' && order.customer_phone) {
+      if (status === 'accepted') {
+        const etaText = prepMinutes ? ` Ready in approx ${prepMinutes} min.` : '';
+        sendSms(order.customer_phone, `${order.branch_name}: Order ${order.order_number} (#${order.token}) accepted!${etaText}`);
+      } else if (status === 'ready') {
+        sendSms(order.customer_phone, `${order.branch_name}: Your order ${order.order_number} (#${order.token}) is READY FOR PICKUP!`);
+      } else if (status === 'rejected') {
+        const reason = req.body.reject_reason ? ` Reason: ${String(req.body.reject_reason).trim()}.` : '';
+        sendSms(order.customer_phone, `${order.branch_name}: Sorry, we could not accept order ${order.order_number}.${reason}`);
+      }
+    }
+
+    const payload = {
+      id,
+      order_number: order.order_number,
+      token: order.token,
+      branch_id: order.branch_id,
+      status,
+      payment_status: order.payment_status,
+      prep_minutes: prepMinutes || order.prep_minutes || null,
+      estimated_ready_at: estimatedReadyAt ? new Date(estimatedReadyAt).toISOString() : null,
+    };
     sse.broadcast('order.updated', payload);
     res.json({ order: payload });
   } catch (err) {
@@ -577,9 +633,16 @@ router.get('/reports/sales', requirePermission('reports.view'), async (req, res,
 
     const [[summary]] = await db.query(
       `SELECT COUNT(*) AS orders_count, COALESCE(SUM(subtotal),0) AS subtotal,
-              COALESCE(SUM(discount_total),0) AS discounts, COALESCE(SUM(tax_total),0) AS taxes,
+              COALESCE(SUM(discount_total),0) AS discounts, COALESCE(SUM(loyalty_discount),0) AS loyalty_discounts,
+              COALESCE(SUM(tax_total),0) AS taxes, COALESCE(SUM(tip_amount),0) AS tips,
               COALESCE(SUM(total),0) AS revenue
        FROM orders o ${where}`,
+      params
+    );
+    const [byPayment] = await db.query(
+      `SELECT o.payment_method, COUNT(*) AS orders_count, COALESCE(SUM(o.total),0) AS revenue, COALESCE(SUM(o.tip_amount),0) AS tips
+       FROM orders o ${where}
+       GROUP BY o.payment_method ORDER BY revenue DESC`,
       params
     );
     const [topItems] = await db.query(
@@ -591,20 +654,20 @@ router.get('/reports/sales', requirePermission('reports.view'), async (req, res,
       params
     );
     const [daily] = await db.query(
-      `SELECT DATE(o.created_at) AS day, COUNT(*) AS orders_count, SUM(o.total) AS revenue
+      `SELECT DATE(o.created_at) AS day, COUNT(*) AS orders_count, COALESCE(SUM(o.tip_amount),0) AS tips, SUM(o.total) AS revenue
        FROM orders o ${where}
        GROUP BY DATE(o.created_at) ORDER BY day DESC LIMIT 30`,
       params
     );
 
     if (req.query.format === 'csv') {
-      const lines = ['Date,Orders,Revenue', ...daily.map((d) => `${d.day},${d.orders_count},${Number(d.revenue).toFixed(2)}`)];
+      const lines = ['Date,Orders,Tips,Revenue', ...daily.map((d) => `${d.day},${d.orders_count},${Number(d.tips || 0).toFixed(2)},${Number(d.revenue).toFixed(2)}`)];
       res.setHeader('Content-Type', 'text/csv');
       res.setHeader('Content-Disposition', 'attachment; filename="sales-report.csv"');
       return res.send(lines.join('\n'));
     }
 
-    res.json({ summary, top_items: topItems, daily });
+    res.json({ summary, by_payment: byPayment, top_items: topItems, daily });
   } catch (err) {
     next(err);
   }

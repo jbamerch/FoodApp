@@ -58,7 +58,7 @@
 
   function openItem(id) {
     const item = state.items.find((x) => Number(x.id) === Number(id));
-    if (!item || !window.FoodAppItemModal) return;
+    if (!item || item.sold_out_today || !window.FoodAppItemModal) return;
     window.FoodAppItemModal.open(item, {
       branchId: state.branchId,
       onAdded: (updatedCart) => {
@@ -83,31 +83,32 @@
     const withImages = showImages();
     const foodIcons = window.FOODAPP_FOOD_ICONS;
     els.grid.innerHTML = filtered.map((i) => {
+      const soldOut = Boolean(i.sold_out_today);
       const itemMedia = i.image_url || (foodIcons ? foodIcons.getDefaultItemIcon(i) : '');
       const itemFrame = (withImages && foodIcons)
-        ? foodIcons.renderRoundFrame(itemMedia, i.name, { sizeClass: 'w-28 h-28 sm:w-32 sm:h-32', iconPad: 'p-3', extraClass: 'mx-auto group-hover:scale-105 transition' })
+        ? foodIcons.renderRoundFrame(itemMedia, i.name, { sizeClass: 'w-28 h-28 sm:w-32 sm:h-32', iconPad: 'p-3', extraClass: soldOut ? 'mx-auto opacity-50 grayscale' : 'mx-auto group-hover:scale-105 transition' })
         : '';
       return `
-      <div data-open-item="${i.id}" role="button" tabindex="0" class="fk-card overflow-hidden flex flex-col cursor-pointer hover:opacity-95 transition group p-5 gap-3">
+      <div ${soldOut ? '' : `data-open-item="${i.id}" role="button" tabindex="0"`} class="fk-card overflow-hidden flex flex-col ${soldOut ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer hover:opacity-95'} transition group p-5 gap-3">
         ${withImages ? `
           <div class="relative flex items-center justify-center pt-1 pb-2">
             ${itemFrame}
-            <div class="absolute -top-1 -right-1">${badge(i.dietary_type)}</div>
+            <div class="absolute -top-1 -right-1">${soldOut ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">SOLD OUT</span>' : badge(i.dietary_type)}</div>
           </div>
         ` : ''}
         <div class="flex-1 flex flex-col justify-between gap-3">
           <div>
             <div class="flex items-start justify-between gap-2">
               <h3 class="font-bold text-base sm:text-lg leading-snug" style="color: var(--fk-heading);">${i.name}</h3>
-              ${!withImages ? `<span class="shrink-0">${badge(i.dietary_type)}</span>` : ''}
+              ${!withImages ? `<span class="shrink-0">${soldOut ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">SOLD OUT</span>' : badge(i.dietary_type)}</span>` : ''}
             </div>
             ${i.description ? `<p class="text-sm leading-relaxed mt-1.5 line-clamp-2" style="color: var(--fk-paragraph);">${i.description}</p>` : ''}
           </div>
           <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--fk-border);">
             <span class="font-extrabold text-base sm:text-lg" style="color: var(--fk-heading);">${fmt(i.price)}</span>
-            <button type="button" data-open-item="${i.id}" class="inline-flex items-center gap-1 rounded-full fk-bg-primary-light fk-text-primary text-sm font-bold px-4 py-1.5 transition hover:opacity-85">
-              + Add
-            </button>
+            ${soldOut
+              ? '<span class="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-200 text-slate-600">Sold Out Today</span>'
+              : `<button type="button" data-open-item="${i.id}" class="inline-flex items-center gap-1 rounded-full fk-bg-primary-light fk-text-primary text-sm font-bold px-4 py-1.5 transition hover:opacity-85">+ Add</button>`}
           </div>
         </div>
       </div>`;
@@ -152,13 +153,58 @@
         </div>
       </div>`).join('');
     els.cartItemsList.querySelectorAll('[data-rm]').forEach((btn) => {
-      btn.addEventListener('click', () => { state.cart.splice(Number(btn.dataset.rm), 1); saveCart(); renderCart(); });
+      btn.addEventListener('click', () => { state.cart.splice(Number(btn.dataset.rm), 1); saveCart(); renderCart(); loadCartUpsells(); });
     });
+  }
+
+  async function loadCartUpsells() {
+    if (!state.cart.length) return;
+    let upsellBox = document.getElementById('cartUpsellsBox');
+    if (!upsellBox && els.cartItemsList?.parentNode) {
+      upsellBox = document.createElement('div');
+      upsellBox.id = 'cartUpsellsBox';
+      upsellBox.className = 'space-y-2 pt-2 border-t';
+      upsellBox.style.borderColor = 'var(--fk-border)';
+      els.cartItemsList.after(upsellBox);
+    }
+    if (!upsellBox) return;
+    try {
+      const ids = state.cart.map((c) => c.item_id).join(',');
+      const { upsells = [] } = await (await fetch(`/api/upsells?item_ids=${encodeURIComponent(ids)}&branch_id=${encodeURIComponent(state.branchId)}`)).json();
+      if (!upsells.length) { upsellBox.classList.add('hidden'); return; }
+      upsellBox.classList.remove('hidden');
+      upsellBox.innerHTML = `<div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Goes Well With</div>` +
+        upsells.slice(0, 2).map((u) => `
+          <div class="flex items-center justify-between gap-2 text-xs rounded-xl border p-2.5" style="background: var(--fk-bg); border-color: var(--fk-border);">
+            <span class="font-bold truncate" style="color: var(--fk-heading);">${u.name} <span class="fk-text-primary">${fmt(u.price)}</span></span>
+            <button type="button" data-cart-upsell="${u.id}" class="px-2.5 py-1 rounded-full fk-bg-primary-light fk-text-primary font-bold shrink-0">+ Add</button>
+          </div>`).join('');
+      upsellBox.querySelectorAll('[data-cart-upsell]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const u = upsells.find((x) => Number(x.id) === Number(btn.dataset.cartUpsell));
+          if (!u) return;
+          state.cart.push({
+            branch_id: state.branchId,
+            item_id: u.id,
+            name: u.name,
+            qty: 1,
+            variation_id: null,
+            variation_ids: [],
+            extra_ids: [],
+            notes: '',
+            lineTotal: Number(u.price),
+          });
+          saveCart();
+          renderCart();
+          loadCartUpsells();
+        });
+      });
+    } catch {}
   }
 
   els.branchSelect?.addEventListener('change', (e) => { state.branchId = e.target.value; loadMenu(); });
   els.search?.addEventListener('input', (e) => { state.search = e.target.value; renderItems(); });
-  document.getElementById('openCartBtn').addEventListener('click', () => { renderCart(); els.cartModal.classList.remove('hidden'); els.cartModal.classList.add('flex'); });
+  document.getElementById('openCartBtn').addEventListener('click', () => { renderCart(); loadCartUpsells(); els.cartModal.classList.remove('hidden'); els.cartModal.classList.add('flex'); });
   document.getElementById('closeCartBtn').addEventListener('click', () => { els.cartModal.classList.add('hidden'); els.cartModal.classList.remove('flex'); });
   document.getElementById('clearCartBtn').addEventListener('click', () => { state.cart = []; saveCart(); renderCart(); });
 

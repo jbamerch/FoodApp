@@ -40,7 +40,13 @@
     <% if (Number(order.discount_total) > 0) { %>
       <tr><td>Discount</td><td class="right">-$<%= Number(order.discount_total).toFixed(2) %></td></tr>
     <% } %>
+    <% if (Number(order.loyalty_discount || 0) > 0) { %>
+      <tr><td>Loyalty Reward</td><td class="right">-$<%= Number(order.loyalty_discount).toFixed(2) %></td></tr>
+    <% } %>
     <tr><td>Tax</td><td class="right">$<%= Number(order.tax_total).toFixed(2) %></td></tr>
+    <% if (Number(order.tip_amount || 0) > 0) { %>
+      <tr><td>Tip</td><td class="right">$<%= Number(order.tip_amount).toFixed(2) %></td></tr>
+    <% } %>
     <tr class="total"><td>Total</td><td class="right">$<%= Number(order.total).toFixed(2) %></td></tr>
   </table>
   <hr />

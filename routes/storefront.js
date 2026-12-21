@@ -75,7 +75,7 @@ router.get('/menu', async (req, res, next) => {
     );
 
     const [items] = await db.query(
-      `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.image_url, i.is_featured,
+      `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.image_url, i.is_featured, i.sold_out_today,
               COALESCE(bi.price_override, i.price) AS price,
               COALESCE(it.name, iten.name, i.slug) AS name,
               COALESCE(it.description, iten.description, '') AS description,
@@ -119,6 +119,7 @@ router.get('/menu', async (req, res, next) => {
       items: items.map((item) => ({
         ...item,
         price: Number(item.price),
+        sold_out_today: Boolean(Number(item.sold_out_today)),
         variations: varByItem[item.id] || [],
         extras: extByItem[item.id] || [],
       })),

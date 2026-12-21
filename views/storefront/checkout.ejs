@@ -4,9 +4,27 @@
 <main class="max-w-4xl mx-auto px-4 py-8 w-full pb-24 md:pb-12">
   <h1 class="text-2xl sm:text-3xl font-extrabold mb-6" style="color: var(--fk-heading)">Pickup Checkout</h1>
 
+  <div id="storeClosedBanner" class="hidden mb-6 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900 font-semibold"></div>
+
   <div class="grid gap-6 md:grid-cols-5">
     <form id="checkoutForm" class="md:col-span-3 space-y-4 fk-card p-6">
       <input type="hidden" name="branch_id" id="coBranch" value="<%= selectedBranchId || '' %>" />
+
+      <!-- Phase 1: Pickup Time (ASAP vs Scheduled Slot) -->
+      <div class="rounded-xl border p-3.5 space-y-2" style="border-color: var(--fk-border); background: var(--fk-bg);">
+        <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Pickup Time</div>
+        <div class="flex flex-wrap gap-3 text-sm" style="color: var(--fk-heading);">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="radio" name="pickup_mode" value="asap" checked />
+            <span id="asapLabel">ASAP (~20 min)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="radio" name="pickup_mode" value="scheduled" />
+            <span>Schedule for Later</span>
+          </label>
+        </div>
+        <select id="scheduledSlotSelect" class="hidden fk-input text-sm"></select>
+      </div>
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Full Name *</label>
@@ -36,7 +54,7 @@
             <% const disabledInit = !pm.configured; %>
             <label data-pm-label="<%= pm.slug %>" class="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-sm <%= disabledInit ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer' %>" style="border-color: var(--fk-border); background: var(--fk-bg); color: var(--fk-heading);">
               <input type="radio" name="payment_method" value="<%= pm.slug %>" <%= disabledInit ? 'disabled' : '' %> <%= (!disabledInit && idx === 0) ? 'checked' : '' %> />
-              <span><%= pm.name %><%= disabledInit ? ' (Not configured)' : '' %></span>
+              <span><%= pm.slug === 'stripe' ? 'Card / Apple Pay / Google Pay' : pm.name %><%= disabledInit ? ' (Not configured)' : '' %></span>
             </label>
           <% }) %>
           <% if (user) { %>
@@ -61,6 +79,34 @@
         <input type="hidden" name="phone_verify_token" id="coPhoneToken" />
       </div>
 
+      <!-- Phase 3: Tipping -->
+      <% if (site?.tip_enabled !== '0') { %>
+        <div class="pt-2 space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Add a Tip for the Kitchen Staff</div>
+          <div id="tipPresetBtns" class="flex flex-wrap gap-2">
+            <button type="button" data-tip-pct="0" class="px-3.5 py-1.5 rounded-full border text-xs font-bold transition" style="border-color: var(--fk-border); color: var(--fk-heading);">No Tip</button>
+            <% String(site?.tip_presets || '10,15,18,20').split(',').forEach(function(pct) { %>
+              <button type="button" data-tip-pct="<%= pct.trim() %>" class="px-3.5 py-1.5 rounded-full border text-xs font-bold transition" style="border-color: var(--fk-border); color: var(--fk-heading);"><%= pct.trim() %>%</button>
+            <% }) %>
+            <button type="button" data-tip-pct="custom" class="px-3.5 py-1.5 rounded-full border text-xs font-bold transition" style="border-color: var(--fk-border); color: var(--fk-heading);">Custom</button>
+          </div>
+          <input type="number" step="0.01" min="0" id="customTipInput" placeholder="Custom tip ($)" class="hidden fk-input w-40 py-1.5 text-sm" />
+        </div>
+      <% } %>
+
+      <!-- Phase 3: Loyalty Points Redemption -->
+      <% if (user && site?.loyalty_enabled !== '0') { %>
+        <div id="loyaltyRedeemBox" class="hidden rounded-xl border p-3.5 space-y-2" style="border-color: var(--fk-border); background: var(--fk-bg);">
+          <label class="flex items-center justify-between gap-2 text-sm cursor-pointer" style="color: var(--fk-heading);">
+            <span class="flex items-center gap-2">
+              <input type="checkbox" id="redeemLoyaltyCheck" />
+              <span><strong>Use Loyalty Points</strong> (<span id="loyaltyAvailPts">0</span> pts)</span>
+            </span>
+            <span id="loyaltyValueLabel" class="fk-text-primary font-bold text-xs">-$0.00</span>
+          </label>
+        </div>
+      <% } %>
+
       <p id="coError" class="text-sm text-rose-500 hidden"></p>
       <button type="submit" id="placeOrderBtn" class="w-full fk-btn-primary py-3 text-base">
         Place Pickup Order
@@ -78,7 +124,15 @@
       <div class="border-t pt-3 space-y-1 text-sm" style="border-color: var(--fk-border)">
         <div class="flex justify-between" style="color: var(--fk-paragraph)"><span>Subtotal</span><span id="coSub">$0.00</span></div>
         <div class="flex justify-between text-emerald-600 hidden" id="coDiscRow"><span>Discount</span><span id="coDisc">-$0.00</span></div>
+        <div class="flex justify-between text-emerald-600 hidden" id="coLoyaltyRow"><span>Loyalty Reward</span><span id="coLoyalty">-$0.00</span></div>
+        <div class="flex justify-between hidden" id="coTipRow" style="color: var(--fk-paragraph)"><span>Tip</span><span id="coTip">$0.00</span></div>
         <div class="flex justify-between font-extrabold text-base pt-2 border-t" style="border-color: var(--fk-border); color: var(--fk-heading)"><span>Estimated Total</span><span id="coTotal" class="fk-text-primary">$0.00</span></div>
+      </div>
+
+      <!-- Smart Upsells ("Goes Well With") -->
+      <div id="coUpsellsWrap" class="hidden border-t pt-3 space-y-2" style="border-color: var(--fk-border)">
+        <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Goes Well With</div>
+        <div id="coUpsellsList" class="space-y-2"></div>
       </div>
     </aside>
   </div>
@@ -93,9 +147,132 @@
 
   let appliedCoupon = '';
   let discountAmt = 0;
+  let tipPct = null;
+  let tipAmount = 0;
+  let loyaltyInfo = { loyalty_points: 0, redeem_unit: 100, redeem_dollar_value: 1 };
+  let loyaltyDiscount = 0;
+  let redeemPointsToSend = 0;
+  let branchAvailability = null;
   let verifiedPhoneDigits = '';
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
   const onlyDigits = (s) => String(s || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+
+  function getSubtotal() {
+    return cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+  }
+
+  function computeTipAndLoyalty(sub) {
+    // Loyalty
+    loyaltyDiscount = 0;
+    redeemPointsToSend = 0;
+    const redeemCb = document.getElementById('redeemLoyaltyCheck');
+    if (redeemCb && redeemCb.checked && loyaltyInfo.loyalty_points >= loyaltyInfo.redeem_unit && loyaltyInfo.redeem_dollar_value > 0) {
+      const units = Math.floor(loyaltyInfo.loyalty_points / loyaltyInfo.redeem_unit);
+      const maxUnits = Math.ceil(Math.max(0, sub - discountAmt) / loyaltyInfo.redeem_dollar_value);
+      const useUnits = Math.min(units, maxUnits);
+      redeemPointsToSend = useUnits * loyaltyInfo.redeem_unit;
+      loyaltyDiscount = Math.min(Math.max(0, sub - discountAmt), useUnits * loyaltyInfo.redeem_dollar_value);
+    }
+
+    // Tip
+    if (tipPct === 'custom') {
+      tipAmount = Math.max(0, Number(document.getElementById('customTipInput')?.value || 0));
+    } else if (typeof tipPct === 'number' && tipPct > 0) {
+      tipAmount = Math.round(((sub * tipPct) / 100) * 100) / 100;
+    } else {
+      tipAmount = 0;
+    }
+  }
+
+  async function loadAvailability() {
+    const bid = document.getElementById('coBranch')?.value;
+    if (!bid) return;
+    try {
+      const { availability } = await (await fetch(`/api/branches/${bid}/availability`)).json();
+      branchAvailability = availability;
+      const banner = document.getElementById('storeClosedBanner');
+      const asapLbl = document.getElementById('asapLabel');
+      const slotSel = document.getElementById('scheduledSlotSelect');
+      const btn = document.getElementById('placeOrderBtn');
+
+      if (asapLbl && availability.prep_minutes) {
+        asapLbl.textContent = `ASAP (~${availability.prep_minutes} min)`;
+      }
+      if (slotSel) {
+        slotSel.innerHTML = (availability.pickup_slots || []).map(s => `<option value="${s.value}">${s.label}</option>`).join('');
+      }
+      if (availability.is_paused) {
+        banner.classList.remove('hidden');
+        banner.innerHTML = `Online ordering is temporarily paused (${availability.pause_reason || 'Please check back soon'}).${availability.fallback_phone ? ` Please call <a href="tel:${availability.fallback_phone}" class="underline">${availability.fallback_phone}</a>.` : ''}`;
+        if (btn) btn.disabled = true;
+      } else if (!availability.is_open_now) {
+        banner.classList.remove('hidden');
+        banner.textContent = `We are currently closed.${availability.next_open_label ? ' Next opening: ' + availability.next_open_label + '.' : ''} Choose a scheduled pickup time below.`;
+        const schedRadio = document.querySelector('input[name="pickup_mode"][value="scheduled"]');
+        if (schedRadio && availability.pickup_slots?.length) {
+          schedRadio.checked = true;
+          slotSel?.classList.remove('hidden');
+        }
+      } else {
+        banner.classList.add('hidden');
+      }
+    } catch {}
+  }
+
+  async function loadLoyalty() {
+    const box = document.getElementById('loyaltyRedeemBox');
+    if (!box) return;
+    try {
+      const d = await (await fetch('/api/loyalty')).json();
+      loyaltyInfo = d;
+      if (d.enabled && Number(d.loyalty_points || 0) >= Number(d.redeem_unit || 100)) {
+        const units = Math.floor(d.loyalty_points / d.redeem_unit);
+        document.getElementById('loyaltyAvailPts').textContent = d.loyalty_points;
+        document.getElementById('loyaltyValueLabel').textContent = `-${fmt(units * d.redeem_dollar_value)}`;
+        box.classList.remove('hidden');
+      }
+    } catch {}
+  }
+
+  async function loadUpsells() {
+    const wrap = document.getElementById('coUpsellsWrap');
+    const listEl = document.getElementById('coUpsellsList');
+    if (!wrap || !listEl || !cart.length) return;
+    try {
+      const bid = document.getElementById('coBranch')?.value || '';
+      const ids = cart.map(c => c.item_id).join(',');
+      const { upsells = [] } = await (await fetch(`/api/upsells?item_ids=${encodeURIComponent(ids)}&branch_id=${encodeURIComponent(bid)}`)).json();
+      if (!upsells.length) { wrap.classList.add('hidden'); return; }
+      wrap.classList.remove('hidden');
+      listEl.innerHTML = upsells.slice(0, 3).map(u => `
+        <div class="flex items-center justify-between gap-2 text-xs rounded-lg border p-2" style="border-color: var(--fk-border); background: var(--fk-bg);">
+          <div class="min-w-0">
+            <div class="font-bold truncate" style="color: var(--fk-heading)">${u.name}</div>
+            <div class="fk-text-primary font-semibold">${fmt(u.price)}</div>
+          </div>
+          <button type="button" data-add-upsell='${JSON.stringify({ id: u.id, name: u.name, price: u.price }).replace(/'/g, '&#39;')}' class="px-2.5 py-1 rounded-full fk-bg-primary-light fk-text-primary font-bold shrink-0">+ Add</button>
+        </div>`).join('');
+      listEl.querySelectorAll('[data-add-upsell]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const item = JSON.parse(btn.dataset.addUpsell);
+          cart.push({
+            branch_id: document.getElementById('coBranch')?.value || '',
+            item_id: item.id,
+            name: item.name,
+            qty: 1,
+            variation_id: null,
+            variation_ids: [],
+            extra_ids: [],
+            notes: '',
+            lineTotal: Number(item.price),
+          });
+          localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
+          renderSummary();
+          loadUpsells();
+        });
+      });
+    } catch {}
+  }
 
   function ensureValidRadioSelected() {
     const checked = document.querySelector('input[name="payment_method"]:checked');
@@ -162,8 +339,9 @@
         <span style="color: var(--fk-heading)">${i.qty}× ${i.name}</span>
         <span class="fk-text-primary font-semibold">${fmt(i.lineTotal)}</span>
       </div>`).join('');
-    const sub = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
-    const estTotal = Math.max(0, sub - discountAmt);
+    const sub = getSubtotal();
+    computeTipAndLoyalty(sub);
+    const estTotal = Math.max(0, sub - discountAmt - loyaltyDiscount) + tipAmount;
     document.getElementById('coSub').textContent = fmt(sub);
     if (discountAmt > 0) {
       document.getElementById('coDiscRow').classList.remove('hidden');
@@ -171,9 +349,39 @@
     } else {
       document.getElementById('coDiscRow').classList.add('hidden');
     }
+    const loyRow = document.getElementById('coLoyaltyRow');
+    if (loyRow) {
+      loyRow.classList.toggle('hidden', loyaltyDiscount <= 0);
+      document.getElementById('coLoyalty').textContent = '-' + fmt(loyaltyDiscount);
+    }
+    const tipRow = document.getElementById('coTipRow');
+    if (tipRow) {
+      tipRow.classList.toggle('hidden', tipAmount <= 0);
+      document.getElementById('coTip').textContent = fmt(tipAmount);
+    }
     document.getElementById('coTotal').textContent = fmt(estTotal);
     applyCashGuardrails(estTotal);
   }
+
+  document.querySelectorAll('input[name="pickup_mode"]').forEach(r => r.addEventListener('change', () => {
+    const slotSel = document.getElementById('scheduledSlotSelect');
+    if (slotSel) slotSel.classList.toggle('hidden', r.value !== 'scheduled' || !r.checked);
+  }));
+  document.querySelectorAll('#tipPresetBtns button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.tipPct;
+      tipPct = val === 'custom' ? 'custom' : Number(val);
+      document.getElementById('customTipInput')?.classList.toggle('hidden', tipPct !== 'custom');
+      document.querySelectorAll('#tipPresetBtns button').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('fk-bg-primary', active);
+        b.classList.toggle('text-white', active);
+      });
+      renderSummary();
+    });
+  });
+  document.getElementById('customTipInput')?.addEventListener('input', renderSummary);
+  document.getElementById('redeemLoyaltyCheck')?.addEventListener('change', renderSummary);
 
   document.querySelectorAll('input[name="payment_method"]').forEach(r => r.addEventListener('change', updateCashOtpVisibility));
   document.getElementById('coPhone').addEventListener('input', () => {
@@ -271,6 +479,9 @@
       return;
     }
 
+    const pickupMode = document.querySelector('input[name="pickup_mode"]:checked')?.value;
+    const scheduledAt = pickupMode === 'scheduled' ? (document.getElementById('scheduledSlotSelect')?.value || null) : null;
+
     const payload = {
       branch_id: Number(f.get('branch_id')),
       customer_name: f.get('customer_name'),
@@ -280,6 +491,9 @@
       payment_method: paymentMethod,
       phone_verify_token: f.get('phone_verify_token') || '',
       coupon_code: appliedCoupon,
+      scheduled_pickup_at: scheduledAt,
+      tip_amount: tipAmount,
+      redeem_points: redeemPointsToSend,
       items: cart.map(c => ({
         item_id: c.item_id,
         qty: c.qty,
@@ -308,5 +522,8 @@
 
   ensureValidRadioSelected();
   renderSummary();
+  loadAvailability();
+  loadLoyalty();
+  loadUpsells();
 </script>
 <%- include('../partials/footer') %>

@@ -12,6 +12,8 @@ const i18nMiddleware = require('./middleware/i18n');
 const errorHandler = require('./middleware/errorHandler');
 const { siteSettingsMiddleware } = require('./services/settingsService');
 const { branchContextMiddleware } = require('./services/branchContext');
+const { startReliabilityWorker } = require('./services/reliabilityWorker');
+const db = require('./config/db');
 
 const webhookRoutes = require('./routes/webhooks');
 const authRoutes = require('./routes/auth');
@@ -21,6 +23,8 @@ const tableRoutes = require('./routes/table');
 const adminRoutes = require('./routes/admin');
 const adminOpsRoutes = require('./routes/adminOps');
 const extrasRoutes = require('./routes/extras');
+const opsPhaseRoutes = require('./routes/opsPhase');
+const printerRoutes = require('./routes/printers');
 const webRoutes = require('./routes/web');
 
 const app = express();
@@ -46,9 +50,26 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Basic rate limiting on API
 app.use('/api/', rateLimit({ windowMs: 60 * 1000, max: 180, standardHeaders: true, legacyHeaders: false }));
 
-// Health check for Docker / Unraid monitoring
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'foodapp', fulfillment: 'pickup' });
+// Health check for Docker / Unraid / UptimeRobot external outage monitoring
+app.get('/health', async (_req, res) => {
+  try {
+    await db.query('SELECT 1');
+    res.json({
+      status: 'ok',
+      db: 'ok',
+      service: 'foodapp',
+      fulfillment: 'pickup',
+      uptime_seconds: Math.round(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(503).json({
+      status: 'error',
+      db: 'unreachable',
+      error: err.message,
+      timestamp: new Date().toISOString(),
+    });
+  }
 });
 
 app.use(optionalAuth);
@@ -64,6 +85,8 @@ app.use('/api/table', tableRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin', adminOpsRoutes);
 app.use('/api', extrasRoutes);
+app.use('/api', opsPhaseRoutes);
+app.use('/api', printerRoutes);
 
 // HTML / EJS Routes
 app.use('/', webRoutes);
@@ -73,7 +96,9 @@ app.use(errorHandler);
 app.listen(PORT, () => {
   console.log(`FoodApp listening on port ${PORT} (${process.env.NODE_ENV || 'development'})`);
 
-  // Placeholder for scheduled jobs (e.g., daily summary, expired coupon cleanup)
+  startReliabilityWorker();
+
+  // Daily housekeeping tick
   cron.schedule('0 3 * * *', () => {
     console.log('[Cron] Daily housekeeping tick');
   });

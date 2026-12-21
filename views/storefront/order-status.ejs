@@ -32,6 +32,8 @@
         <div class="text-right">
           <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-brand-gold/15 text-brand-gold border border-brand-gold/30">${LABELS[order.status] || order.status}</span>
           <div class="text-xs text-slate-400 mt-1">Payment: ${order.payment_status.toUpperCase()} (${order.payment_method})</div>
+          ${order.estimated_ready_at ? `<div class="text-xs text-emerald-400 font-semibold mt-1">Est. Ready: ${new Date(order.estimated_ready_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>` : ''}
+          ${order.scheduled_pickup_at ? `<div class="text-xs text-sky-400 font-semibold mt-1">Scheduled: ${new Date(order.scheduled_pickup_at).toLocaleString()}</div>` : ''}
         </div>
       </div>
 
@@ -52,8 +54,16 @@
           </div>`).join('')}
       </div>
 
-      <div class="border-t border-slate-800 pt-3 flex justify-between text-lg font-extrabold text-white">
-        <span>Total</span><span class="text-brand-gold">${fmt(order.total)}</span>
+      <div class="border-t border-slate-800 pt-3 space-y-1 text-sm">
+        <div class="flex justify-between text-brand-muted"><span>Subtotal</span><span>${fmt(order.subtotal)}</span></div>
+        ${Number(order.discount_total || 0) > 0 ? `<div class="flex justify-between text-emerald-400"><span>Discount</span><span>-${fmt(order.discount_total)}</span></div>` : ''}
+        ${Number(order.loyalty_discount || 0) > 0 ? `<div class="flex justify-between text-emerald-400"><span>Loyalty Reward</span><span>-${fmt(order.loyalty_discount)}</span></div>` : ''}
+        ${Number(order.tax_total || 0) > 0 ? `<div class="flex justify-between text-brand-muted"><span>Tax</span><span>${fmt(order.tax_total)}</span></div>` : ''}
+        ${Number(order.tip_amount || 0) > 0 ? `<div class="flex justify-between text-brand-muted"><span>Tip</span><span>${fmt(order.tip_amount)}</span></div>` : ''}
+        <div class="flex justify-between text-lg font-extrabold text-white pt-2 border-t border-slate-800">
+          <span>Total</span><span class="text-brand-gold">${fmt(order.total)}</span>
+        </div>
+        ${Number(order.loyalty_points_earned || 0) > 0 ? `<div class="text-xs text-emerald-400 font-semibold text-right pt-1">★ Earned ${order.loyalty_points_earned} loyalty points!</div>` : ''}
       </div>
       <div class="flex justify-center gap-6 pt-2 text-sm">
         <a href="/order/${order.order_number}/receipt" target="_blank" class="text-brand-gold hover:underline">Print / PDF Receipt</a>

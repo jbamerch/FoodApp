@@ -1,0 +1,476 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+<%- include('../partials/admin-nav') %>
+
+<main class="px-3 sm:px-6 py-5 w-full space-y-5">
+  <!-- Connection Lost Alarm Banner -->
+  <div id="connLostBanner" class="hidden rounded-2xl border-2 border-rose-500 bg-rose-50 p-4 text-rose-700 font-bold flex flex-wrap items-center justify-between gap-2 animate-pulse">
+    <span>⚠️ CONNECTION LOST — Retrying every 10 seconds. Check Wi-Fi immediately!</span>
+    <span id="connLastOk" class="text-xs font-mono"></span>
+  </div>
+
+  <!-- Top Controls Bar -->
+  <div class="rounded-2xl bg-brand-surface border border-slate-800 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <div class="flex flex-wrap items-center gap-3">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-extrabold text-white">Order Receiver (Tablet)</h1>
+        <div class="flex flex-wrap items-center gap-2 mt-1 text-xs">
+          <span id="tabletStatusPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">● LIVE</span>
+          <span id="wakeStatusPill" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">Wake Lock: Off</span>
+          <span id="soundStatusPill" class="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">Sound: Tap "Start Shift"</span>
+        </div>
+      </div>
+      <% if (branches.length > 1) { %>
+        <select id="tabletBranchSelect" class="rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white">
+          <% branches.forEach(function(b) { %><option value="<%= b.id %>"><%= b.name %></option><% }) %>
+        </select>
+      <% } else { %>
+        <input type="hidden" id="tabletBranchSelect" value="<%= branches[0]?.id || '' %>" />
+      <% } %>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" id="armShiftBtn" class="px-4 py-2.5 rounded-xl bg-brand-gold text-brand-navy font-extrabold text-sm hover:bg-brand-gold-dark">
+        🔔 Start Shift / Arm Sound
+      </button>
+      <button type="button" id="testAlarmBtn" class="px-3 py-2.5 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">Test Beep</button>
+      <button type="button" id="openQuick86Btn" class="px-3 py-2.5 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">
+        86 / Sold Out (<span id="soldOutCount">0</span>)
+      </button>
+    </div>
+  </div>
+
+  <!-- Busy Mode & Pause Ordering Bar -->
+  <div class="rounded-2xl bg-brand-surface border border-slate-800 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="text-xs font-bold uppercase tracking-wider text-brand-muted mr-1">Busy Mode:</span>
+      <button type="button" onclick="setBusyExtra(0)" data-busy-btn="0" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-brand-navy text-xs font-bold text-white">Normal</button>
+      <button type="button" onclick="setBusyExtra(10)" data-busy-btn="10" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-brand-navy text-xs font-bold text-white">+10 min</button>
+      <button type="button" onclick="setBusyExtra(20)" data-busy-btn="20" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-brand-navy text-xs font-bold text-white">+20 min</button>
+      <button type="button" onclick="setBusyExtra(30)" data-busy-btn="30" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-brand-navy text-xs font-bold text-white">+30 min</button>
+      <span id="prepTimeReadout" class="text-xs text-brand-gold font-bold ml-2">ETA: -- min</span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <span id="pauseStatusText" class="text-xs font-semibold text-emerald-300 mr-1">Accepting Orders</span>
+      <button type="button" id="resumeOrdersBtn" onclick="setPaused(false, 0)" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">▶ Resume Orders</button>
+      <button type="button" onclick="setPaused(true, 30)" class="px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-300 text-xs font-bold">Pause 30m</button>
+      <button type="button" onclick="setPaused(true, 60)" class="px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-300 text-xs font-bold">Pause 1h</button>
+      <button type="button" onclick="setPaused(true, 0)" class="px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-50 text-rose-700 text-xs font-bold">Pause Until Resume</button>
+    </div>
+  </div>
+
+  <!-- Active Alarm Banner (Flashes when ANY order is pending) -->
+  <div id="alarmActiveBanner" class="hidden rounded-2xl border-2 border-rose-500 bg-rose-600 text-white p-4 flex flex-wrap items-center justify-between gap-3 animate-pulse">
+    <div class="text-lg font-extrabold">🚨 <span id="alarmPendingCount">0</span> NEW ORDER(S) WAITING — TAP ACCEPT TO STOP ALARM!</div>
+    <button type="button" id="muteOnceBtn" class="px-3 py-1.5 rounded-lg bg-white text-rose-700 text-xs font-bold">Silence 15s</button>
+  </div>
+
+  <!-- Incoming Pending Orders -->
+  <section class="space-y-3">
+    <h2 class="text-sm font-bold uppercase tracking-wider text-rose-400">New / Pending Orders (<span id="pendingCount">0</span>)</h2>
+    <div id="pendingGrid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+  </section>
+
+  <!-- In Progress / Ready Orders -->
+  <section class="space-y-3">
+    <h2 class="text-sm font-bold uppercase tracking-wider text-brand-gold">Active Kitchen Orders (<span id="activeCount">0</span>)</h2>
+    <div id="activeGrid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+  </section>
+
+  <!-- Quick 86 / Sold Out Modal -->
+  <div id="quick86Modal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-3 sm:p-4 z-50">
+    <div class="bg-brand-surface border border-slate-700 rounded-2xl p-4 sm:p-6 w-full max-w-2xl max-h-[90vh] flex flex-col gap-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-xl font-bold text-white">Quick 86 / Sold Out Today</h3>
+          <p class="text-xs text-brand-muted">Tap an item to immediately mark it Sold Out. Auto-resets at 4:00 AM daily.</p>
+        </div>
+        <button type="button" id="closeQuick86Btn" class="w-8 h-8 rounded-full border border-slate-700 text-brand-muted text-xl leading-none">&times;</button>
+      </div>
+      <input id="quick86Search" type="search" placeholder="Search items..." class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3.5 py-2 text-sm text-white" />
+      <div id="quick86List" class="overflow-y-auto flex-1 space-y-2 pr-1"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+  let audioCtx = null;
+  let soundArmed = false;
+  let wakeLock = null;
+  let alarmInterval = null;
+  let snoozeUntil = 0;
+  let lastOkAt = null;
+  let es = null;
+  let currentPendingCount = 0;
+  let quick86Items = [];
+  let branchState = {};
+
+  const branchSel = document.getElementById('tabletBranchSelect');
+  const getBranchId = () => branchSel ? Number(branchSel.value || 0) : 0;
+  const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+  const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function safeParse(val) {
+    if (!val) return [];
+    if (Array.isArray(val)) return val;
+    try { const p = JSON.parse(val); return Array.isArray(p) ? p : []; } catch { return []; }
+  }
+
+  function ensureAudioCtx() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+
+  function playBeep() {
+    if (!audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const tones = [[880, 0], [1175, 0.18], [880, 0.36], [1175, 0.54]];
+      tones.forEach(([freq, delay]) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now + delay);
+        gain.gain.setValueAtTime(0.28, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.16);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.17);
+      });
+    } catch {}
+  }
+
+  function startAlarmLoop() {
+    if (alarmInterval) return;
+    if (Date.now() >= snoozeUntil) playBeep();
+    alarmInterval = setInterval(() => {
+      if (currentPendingCount > 0 && Date.now() >= snoozeUntil) {
+        playBeep();
+      }
+    }, 3000);
+  }
+
+  function stopAlarmLoop() {
+    if (alarmInterval) {
+      clearInterval(alarmInterval);
+      alarmInterval = null;
+    }
+  }
+
+  async function requestWakeLock() {
+    const pill = document.getElementById('wakeStatusPill');
+    try {
+      if ('wakeLock' in navigator) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        pill.textContent = 'Wake Lock: Active';
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-semibold';
+        wakeLock.addEventListener('release', () => {
+          pill.textContent = 'Wake Lock: Released';
+          pill.className = 'px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300';
+        });
+      } else {
+        pill.textContent = 'Wake Lock: Unsupported';
+      }
+    } catch {
+      pill.textContent = 'Wake Lock: Blocked';
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (soundArmed && document.visibilityState === 'visible') requestWakeLock();
+  });
+
+  document.getElementById('armShiftBtn').addEventListener('click', async () => {
+    ensureAudioCtx();
+    soundArmed = true;
+    playBeep();
+    await requestWakeLock();
+    const sPill = document.getElementById('soundStatusPill');
+    sPill.textContent = '🔊 Sound: ARMED';
+    sPill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold';
+    document.getElementById('armShiftBtn').textContent = '✓ Shift Active (Sound Armed)';
+    sendHeartbeat();
+    if (currentPendingCount > 0) startAlarmLoop();
+  });
+
+  document.getElementById('testAlarmBtn').addEventListener('click', () => {
+    ensureAudioCtx();
+    playBeep();
+  });
+
+  document.getElementById('muteOnceBtn').addEventListener('click', () => {
+    snoozeUntil = Date.now() + 15000;
+  });
+
+  function renderOrderItems(items) {
+    return (items || []).map(it => {
+      const vars = safeParse(it.variations_json);
+      const exts = safeParse(it.extras_json);
+      return `
+      <div class="text-sm border-b border-slate-800 pb-1.5 last:border-0">
+        <div class="font-bold text-white">${it.quantity}× ${escHtml(it.item_name)}</div>
+        ${vars.length ? `<div class="text-xs text-brand-gold">${vars.map(v => escHtml(v.name)).join(' · ')}</div>` : ''}
+        ${exts.length ? `<div class="text-xs text-sky-300">+ ${exts.map(e => escHtml(e.name)).join(', ')}</div>` : ''}
+        ${it.instructions ? `<div class="text-xs text-amber-300 italic">Note: ${escHtml(it.instructions)}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  function renderState(data) {
+    branchState = data.branch || {};
+    document.getElementById('soldOutCount').textContent = data.sold_out_count || 0;
+    document.getElementById('prepTimeReadout').textContent = `ETA: ~${branchState.prep_minutes || 20} min`;
+
+    document.querySelectorAll('[data-busy-btn]').forEach(btn => {
+      const isMatch = Number(btn.dataset.busyBtn) === Number(branchState.busy_extra_minutes || 0);
+      btn.className = isMatch
+        ? 'px-3 py-1.5 rounded-lg bg-brand-gold text-brand-navy text-xs font-extrabold'
+        : 'px-3 py-1.5 rounded-lg border border-slate-700 bg-brand-navy text-xs font-bold text-white';
+    });
+
+    const pText = document.getElementById('pauseStatusText');
+    const rBtn = document.getElementById('resumeOrdersBtn');
+    if (branchState.is_paused) {
+      pText.textContent = `PAUSED${branchState.pause_reason ? ': ' + branchState.pause_reason : ''}`;
+      pText.className = 'text-xs font-bold text-rose-400 mr-1';
+      rBtn.classList.remove('hidden');
+    } else {
+      pText.textContent = branchState.is_open_now ? '● Accepting Orders' : 'Closed (Scheduled Only)';
+      pText.className = branchState.is_open_now ? 'text-xs font-bold text-emerald-300 mr-1' : 'text-xs font-bold text-amber-300 mr-1';
+      rBtn.classList.add('hidden');
+    }
+
+    const orders = data.orders || [];
+    const pending = orders.filter(o => o.status === 'pending');
+    const active = orders.filter(o => o.status !== 'pending');
+    currentPendingCount = pending.length;
+
+    document.getElementById('pendingCount').textContent = pending.length;
+    document.getElementById('activeCount').textContent = active.length;
+    document.getElementById('alarmPendingCount').textContent = pending.length;
+    document.getElementById('alarmActiveBanner').classList.toggle('hidden', pending.length === 0);
+
+    if (pending.length > 0 && soundArmed) startAlarmLoop();
+    if (pending.length === 0) stopAlarmLoop();
+
+    document.getElementById('pendingGrid').innerHTML = pending.length ? pending.map(o => `
+      <div class="rounded-2xl bg-brand-surface border-2 border-rose-500 p-4 flex flex-col justify-between gap-3 shadow-lg">
+        <div class="space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="text-3xl font-extrabold text-brand-gold">#${escHtml(o.token || '--')}</div>
+              <div class="text-xs text-brand-muted">${escHtml(o.order_number)} · ${escHtml(o.customer_name || 'Guest')}</div>
+            </div>
+            <div class="text-right">
+              <div class="text-lg font-extrabold text-white">${fmt(o.total)}</div>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded ${o.payment_status === 'paid' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">${o.payment_status === 'paid' ? 'PAID' : 'PAY AT PICKUP'}</span>
+            </div>
+          </div>
+          ${o.scheduled_pickup_at ? `<div class="text-xs font-bold px-2.5 py-1 rounded bg-sky-50 text-sky-800">🕒 Scheduled: ${new Date(o.scheduled_pickup_at).toLocaleString()}</div>` : ''}
+          <div class="space-y-1.5 border-t border-slate-800 pt-2">${renderOrderItems(o.items)}</div>
+          ${o.notes ? `<div class="text-xs bg-amber-500/15 text-amber-300 rounded p-2 font-semibold">Order Note: ${escHtml(o.notes)}</div>` : ''}
+        </div>
+        <div class="space-y-2 pt-2 border-t border-slate-800">
+          <div class="text-[11px] font-bold uppercase text-brand-muted">Accept with Prep Time:</div>
+          <div class="grid grid-cols-4 gap-1.5">
+            ${[15, 25, 35, 45].map(m => `<button type="button" onclick="acceptOrder(${o.id}, ${m})" class="py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm hover:opacity-90">${m}m</button>`).join('')}
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="rejectOrder(${o.id}, '${escHtml(o.order_number)}')" class="flex-1 py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold">Reject</button>
+            <button type="button" onclick="printTicket(${o.id})" class="px-3 py-2 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">🖨 Print</button>
+          </div>
+        </div>
+      </div>`).join('') : '<div class="col-span-full rounded-xl bg-brand-surface border border-slate-800 p-6 text-sm text-brand-muted text-center">No new pending orders right now.</div>';
+
+    document.getElementById('activeGrid').innerHTML = active.length ? active.map(o => {
+      const next = o.status === 'accepted' ? 'preparing' : o.status === 'preparing' ? 'ready' : 'completed';
+      const nextLabel = next === 'preparing' ? 'Start Preparing' : next === 'ready' ? 'Mark Ready for Pickup' : 'Mark Picked Up';
+      return `
+      <div class="rounded-2xl bg-brand-surface border border-slate-700 p-4 flex flex-col justify-between gap-3">
+        <div class="space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-2xl font-extrabold text-brand-gold">#${escHtml(o.token || '--')}</span>
+              <span class="ml-2 text-[11px] uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">${escHtml(o.status)}</span>
+              <div class="text-xs text-brand-muted mt-0.5">${escHtml(o.order_number)} · ${escHtml(o.customer_name || 'Guest')}</div>
+            </div>
+            <div class="text-right">
+              <div class="font-bold text-white">${fmt(o.total)}</div>
+              ${o.estimated_ready_at ? `<div class="text-[11px] text-emerald-300 font-semibold">ETA ${new Date(o.estimated_ready_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>` : ''}
+            </div>
+          </div>
+          <div class="space-y-1.5 border-t border-slate-800 pt-2">${renderOrderItems(o.items)}</div>
+        </div>
+        <div class="flex gap-2 pt-2 border-t border-slate-800">
+          <button type="button" onclick="updateStatus(${o.id}, '${next}')" class="flex-1 py-2.5 rounded-xl bg-brand-gold text-brand-navy font-extrabold text-sm">${nextLabel}</button>
+          <button type="button" onclick="printTicket(${o.id})" class="px-3 py-2.5 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">🖨</button>
+        </div>
+      </div>`;
+    }).join('') : '<div class="col-span-full rounded-xl bg-brand-surface border border-slate-800 p-6 text-sm text-brand-muted text-center">No active orders in progress.</div>';
+  }
+
+  async function loadState() {
+    try {
+      const bid = getBranchId();
+      const res = await fetch(`/api/admin/tablet/state${bid ? '?branch_id=' + bid : ''}`);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      lastOkAt = new Date();
+      document.getElementById('connLostBanner').classList.add('hidden');
+      document.getElementById('tabletStatusPill').textContent = '● LIVE';
+      document.getElementById('tabletStatusPill').className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold';
+      renderState(data);
+    } catch {
+      document.getElementById('connLostBanner').classList.remove('hidden');
+      document.getElementById('connLastOk').textContent = lastOkAt ? `Last OK: ${lastOkAt.toLocaleTimeString()}` : '';
+      document.getElementById('tabletStatusPill').textContent = '● OFFLINE';
+      document.getElementById('tabletStatusPill').className = 'px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold';
+      if (soundArmed) playBeep();
+    }
+  }
+
+  async function sendHeartbeat() {
+    try {
+      await fetch('/api/admin/tablet/heartbeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branch_id: getBranchId() || undefined }),
+      });
+    } catch {}
+  }
+
+  window.acceptOrder = async (id, prepMinutes) => {
+    snoozeUntil = 0;
+    await fetch(`/api/admin/orders/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'accepted', prep_minutes: prepMinutes }),
+    });
+    loadState();
+  };
+
+  window.rejectOrder = async (id, orderNo) => {
+    const reason = prompt(`Reason for rejecting ${orderNo} (optional):`, 'Kitchen closed / unable to fulfill');
+    if (reason === null) return;
+    await fetch(`/api/admin/orders/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'rejected', reject_reason: reason }),
+    });
+    loadState();
+  };
+
+  window.updateStatus = async (id, status) => {
+    await fetch(`/api/admin/orders/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status }),
+    });
+    loadState();
+  };
+
+  window.printTicket = async (id) => {
+    const res = await fetch(`/api/admin/orders/${id}/print`, { method: 'POST' });
+    const json = await res.json();
+    if (json.browser_ticket_url && (!json.queued_jobs || json.queued_jobs === 0)) {
+      window.open(json.browser_ticket_url, '_blank');
+    }
+  };
+
+  window.setBusyExtra = async (mins) => {
+    const bid = getBranchId() || branchState.id;
+    if (!bid) return;
+    await fetch(`/api/admin/branches/${bid}/operations`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ busy_extra_minutes: mins }),
+    });
+    loadState();
+  };
+
+  window.setPaused = async (paused, mins) => {
+    const bid = getBranchId() || branchState.id;
+    if (!bid) return;
+    await fetch(`/api/admin/branches/${bid}/operations`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ordering_paused: paused,
+        pause_minutes: mins,
+        pause_reason: paused ? (mins ? `Paused for ${mins} minutes` : 'Temporarily paused by kitchen') : null,
+      }),
+    });
+    loadState();
+  };
+
+  // Quick 86 Drawer
+  async function loadQuick86() {
+    const data = await (await fetch('/api/admin/items/quick-86')).json();
+    quick86Items = data.items || [];
+    renderQuick86();
+  }
+
+  function renderQuick86() {
+    const q = (document.getElementById('quick86Search').value || '').trim().toLowerCase();
+    const list = quick86Items.filter(i => !q || `${i.name} ${i.category_name}`.toLowerCase().includes(q));
+    document.getElementById('quick86List').innerHTML = list.map(i => `
+      <div class="rounded-xl border border-slate-800 bg-brand-navy p-3 flex items-center justify-between gap-3">
+        <div>
+          <div class="font-bold text-sm text-white">${escHtml(i.name)}</div>
+          <div class="text-xs text-brand-muted">${escHtml(i.category_name)} · ${fmt(i.price)}</div>
+        </div>
+        <button type="button" onclick="toggleSoldOut(${i.id}, ${i.sold_out_today ? 'false' : 'true'})"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold ${i.sold_out_today ? 'bg-rose-50 text-rose-700 border border-rose-300' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'}">
+          ${i.sold_out_today ? 'SOLD OUT (Tap to Restore)' : 'In Stock (Tap to 86)'}
+        </button>
+      </div>`).join('') || '<p class="text-sm text-brand-muted text-center py-4">No items match.</p>';
+  }
+
+  window.toggleSoldOut = async (id, nextVal) => {
+    await fetch(`/api/admin/items/${id}/sold-out`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sold_out_today: nextVal }),
+    });
+    await loadQuick86();
+    loadState();
+  };
+
+  document.getElementById('openQuick86Btn').addEventListener('click', () => {
+    loadQuick86();
+    const m = document.getElementById('quick86Modal');
+    m.classList.remove('hidden'); m.classList.add('flex');
+  });
+  document.getElementById('closeQuick86Btn').addEventListener('click', () => {
+    const m = document.getElementById('quick86Modal');
+    m.classList.add('hidden'); m.classList.remove('flex');
+  });
+  document.getElementById('quick86Search').addEventListener('input', renderQuick86);
+
+  function connectSse() {
+    if (es) es.close();
+    const bid = getBranchId();
+    es = new EventSource(`/api/admin/events${bid ? '?branch_id=' + bid : ''}`);
+    es.addEventListener('order.created', () => {
+      loadState();
+      if (soundArmed) playBeep();
+    });
+    es.addEventListener('order.updated', loadState);
+    es.addEventListener('branch.updated', loadState);
+  }
+
+  branchSel?.addEventListener('change', () => { loadState(); connectSse(); sendHeartbeat(); });
+
+  // Dual resilience: Instant SSE + 10s HTTP fallback poll + 30s heartbeat
+  loadState();
+  connectSse();
+  sendHeartbeat();
+  setInterval(loadState, 10 * 1000);
+  setInterval(sendHeartbeat, 30 * 1000);
+</script>
+<%- include('../partials/footer') %>

@@ -89,8 +89,11 @@ router.post('/branches', requirePermission('branches.manage'), async (req, res, 
 
     await conn.beginTransaction();
     const [result] = await conn.query(
-      `INSERT INTO branches (name, slug, email, phone, address, city, state, postal_code, timezone, operating_hours, is_main, pickup_enabled, delivery_enabled, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?)`,
+      `INSERT INTO branches (name, slug, email, phone, address, city, state, postal_code, timezone, operating_hours,
+                             default_prep_minutes, max_orders_per_slot, weekly_hours_json, enforce_hours,
+                             auto_pause_on_tablet_offline, tablet_offline_threshold_mins, alert_phone, alert_email,
+                             is_main, pickup_enabled, delivery_enabled, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?)`,
       [
         name,
         slug,
@@ -102,6 +105,14 @@ router.post('/branches', requirePermission('branches.manage'), async (req, res, 
         req.body.postal_code || null,
         timezone,
         operatingHours,
+        Math.max(5, Math.min(180, parseInt(req.body.default_prep_minutes || '20', 10) || 20)),
+        Math.max(0, parseInt(req.body.max_orders_per_slot || '0', 10) || 0),
+        req.body.weekly_hours_json ? (typeof req.body.weekly_hours_json === 'string' ? req.body.weekly_hours_json : JSON.stringify(req.body.weekly_hours_json)) : null,
+        req.body.enforce_hours ? 1 : 0,
+        req.body.auto_pause_on_tablet_offline ? 1 : 0,
+        Math.max(1, Math.min(60, parseInt(req.body.tablet_offline_threshold_mins || '3', 10) || 3)),
+        req.body.alert_phone || null,
+        req.body.alert_email || null,
         req.body.pickup_enabled === false || req.body.pickup_enabled === '0' ? 0 : 1,
         req.body.is_active === false || req.body.is_active === '0' ? 0 : 1,
       ]
@@ -143,10 +154,17 @@ router.put('/branches/:id', requirePermission('branches.manage'), async (req, re
     const isActive = req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active;
     const wantMain = req.body.is_main === true || req.body.is_main === 1 || req.body.is_main === '1' || req.body.is_main === 'true';
 
+    const weeklyHoursJson = req.body.weekly_hours_json !== undefined
+      ? (req.body.weekly_hours_json ? (typeof req.body.weekly_hours_json === 'string' ? req.body.weekly_hours_json : JSON.stringify(req.body.weekly_hours_json)) : null)
+      : existing.weekly_hours_json;
+
     await conn.query(
       `UPDATE branches
        SET name = ?, slug = ?, email = ?, phone = ?, address = ?, city = ?, state = ?, postal_code = ?,
-           timezone = ?, operating_hours = ?, pickup_enabled = ?, is_active = ?
+           timezone = ?, operating_hours = ?, default_prep_minutes = ?, max_orders_per_slot = ?,
+           weekly_hours_json = ?, enforce_hours = ?, auto_pause_on_tablet_offline = ?,
+           tablet_offline_threshold_mins = ?, alert_phone = ?, alert_email = ?,
+           pickup_enabled = ?, is_active = ?
        WHERE id = ?`,
       [
         name,
@@ -159,6 +177,14 @@ router.put('/branches/:id', requirePermission('branches.manage'), async (req, re
         req.body.postal_code !== undefined ? req.body.postal_code || null : existing.postal_code,
         timezone,
         operatingHours,
+        req.body.default_prep_minutes !== undefined ? Math.max(5, Math.min(180, parseInt(req.body.default_prep_minutes, 10) || 20)) : existing.default_prep_minutes,
+        req.body.max_orders_per_slot !== undefined ? Math.max(0, parseInt(req.body.max_orders_per_slot, 10) || 0) : existing.max_orders_per_slot,
+        weeklyHoursJson,
+        req.body.enforce_hours !== undefined ? (req.body.enforce_hours ? 1 : 0) : existing.enforce_hours,
+        req.body.auto_pause_on_tablet_offline !== undefined ? (req.body.auto_pause_on_tablet_offline ? 1 : 0) : existing.auto_pause_on_tablet_offline,
+        req.body.tablet_offline_threshold_mins !== undefined ? Math.max(1, Math.min(60, parseInt(req.body.tablet_offline_threshold_mins, 10) || 3)) : existing.tablet_offline_threshold_mins,
+        req.body.alert_phone !== undefined ? (req.body.alert_phone || null) : existing.alert_phone,
+        req.body.alert_email !== undefined ? (req.body.alert_email || null) : existing.alert_email,
         req.body.pickup_enabled !== undefined ? (req.body.pickup_enabled ? 1 : 0) : existing.pickup_enabled,
         isActive,
         id,

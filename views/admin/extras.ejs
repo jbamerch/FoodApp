@@ -69,6 +69,32 @@
     <div id="kioskList" class="space-y-1.5 text-sm"></div>
   </section>
 
+  <!-- Smart Cart Upsells ("Goes Well With") -->
+  <section class="rounded-2xl bg-brand-surface border border-slate-800 p-5 space-y-3">
+    <div>
+      <h2 class="font-bold text-brand-gold">Smart Cart Upsells ("Goes Well With")</h2>
+      <p class="text-xs text-brand-muted">Suggest high-margin items (Garlic Naan, Mango Lassi, Sides, Desserts) inside the Cart Drawer & Checkout.</p>
+    </div>
+    <form id="upsellForm" class="grid gap-2 grid-cols-1 sm:grid-cols-4 items-end">
+      <div>
+        <label class="block text-[11px] text-brand-muted mb-1">Trigger Category (optional)</label>
+        <select name="source_category_id" id="upsellSourceCat" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white">
+          <option value="">Global (Any Cart)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-[11px] text-brand-muted mb-1">Suggest Menu Item *</label>
+        <select name="upsell_item_id" id="upsellTargetItem" required class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white"></select>
+      </div>
+      <div>
+        <label class="block text-[11px] text-brand-muted mb-1">Sort Order</label>
+        <input name="sort_order" type="number" value="0" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white" />
+      </div>
+      <button class="px-4 py-2 rounded-lg bg-brand-gold text-brand-navy font-bold text-sm">+ Add Upsell</button>
+    </form>
+    <div id="upsellList" class="space-y-1.5 text-sm"></div>
+  </section>
+
   <!-- Messages -->
   <section class="rounded-2xl bg-brand-surface border border-slate-800 p-5 space-y-3">
     <h2 class="font-bold text-brand-gold">Customer Messages</h2>
@@ -79,14 +105,21 @@
 <script>
   const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   async function loadAll() {
-    const [o, sl, ts, sub, k, m] = await Promise.all([
+    const [o, sl, ts, sub, k, m, up, cats, items] = await Promise.all([
       fetch('/api/admin/offers').then(r => r.json()),
       fetch('/api/admin/sliders').then(r => r.json()),
       fetch('/api/admin/time-slots').then(r => r.json()),
       fetch('/api/admin/subscribers').then(r => r.json()),
       fetch('/api/admin/kiosks').then(r => r.json()),
       fetch('/api/admin/messages').then(r => r.json()),
+      fetch('/api/admin/upsells').then(r => r.json()).catch(() => ({ upsells: [] })),
+      fetch('/api/admin/categories').then(r => r.json()).catch(() => ({ categories: [] })),
+      fetch('/api/admin/items').then(r => r.json()).catch(() => ({ items: [] })),
     ]);
+    document.getElementById('upsellSourceCat').innerHTML = '<option value="">Global (Any Cart)</option>' +
+      (cats.categories || []).map(c => `<option value="${c.id}">${c.translations?.en?.name || c.slug}</option>`).join('');
+    document.getElementById('upsellTargetItem').innerHTML = (items.items || []).map(i => `<option value="${i.id}">${i.translations?.en?.name || i.slug} ($${Number(i.price).toFixed(2)})</option>`).join('');
+    document.getElementById('upsellList').innerHTML = (up.upsells || []).map(u => `<div class="flex justify-between items-center gap-2 rounded bg-brand-navy px-3 py-2"><span><b>${u.source_category_name || 'Any Cart'}</b> → Suggest <b>${u.upsell_item_name}</b> ($${Number(u.upsell_item_price).toFixed(2)})</span><button onclick="del('/api/admin/upsells/${u.id}')" class="text-rose-400 text-xs">Delete</button></div>`).join('') || '<span class="text-xs text-brand-muted">No custom upsells yet (smart fallback suggestions are active automatically).</span>';
     document.getElementById('offerList').innerHTML = (o.offers || []).map(x => `<div class="flex justify-between"><span>${x.name} (${x.discount_percent}%)</span><button onclick="del('/api/admin/offers/${x.id}')" class="text-rose-400 text-xs">Delete</button></div>`).join('') || '<span class="text-xs text-brand-muted">No offers yet.</span>';
     document.getElementById('sliderList').innerHTML = (sl.sliders || []).map(x => `<div class="flex justify-between"><span>${x.title} — ${x.subtitle || ''}</span><button onclick="del('/api/admin/sliders/${x.id}')" class="text-rose-400 text-xs">Delete</button></div>`).join('') || '<span class="text-xs text-brand-muted">No sliders yet.</span>';
     document.getElementById('slotList').innerHTML = (ts.slots || []).map(x => `<div class="flex justify-between"><span>${x.branch_name} · ${DAYS[x.day_of_week]} ${x.opening_time}–${x.closing_time}</span><button onclick="del('/api/admin/time-slots/${x.id}')" class="text-rose-400">Delete</button></div>`).join('') || '<span class="text-xs text-brand-muted">No slots yet.</span>';
@@ -101,7 +134,7 @@
     await fetch(`/api/admin/messages/${id}/reply`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body }) });
     loadAll();
   };
-  ['offerForm:/api/admin/offers','sliderForm:/api/admin/sliders','slotForm:/api/admin/time-slots','kioskForm:/api/admin/kiosks'].forEach(pair => {
+  ['offerForm:/api/admin/offers','sliderForm:/api/admin/sliders','slotForm:/api/admin/time-slots','kioskForm:/api/admin/kiosks','upsellForm:/api/admin/upsells'].forEach(pair => {
     const [fid, url] = pair.split(':');
     document.getElementById(fid).addEventListener('submit', async (e) => {
       e.preventDefault();

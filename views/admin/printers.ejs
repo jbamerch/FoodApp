@@ -1,0 +1,231 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+<%- include('../partials/admin-nav') %>
+
+<main class="max-w-6xl mx-auto px-4 py-8 w-full space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-bold text-white">Kitchen Printers (Auto-Print)</h1>
+      <p class="text-sm text-brand-muted mt-1">Connect Star CloudPRNT (no PC required), PrintNode (any USB/LAN printer), or Browser thermal printing.</p>
+    </div>
+    <button type="button" id="openPrinterBtn" class="px-4 py-2 rounded-xl bg-brand-gold text-brand-navy font-bold text-sm self-start sm:self-auto">+ Add Printer</button>
+  </div>
+
+  <!-- Setup Reference Card -->
+  <div class="rounded-2xl bg-brand-surface border border-slate-800 p-4 text-xs space-y-2">
+    <div class="font-bold text-brand-gold">Star CloudPRNT Endpoint URL</div>
+    <div class="flex flex-wrap items-center gap-2">
+      <code id="cloudPrntUrl" class="px-3 py-1.5 rounded bg-brand-navy border border-slate-700 text-white font-mono"></code>
+      <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('cloudPrntUrl').textContent)" class="px-3 py-1.5 rounded bg-brand-navy border border-slate-700 text-brand-gold font-semibold">Copy URL</button>
+      <span id="pnStatus" class="ml-auto text-xs font-semibold"></span>
+    </div>
+  </div>
+
+  <div id="printerList" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <p class="text-sm text-brand-muted">Loading printers...</p>
+  </div>
+
+  <!-- Recent Print Jobs -->
+  <section class="rounded-2xl bg-brand-surface border border-slate-800 p-5 space-y-3">
+    <div class="flex items-center justify-between">
+      <h2 class="font-bold text-white text-lg">Recent Print Jobs</h2>
+      <button type="button" onclick="loadJobs()" class="px-3 py-1.5 rounded-lg bg-brand-navy border border-slate-700 text-xs font-semibold text-white">Refresh</button>
+    </div>
+    <div id="printJobsList" class="space-y-2 text-xs"></div>
+  </section>
+
+  <!-- Add / Edit Printer Modal -->
+  <div id="printerModal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-3 sm:p-4 z-50">
+    <div class="bg-brand-surface border border-slate-700 rounded-2xl p-4 sm:p-6 w-full max-w-lg max-h-[92vh] overflow-y-auto space-y-4">
+      <h2 id="printerModalTitle" class="text-xl font-bold text-white">Add Printer</h2>
+      <form id="printerForm" class="space-y-3">
+        <input type="hidden" name="id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-brand-muted mb-1">Printer Name *</label>
+            <input name="name" required placeholder="Main Kitchen 80mm" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-brand-muted mb-1">Branch *</label>
+            <select name="branch_id" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm">
+              <% branches.forEach(function(b) { %><option value="<%= b.id %>"><%= b.name %></option><% }) %>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-brand-muted mb-1">Connection Type</label>
+            <select name="provider" id="printerProviderSel" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm">
+              <option value="cloudprnt">Star CloudPRNT (Wi-Fi/LAN)</option>
+              <option value="printnode">PrintNode (USB/LAN)</option>
+              <option value="browser">Browser Print Window</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-brand-muted mb-1">Auto-Print Trigger</label>
+            <select name="auto_print_on" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm">
+              <option value="created">When Order Arrives</option>
+              <option value="accepted">When Accepted by Kitchen</option>
+              <option value="manual">Manual Reprint Only</option>
+            </select>
+          </div>
+        </div>
+        <div id="macWrap">
+          <label class="block text-xs text-brand-muted mb-1">Star Printer MAC Address</label>
+          <input name="mac_address" placeholder="00:11:62:XX:XX:XX" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm font-mono uppercase" />
+        </div>
+        <div id="pnWrap" class="hidden">
+          <label class="block text-xs text-brand-muted mb-1">PrintNode Printer ID</label>
+          <input name="printnode_printer_id" placeholder="e.g., 73019284" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm font-mono" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-brand-muted mb-1">Paper Width (chars)</label>
+            <input type="number" name="paper_width" value="48" min="32" max="64" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-brand-muted mb-1">Copies</label>
+            <input type="number" name="copies" value="1" min="1" max="3" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+          </div>
+        </div>
+        <label class="flex items-center gap-2 text-sm text-brand-ink pt-1"><input type="checkbox" name="is_active" checked /> Active</label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="closePrinterBtn" class="px-4 py-2 rounded-lg border border-slate-700 text-brand-muted text-sm">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-brand-gold text-brand-navy font-bold text-sm">Save Printer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</main>
+
+<script>
+  document.getElementById('cloudPrntUrl').textContent = `${window.location.origin}/api/cloudprnt`;
+  let printersCache = [];
+  const escHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  function syncProviderFields() {
+    const p = document.getElementById('printerProviderSel').value;
+    document.getElementById('macWrap').classList.toggle('hidden', p !== 'cloudprnt');
+    document.getElementById('pnWrap').classList.toggle('hidden', p !== 'printnode');
+  }
+  document.getElementById('printerProviderSel').addEventListener('change', syncProviderFields);
+
+  async function loadPrinters() {
+    const data = await (await fetch('/api/admin/printers')).json();
+    printersCache = data.printers || [];
+    const pn = document.getElementById('pnStatus');
+    pn.textContent = data.printnode_configured ? 'PrintNode: Connected' : 'PrintNode: Set PRINTNODE_API_KEY in .env';
+    pn.className = data.printnode_configured ? 'ml-auto text-xs font-semibold text-emerald-300' : 'ml-auto text-xs text-brand-muted';
+
+    const el = document.getElementById('printerList');
+    if (!printersCache.length) {
+      el.innerHTML = '<div class="col-span-full rounded-xl bg-brand-surface border border-slate-800 p-6 text-sm text-brand-muted">No printers configured yet. Click + Add Printer to enable auto-printing.</div>';
+      return;
+    }
+    el.innerHTML = printersCache.map(p => `
+      <div class="rounded-xl bg-brand-surface border border-slate-800 p-4 flex flex-col justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="font-bold text-white">${escHtml(p.name)}</h3>
+            <span class="text-[11px] px-2 py-0.5 rounded font-semibold ${p.is_active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${p.is_active ? 'Active' : 'Off'}</span>
+          </div>
+          <div class="text-xs text-brand-muted">${escHtml(p.branch_name)} · ${escHtml(p.provider)} · On: ${escHtml(p.auto_print_on)}</div>
+          ${p.mac_address ? `<div class="text-xs font-mono text-brand-gold">MAC: ${escHtml(p.mac_address)}</div>` : ''}
+          ${p.printnode_printer_id ? `<div class="text-xs font-mono text-brand-gold">PrintNode ID: ${escHtml(p.printnode_printer_id)}</div>` : ''}
+          ${p.last_poll_at ? `<div class="text-[11px] text-emerald-300">Last poll: ${new Date(p.last_poll_at).toLocaleString()}</div>` : ''}
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-xs">
+          <button type="button" onclick="testPrint(${p.id})" class="px-3 py-1 rounded bg-brand-navy border border-slate-700 text-white font-semibold hover:border-brand-gold">Test Print</button>
+          <div class="flex gap-3">
+            <button type="button" onclick="editPrinter(${p.id})" class="text-brand-gold font-semibold hover:underline">Edit</button>
+            <button type="button" onclick="deletePrinter(${p.id})" class="text-rose-400 font-semibold hover:underline">Delete</button>
+          </div>
+        </div>
+      </div>`).join('');
+  }
+
+  async function loadJobs() {
+    const data = await (await fetch('/api/admin/print-jobs')).json();
+    const jobs = data.jobs || [];
+    document.getElementById('printJobsList').innerHTML = jobs.length ? jobs.map(j => `
+      <div class="rounded-lg bg-brand-navy border border-slate-800 p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="font-bold text-white">${escHtml(j.printer_name)}</span>
+          <span class="text-brand-muted ml-2">${j.order_number ? `${escHtml(j.order_number)} (#${escHtml(j.token || '')})` : 'Test Print'}</span>
+          ${j.error_message ? `<span class="text-rose-400 ml-2">${escHtml(j.error_message)}</span>` : ''}
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="uppercase font-bold px-2 py-0.5 rounded ${j.status === 'printed' ? 'bg-emerald-500/15 text-emerald-300' : j.status === 'failed' ? 'bg-rose-50 text-rose-700' : 'bg-amber-500/15 text-amber-300'}">${escHtml(j.status)}</span>
+          ${j.status === 'failed' ? `<button type="button" onclick="retryJob(${j.id})" class="text-brand-gold underline">Retry</button>` : ''}
+        </div>
+      </div>`).join('') : '<p class="text-brand-muted">No print jobs yet.</p>';
+  }
+
+  const modal = document.getElementById('printerModal');
+  const form = document.getElementById('printerForm');
+  function openPrinterModal(p = null) {
+    form.reset();
+    form.id.value = p ? p.id : '';
+    document.getElementById('printerModalTitle').textContent = p ? 'Edit Printer' : 'Add Printer';
+    if (p) {
+      form.name.value = p.name;
+      form.branch_id.value = p.branch_id;
+      form.provider.value = p.provider;
+      form.auto_print_on.value = p.auto_print_on;
+      form.mac_address.value = p.mac_address || '';
+      form.printnode_printer_id.value = p.printnode_printer_id || '';
+      form.paper_width.value = p.paper_width || 48;
+      form.copies.value = p.copies || 1;
+      form.is_active.checked = Boolean(Number(p.is_active));
+    }
+    syncProviderFields();
+    modal.classList.remove('hidden'); modal.classList.add('flex');
+  }
+  window.editPrinter = (id) => { const p = printersCache.find(x => x.id === id); if (p) openPrinterModal(p); };
+  window.testPrint = async (id) => {
+    const res = await fetch(`/api/admin/printers/${id}/test`, { method: 'POST' });
+    const json = await res.json();
+    alert(res.ok ? 'Test print queued!' : (json.error || 'Test print failed'));
+    loadJobs();
+  };
+  window.deletePrinter = async (id) => {
+    if (!confirm('Delete this printer?')) return;
+    await fetch(`/api/admin/printers/${id}`, { method: 'DELETE' });
+    loadPrinters();
+  };
+  window.retryJob = async (id) => {
+    await fetch(`/api/admin/print-jobs/${id}/retry`, { method: 'POST' });
+    loadJobs();
+  };
+
+  document.getElementById('openPrinterBtn').addEventListener('click', () => openPrinterModal());
+  document.getElementById('closePrinterBtn').addEventListener('click', () => { modal.classList.add('hidden'); modal.classList.remove('flex'); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = form.id.value;
+    const payload = {
+      name: form.name.value,
+      branch_id: Number(form.branch_id.value),
+      provider: form.provider.value,
+      auto_print_on: form.auto_print_on.value,
+      mac_address: form.mac_address.value,
+      printnode_printer_id: form.printnode_printer_id.value,
+      paper_width: Number(form.paper_width.value || 48),
+      copies: Number(form.copies.value || 1),
+      is_active: form.is_active.checked,
+    };
+    const res = await fetch(id ? `/api/admin/printers/${id}` : '/api/admin/printers', {
+      method: id ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      modal.classList.add('hidden'); modal.classList.remove('flex');
+      loadPrinters();
+    }
+  });
+
+  loadPrinters();
+  loadJobs();
+</script>
+<%- include('../partials/footer') %>

@@ -6,6 +6,8 @@ const { calculateCouponDiscount, calculateOrderTotals, generateOrderNumber, gene
 const { normalizePhone } = require('../utils/phone');
 const { getStripeClient } = require('../services/paymentService');
 const { getSiteSettings } = require('../services/settingsService');
+const { getBranchAvailability } = require('../services/storeAvailability');
+const { queueOrderPrintJobs } = require('../services/printerService');
 const paypalService = require('../services/paypalService');
 const notificationService = require('../services/notificationService');
 const sse = require('../services/sseService');
@@ -85,12 +87,36 @@ router.post('/orders', async (req, res, next) => {
     const [[branch]] = await db.query('SELECT * FROM branches WHERE id = ? AND is_active = 1 AND pickup_enabled = 1', [branchId]);
     if (!branch) return res.status(404).json({ error: 'Selected pickup branch is unavailable' });
 
+    // Phase 1: Check pause / open-closed hours / slot capacity
+    const availability = await getBranchAvailability(branch, site, db);
+    if (availability.is_paused) {
+      return res.status(400).json({
+        error: `${branch.name} is temporarily paused for online orders${availability.pause_reason ? ' (' + availability.pause_reason + ')' : ''}.${availability.fallback_phone ? ' Call ' + availability.fallback_phone : ''}`,
+      });
+    }
+    if (!scheduledPickupAt && !availability.is_open_now) {
+      return res.status(400).json({
+        error: `${branch.name} is currently closed.${availability.next_open_label ? ' Next opening: ' + availability.next_open_label + '.' : ''} Please select a scheduled pickup time.`,
+      });
+    }
+    if (scheduledPickupAt && availability.max_orders_per_slot > 0) {
+      const [[slotRow]] = await db.query(
+        `SELECT COUNT(*) AS cnt FROM orders
+         WHERE branch_id = ? AND DATE_FORMAT(scheduled_pickup_at, '%Y-%m-%d %H:%i:00') = DATE_FORMAT(?, '%Y-%m-%d %H:%i:00')
+           AND status NOT IN ('canceled', 'rejected')`,
+        [branchId, scheduledPickupAt]
+      );
+      if (Number(slotRow?.cnt || 0) >= availability.max_orders_per_slot) {
+        return res.status(409).json({ error: 'That pickup time slot is full. Please choose another time.' });
+      }
+    }
+
     // Load items, branch overrides, taxes, variations, extras
     const itemIds = [...new Set(rawItems.map((i) => Number(i.item_id)).filter(Boolean))];
     if (!itemIds.length) return res.status(400).json({ error: 'Invalid cart items' });
 
     const [dbItems] = await db.query(
-      `SELECT i.id, i.price, i.tax_id,
+      `SELECT i.id, i.price, i.tax_id, i.sold_out_today,
               COALESCE(bi.price_override, i.price) AS effective_price,
               COALESCE(it.name, i.slug) AS name,
               t.rate AS tax_rate, t.type AS tax_type
@@ -99,7 +125,7 @@ router.post('/orders', async (req, res, next) => {
        LEFT JOIN branch_items bi ON bi.item_id = i.id AND bi.branch_id = ?
        LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = 'en'
        LEFT JOIN taxes t ON t.id = i.tax_id AND t.is_active = 1
-       WHERE i.id IN (?) AND i.is_active = 1 AND (bi.is_available IS NULL OR bi.is_available = 1)`,
+       WHERE i.id IN (?) AND i.is_active = 1 AND i.sold_out_today = 0 AND (bi.is_available IS NULL OR bi.is_available = 1)`,
       [branchId, itemIds]
     );
     const itemMap = new Map(dbItems.map((i) => [i.id, i]));
@@ -165,7 +191,25 @@ router.post('/orders', async (req, res, next) => {
       if (cRow) coupon = cRow;
     }
 
-    const totals = calculateOrderTotals(pricedLines, coupon, 0);
+    const rawTipAmount = site.tip_enabled !== '0' ? Math.max(0, Number(req.body.tip_amount || 0)) : 0;
+    const requestedRedeemPoints = (req.user && site.loyalty_enabled !== '0')
+      ? Math.max(0, parseInt(req.body.redeem_points || '0', 10) || 0)
+      : 0;
+    const redeemUnit = Math.max(1, parseInt(site.loyalty_redeem_points_unit || '100', 10));
+    const redeemDollarVal = Math.max(0, Number(site.loyalty_redeem_dollar_value || 1));
+
+    let prelimLoyaltyDiscount = 0;
+    let redeemUnitsCount = 0;
+    if (requestedRedeemPoints >= redeemUnit && redeemDollarVal > 0) {
+      redeemUnitsCount = Math.floor(requestedRedeemPoints / redeemUnit);
+      prelimLoyaltyDiscount = redeemUnitsCount * redeemDollarVal;
+    }
+
+    const totals = calculateOrderTotals(pricedLines, coupon, 0, {
+      tipAmount: rawTipAmount,
+      loyaltyDiscount: prelimLoyaltyDiscount,
+    });
+    const actualRedeemPoints = redeemUnitsCount > 0 ? Math.min(redeemUnitsCount * redeemUnit, Math.ceil(totals.loyalty_discount / redeemDollarVal) * redeemUnit) : 0;
 
     // --- Cash (Pay at Pickup) Anti-Spam Guardrails (ALL checked BEFORE transaction) ---
     if (paymentMethod === 'cash') {
@@ -229,6 +273,18 @@ router.post('/orders', async (req, res, next) => {
 
     await conn.beginTransaction();
 
+    // Atomic loyalty points check & deduction inside transaction
+    let pointsRedeemed = 0;
+    if (actualRedeemPoints > 0 && req.user) {
+      const [[lu]] = await conn.query('SELECT loyalty_points FROM users WHERE id = ? FOR UPDATE', [req.user.id]);
+      if (Number(lu?.loyalty_points || 0) < actualRedeemPoints) {
+        await conn.rollback();
+        return res.status(400).json({ error: 'Insufficient loyalty points balance' });
+      }
+      pointsRedeemed = actualRedeemPoints;
+      await conn.query('UPDATE users SET loyalty_points = loyalty_points - ? WHERE id = ?', [pointsRedeemed, req.user.id]);
+    }
+
     // Atomic wallet balance check & status inside transaction
     if (paymentMethod === 'wallet') {
       const [[u]] = await conn.query('SELECT balance FROM users WHERE id = ? FOR UPDATE', [req.user.id]);
@@ -239,11 +295,19 @@ router.post('/orders', async (req, res, next) => {
       initialPaymentStatus = 'paid';
     }
 
+    let pointsEarned = 0;
+    if (initialPaymentStatus === 'paid' && req.user && site.loyalty_enabled !== '0') {
+      const rate = Math.max(0, Number(site.loyalty_points_per_dollar || 10));
+      pointsEarned = Math.floor(Math.max(0, totals.subtotal - totals.discount_total - totals.loyalty_discount) * rate);
+    }
+
     const [orderResult] = await conn.query(
       `INSERT INTO orders
         (order_number, token, branch_id, user_id, order_type, source, status, payment_status, payment_method,
-         customer_name, customer_phone, customer_email, scheduled_pickup_at, subtotal, discount_total, tax_total, total, notes)
-       VALUES (?, ?, ?, ?, 'pickup', 'web', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         customer_name, customer_phone, customer_email, scheduled_pickup_at,
+         subtotal, discount_total, loyalty_discount, loyalty_points_redeemed, loyalty_points_earned,
+         tax_total, tip_amount, total, notes)
+       VALUES (?, ?, ?, ?, 'pickup', 'web', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderNumber,
         token,
@@ -257,12 +321,30 @@ router.post('/orders', async (req, res, next) => {
         scheduledPickupAt || null,
         totals.subtotal,
         totals.discount_total,
+        totals.loyalty_discount,
+        pointsRedeemed,
+        pointsEarned,
         totals.tax_total,
+        totals.tip_amount,
         totals.total,
         notes,
       ]
     );
     const orderId = orderResult.insertId;
+
+    if (pointsRedeemed > 0 && req.user) {
+      await conn.query(
+        "INSERT INTO loyalty_transactions (user_id, order_id, type, points, note) VALUES (?, ?, 'redeem', ?, ?)",
+        [req.user.id, orderId, -pointsRedeemed, `Redeemed on ${orderNumber}`]
+      );
+    }
+    if (pointsEarned > 0 && req.user) {
+      await conn.query('UPDATE users SET loyalty_points = loyalty_points + ? WHERE id = ?', [pointsEarned, req.user.id]);
+      await conn.query(
+        "INSERT INTO loyalty_transactions (user_id, order_id, type, points, note) VALUES (?, ?, 'earn', ?, ?)",
+        [req.user.id, orderId, pointsEarned, `Order ${orderNumber}`]
+      );
+    }
 
     for (const line of totals.items) {
       await conn.query(
@@ -286,6 +368,9 @@ router.post('/orders', async (req, res, next) => {
     }
 
     await conn.commit();
+
+    // Auto-print kitchen ticket on printers set to 'created'
+    queueOrderPrintJobs(orderId, 'created');
 
     // Notify live KDS / Admin screens via SSE
     sse.broadcast('order.created', {

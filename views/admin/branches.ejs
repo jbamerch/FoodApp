@@ -68,6 +68,34 @@
           <label class="flex items-center gap-2"><input type="checkbox" name="pickup_enabled" checked /> Pickup Enabled</label>
           <label class="flex items-center gap-2"><input type="checkbox" name="is_active" checked /> Active</label>
         </div>
+
+        <div class="border-t border-slate-800 pt-3 space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-brand-gold">Operations, Hours & Outage Alerts</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-brand-muted mb-1">Default Prep Time (min)</label>
+              <input name="default_prep_minutes" type="number" min="5" max="180" value="20" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-brand-muted mb-1">Max Orders / 15-min Slot (0 = unlimited)</label>
+              <input name="max_orders_per_slot" type="number" min="0" value="0" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-brand-muted mb-1">Alert Phone (SMS / Voice)</label>
+              <input name="alert_phone" placeholder="+14165551234" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs text-brand-muted mb-1">Alert Email (Offline / Z-Report)</label>
+              <input name="alert_email" type="email" placeholder="owner@restaurant.com" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-4 text-xs text-brand-ink">
+            <label class="flex items-center gap-2"><input type="checkbox" name="auto_pause_on_tablet_offline" /> Auto-pause orders if tablet offline</label>
+            <label class="flex items-center gap-2">Offline threshold (min): <input name="tablet_offline_threshold_mins" type="number" min="1" max="60" value="3" class="w-16 rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" /></label>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-brand-ink"><input type="checkbox" name="enforce_hours" /> Enforce structured open/closed hours (block ASAP orders when closed)</label>
+          <div id="weeklyHoursEditor" class="space-y-1.5 text-xs"></div>
+        </div>
         <p id="branchError" class="text-sm text-rose-400 hidden"></p>
         <div class="flex justify-end gap-2 pt-3">
           <button type="button" id="closeBranchBtn" class="px-4 py-2 rounded-lg border border-slate-700 text-brand-muted text-sm">Cancel</button>
@@ -112,8 +140,9 @@
         <div>
           <div class="flex items-start justify-between gap-2">
             <h3 class="font-bold text-brand-gold">${escHtml(b.name)}</h3>
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
               ${isMain ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-brand-gold/20 text-brand-gold border border-brand-gold/40">★ Main</span>' : ''}
+              ${Number(b.ordering_paused) ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-rose-50 text-rose-700">Paused</span>' : ''}
               <span class="text-xs px-2 py-0.5 rounded ${isActive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${isActive ? 'Active' : 'Inactive'}</span>
             </div>
           </div>
@@ -135,6 +164,44 @@
     }).join('');
   }
 
+  const DAY_DEFS = [
+    ['sun', 'Sun'], ['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'],
+  ];
+  const DEFAULT_HOURS = {
+    sun: { open: '11:00', close: '22:00', closed: false },
+    mon: { open: '11:00', close: '22:00', closed: false },
+    tue: { open: '11:00', close: '22:00', closed: false },
+    wed: { open: '11:00', close: '22:00', closed: false },
+    thu: { open: '11:00', close: '22:00', closed: false },
+    fri: { open: '11:00', close: '23:00', closed: false },
+    sat: { open: '11:00', close: '23:00', closed: false },
+  };
+  function renderWeeklyHoursEditor(raw) {
+    let parsed = DEFAULT_HOURS;
+    if (raw) { try { parsed = { ...DEFAULT_HOURS, ...(typeof raw === 'string' ? JSON.parse(raw) : raw) }; } catch {} }
+    document.getElementById('weeklyHoursEditor').innerHTML = DAY_DEFS.map(([k, label]) => {
+      const cfg = parsed[k] || DEFAULT_HOURS[k];
+      return `
+      <div class="grid grid-cols-12 gap-2 items-center">
+        <span class="col-span-2 font-semibold text-white">${label}</span>
+        <input type="time" data-wh-open="${k}" value="${cfg.open || '11:00'}" class="col-span-4 rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+        <input type="time" data-wh-close="${k}" value="${cfg.close || '22:00'}" class="col-span-4 rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+        <label class="col-span-2 flex items-center gap-1 text-[11px] text-brand-muted"><input type="checkbox" data-wh-closed="${k}" ${cfg.closed ? 'checked' : ''} /> Off</label>
+      </div>`;
+    }).join('');
+  }
+  function collectWeeklyHours() {
+    const out = {};
+    DAY_DEFS.forEach(([k]) => {
+      out[k] = {
+        open: document.querySelector(`[data-wh-open="${k}"]`)?.value || '11:00',
+        close: document.querySelector(`[data-wh-close="${k}"]`)?.value || '22:00',
+        closed: Boolean(document.querySelector(`[data-wh-closed="${k}"]`)?.checked),
+      };
+    });
+    return out;
+  }
+
   function openModal(branch = null) {
     errEl.classList.add('hidden');
     form.reset();
@@ -150,14 +217,26 @@
       form.postal_code.value = branch.postal_code || '';
       form.timezone.value = branch.timezone || 'America/Toronto';
       form.operating_hours.value = branch.operating_hours || '';
+      form.default_prep_minutes.value = branch.default_prep_minutes || 20;
+      form.max_orders_per_slot.value = branch.max_orders_per_slot || 0;
+      form.alert_phone.value = branch.alert_phone || '';
+      form.alert_email.value = branch.alert_email || '';
+      form.auto_pause_on_tablet_offline.checked = Boolean(Number(branch.auto_pause_on_tablet_offline));
+      form.tablet_offline_threshold_mins.value = branch.tablet_offline_threshold_mins || 3;
+      form.enforce_hours.checked = Boolean(Number(branch.enforce_hours));
       form.is_main.checked = Boolean(Number(branch.is_main));
       form.pickup_enabled.checked = Boolean(Number(branch.pickup_enabled));
       form.is_active.checked = Boolean(Number(branch.is_active));
+      renderWeeklyHoursEditor(branch.weekly_hours_json);
     } else {
       form.timezone.value = 'America/Toronto';
+      form.default_prep_minutes.value = 20;
+      form.max_orders_per_slot.value = 0;
+      form.tablet_offline_threshold_mins.value = 3;
       form.is_main.checked = branchesCache.length === 0;
       form.pickup_enabled.checked = true;
       form.is_active.checked = true;
+      renderWeeklyHoursEditor(null);
     }
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -217,6 +296,14 @@
       postal_code: form.postal_code.value,
       timezone: form.timezone.value,
       operating_hours: form.operating_hours.value,
+      default_prep_minutes: Number(form.default_prep_minutes.value || 20),
+      max_orders_per_slot: Number(form.max_orders_per_slot.value || 0),
+      alert_phone: form.alert_phone.value,
+      alert_email: form.alert_email.value,
+      auto_pause_on_tablet_offline: form.auto_pause_on_tablet_offline.checked,
+      tablet_offline_threshold_mins: Number(form.tablet_offline_threshold_mins.value || 3),
+      enforce_hours: form.enforce_hours.checked,
+      weekly_hours_json: collectWeeklyHours(),
       is_main: form.is_main.checked,
       pickup_enabled: form.pickup_enabled.checked,
       is_active: form.is_active.checked,

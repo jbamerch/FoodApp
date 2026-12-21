@@ -47,6 +47,22 @@ const DEFAULTS = {
   commitment_box4_icon: 'volunteer_activism',
   commitment_box4_title: 'Warm Service',
   commitment_box4_desc: 'Experience "Atithi Devo Bhava" - Guest is God in our tradition.',
+  // Phase 1: Reliability, Alerts & Customer SMS
+  owner_alert_phone: '',
+  owner_alert_email: '',
+  escalation_sms_seconds: '60',
+  escalation_voice_seconds: '120',
+  customer_sms_updates: '1',
+  // Phase 3: Tipping & Loyalty
+  tip_enabled: '1',
+  tip_presets: '10,15,18,20',
+  loyalty_enabled: '1',
+  loyalty_points_per_dollar: '10',
+  loyalty_redeem_points_unit: '100',
+  loyalty_redeem_dollar_value: '1',
+  // Phase 4: Nightly Z-Report
+  z_report_enabled: '0',
+  z_report_hour: '23',
 };
 
 const LAYOUT_DEFAULTS = {
@@ -125,6 +141,26 @@ async function saveSiteSettings(input = {}) {
     if (k === 'hero_featured_item_ids') {
       const ids = [...new Set(val.split(',').map((s) => parseInt(s.trim(), 10)).filter((n) => Number.isInteger(n) && n > 0))];
       val = ids.join(',');
+    }
+    if (k === 'escalation_sms_seconds' || k === 'escalation_voice_seconds') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 0 ? String(Math.min(3600, n)) : '0';
+    }
+    if (k === 'tip_presets') {
+      const nums = [...new Set(val.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0 && n <= 100))];
+      val = nums.length ? nums.join(',') : '10,15,18,20';
+    }
+    if (k === 'loyalty_points_per_dollar' || k === 'loyalty_redeem_dollar_value') {
+      const n = Number(val);
+      val = Number.isFinite(n) && n >= 0 ? String(n) : '1';
+    }
+    if (k === 'loyalty_redeem_points_unit') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 1 ? String(n) : '100';
+    }
+    if (k === 'z_report_hour') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 0 && n <= 23 ? String(n) : '23';
     }
     updates[k] = val;
   }

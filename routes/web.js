@@ -179,6 +179,39 @@ router.get('/admin/kds', requireAuth, requirePermission('kds.use'), (_req, res) 
   res.render('admin/kds', { pageTitle: 'Kitchen Display (KDS)', activeNav: 'kds' });
 });
 
+router.get('/admin/tablet', requireAuth, requirePermission('kds.use'), async (_req, res, next) => {
+  try {
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
+    res.render('admin/tablet', { pageTitle: 'Order Receiver (Tablet)', activeNav: 'tablet', branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/printers', requireAuth, requirePermission('settings.manage'), async (_req, res, next) => {
+  try {
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
+    res.render('admin/printers', { pageTitle: 'Kitchen Printers', activeNav: 'printers', branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/admin/orders/:id/kitchen-ticket', requireAuth, requirePermission('orders.view'), async (req, res, next) => {
+  try {
+    const [[order]] = await db.query(
+      `SELECT o.*, b.name AS branch_name, b.address AS branch_address, b.phone AS branch_phone
+       FROM orders o JOIN branches b ON b.id = o.branch_id WHERE o.id = ? LIMIT 1`,
+      [Number(req.params.id)]
+    );
+    if (!order) return res.status(404).render('pages/error', { status: 404, message: 'Order not found' });
+    const [items] = await db.query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
+    res.render('admin/kitchen-ticket', { order, items, autoprint: req.query.autoprint === '1' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.get('/admin/oss', requireAuth, requirePermission('oss.view'), (_req, res) => {
   res.render('admin/oss', { pageTitle: 'Order Status Screen (OSS)', activeNav: 'oss' });
 });
