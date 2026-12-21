@@ -1,0 +1,87 @@
+const express = require('express');
+const db = require('../config/db');
+const { getEnabledProviders } = require('../services/paymentService');
+
+const router = express.Router();
+
+// Public list of active pickup branches
+router.get('/branches', async (_req, res, next) => {
+  try {
+    const [branches] = await db.query(
+      `SELECT id, name, slug, phone, address, city, state, postal_code, timezone, pickup_enabled
+       FROM branches
+       WHERE is_active = 1 AND pickup_enabled = 1
+       ORDER BY name ASC`
+    );
+    res.json({ branches });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public list of active languages
+router.get('/languages', async (_req, res, next) => {
+  try {
+    const [languages] = await db.query(
+      `SELECT code, name, direction, is_default FROM languages WHERE is_active = 1 ORDER BY is_default DESC, name ASC`
+    );
+    res.json({ languages });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public enabled payment methods (Stripe, PayPal, Cash at Pickup)
+router.get('/payment-methods', async (_req, res, next) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT slug, name FROM payment_methods WHERE is_enabled = 1 ORDER BY sort_order ASC`
+    );
+    const configuredMap = new Map(getEnabledProviders().map((p) => [p.slug, p.configured]));
+    res.json({
+      payment_methods: rows.map((r) => ({ ...r, configured: Boolean(configuredMap.get(r.slug)) })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Public pickup menu filtered by branch & language
+router.get('/menu', async (req, res, next) => {
+  try {
+    const lang = req.lang || 'en';
+    const branchId = req.query.branch_id ? Number(req.query.branch_id) : null;
+
+    const [categories] = await db.query(
+      `SELECT c.id, c.slug, c.image_url, c.sort_order,
+              COALESCE(ct.name, cten.name, c.slug) AS name,
+              COALESCE(ct.description, cten.description, '') AS description
+       FROM item_categories c
+       LEFT JOIN item_category_translations ct ON ct.category_id = c.id AND ct.language_code = ?
+       LEFT JOIN item_category_translations cten ON cten.category_id = c.id AND cten.language_code = 'en'
+       WHERE c.is_active = 1
+       ORDER BY c.sort_order ASC, name ASC`,
+      [lang]
+    );
+
+    const [items] = await db.query(
+      `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.image_url, i.is_featured,
+              COALESCE(bi.price_override, i.price) AS price,
+              COALESCE(it.name, iten.name, i.slug) AS name,
+              COALESCE(it.description, iten.description, '') AS description
+       FROM items i
+       LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = ?
+       LEFT JOIN item_translations iten ON iten.item_id = i.id AND iten.language_code = 'en'
+       LEFT JOIN branch_items bi ON bi.item_id = i.id AND bi.branch_id = ?
+       WHERE i.is_active = 1 AND (bi.is_available IS NULL OR bi.is_available = 1)
+       ORDER BY i.sort_order ASC, name ASC`,
+      [lang, branchId || 0]
+    );
+
+    res.json({ fulfillment: 'pickup', language: lang, branch_id: branchId, categories, items });
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

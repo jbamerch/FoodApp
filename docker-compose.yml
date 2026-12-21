@@ -1,0 +1,53 @@
+services:
+  app:
+    build: .
+    ports:
+      - "${APP_PORT:-3000}:${APP_PORT:-3000}"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      PORT: ${APP_PORT:-3000}
+      DB_HOST: db
+      MYSQL_PORT: 3306
+    volumes:
+      - .:/usr/src/app
+      - /usr/src/app/node_modules
+      - ./uploads:/usr/src/app/public/uploads
+    depends_on:
+      - db
+    command: sh -c "/usr/local/bin/wait-for-db.sh db 'npm run migrate:latest && npm run seed:run && npm start'"
+
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-foodapp}
+      MYSQL_USER: ${MYSQL_USER:-foodapp_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-foodapp_password}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+
+  backup_db:
+    image: bindujohal/app-backup-db:latest
+    container_name: foodapp_backup_db
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_USER: ${MYSQL_USER:-foodapp_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-foodapp_password}
+      DB_NAME: ${MYSQL_DATABASE:-foodapp}
+      BACKUP_DIR: /backups
+      KEEP_BACKUPS_FOR_DAYS: ${KEEP_BACKUPS_FOR_DAYS:-7}
+      BACKUP_CRON_SCHEDULE: "${BACKUP_CRON_SCHEDULE:-0 2 * * *}"
+      TZ: "${TZ:-America/Toronto}"
+    volumes:
+      - ./mysql_backups:/backups
+    depends_on:
+      - db
+
+volumes:
+  mysql_data: {}

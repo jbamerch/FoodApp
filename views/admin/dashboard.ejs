@@ -1,0 +1,47 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main class="max-w-6xl mx-auto px-4 py-10 w-full">
+  <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
+    <div>
+      <h1 class="text-2xl font-bold text-white"><%= t('admin.dashboard') %></h1>
+      <p class="text-sm text-brand-muted mt-1">Signed in as <%= user.name %> (<%= user.role_label %>)</p>
+    </div>
+    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-brand-gold/15 text-brand-gold border border-brand-gold/30 self-start">
+      Pickup Mode Active
+    </span>
+  </div>
+
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" id="dashboardStats">
+    <div class="rounded-xl bg-brand-surface border border-slate-800 p-5">
+      <div class="text-xs text-brand-muted uppercase tracking-wider"><%= t('admin.orders') %></div>
+      <div class="text-3xl font-extrabold text-white mt-2" id="statOrders">--</div>
+    </div>
+    <div class="rounded-xl bg-brand-surface border border-slate-800 p-5">
+      <div class="text-xs text-brand-muted uppercase tracking-wider">Revenue</div>
+      <div class="text-3xl font-extrabold text-brand-gold mt-2" id="statRevenue">--</div>
+    </div>
+    <div class="rounded-xl bg-brand-surface border border-slate-800 p-5">
+      <div class="text-xs text-brand-muted uppercase tracking-wider"><%= t('admin.branches') %></div>
+      <div class="text-3xl font-extrabold text-white mt-2" id="statBranches"><%= branches.length %></div>
+    </div>
+    <div class="rounded-xl bg-brand-surface border border-slate-800 p-5">
+      <div class="text-xs text-brand-muted uppercase tracking-wider"><%= t('admin.menu') %></div>
+      <div class="text-3xl font-extrabold text-white mt-2" id="statItems">--</div>
+    </div>
+  </div>
+</main>
+
+<script>
+  fetch('/api/admin/dashboard')
+    .then((r) => r.json())
+    .then((d) => {
+      if (d.orders_count !== undefined) document.getElementById('statOrders').textContent = d.orders_count;
+      if (d.revenue !== undefined) document.getElementById('statRevenue').textContent = '$' + Number(d.revenue).toFixed(2);
+      if (d.active_branches !== undefined) document.getElementById('statBranches').textContent = d.active_branches;
+      if (d.active_items !== undefined) document.getElementById('statItems').textContent = d.active_items;
+    })
+    .catch(() => {});
+</script>
+
+<%- include('../partials/footer') %>

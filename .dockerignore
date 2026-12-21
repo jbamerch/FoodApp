@@ -1,0 +1,17 @@
+.git
+.gitignore
+node_modules
+.env
+*.env
+Dockerfile
+docker-compose.yml
+Unraid_compose.yml
+*.dockerignore
+README.md
+legacy-php
+legacy-db
+docs
+*.sql
+*.zip
+mysql_backups
+public/uploads/*

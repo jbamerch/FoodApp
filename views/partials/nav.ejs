@@ -1,0 +1,31 @@
+<header class="border-b border-slate-800 bg-brand-surface/95 backdrop-blur sticky top-0 z-40">
+  <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-4">
+    <a href="/" class="flex items-center gap-2 font-bold text-lg text-brand-gold tracking-wide">
+      <span><%= t('app_name') %></span>
+    </a>
+
+    <nav class="flex items-center gap-3 text-sm">
+      <div class="flex items-center gap-1 border border-slate-700 rounded-lg px-2 py-1">
+        <% availableLocales.forEach(function(loc) { %>
+          <a
+            href="?lang=<%= loc.code %>"
+            class="px-2 py-0.5 rounded text-xs font-medium <%= lang === loc.code ? 'bg-brand-gold text-brand-navy' : 'text-brand-muted hover:text-white' %>"
+          >
+            <%= loc.code.toUpperCase() %>
+          </a>
+        <% }) %>
+      </div>
+
+      <% if (user) { %>
+        <a href="/admin" class="px-3 py-1.5 rounded-lg bg-brand-card hover:bg-slate-700 text-white"><%= t('nav.admin') %></a>
+        <button id="logoutBtn" class="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-brand-gold text-brand-muted hover:text-white">
+          <%= t('nav.logout') %>
+        </button>
+      <% } else { %>
+        <a href="/login" class="px-3 py-1.5 rounded-lg bg-brand-gold text-brand-navy font-semibold hover:bg-brand-gold-dark">
+          <%= t('nav.login') %>
+        </a>
+      <% } %>
+    </nav>
+  </div>
+</header>

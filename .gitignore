@@ -1,0 +1,35 @@
+# Legacy reference codebase and database dumps (never commit to prod)
+legacy-php/
+legacy-db/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# SQL dumps & archives
+*.sql
+*.sql.gz
+*.zip
+*.tar.gz
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+error_log
+
+# Dependencies & builds
+node_modules/
+vendor/
+dist/
+build/
+mysql_backups/
+uploads/
+public/uploads/*
+!public/uploads/.gitkeep
+public/css/tailwind.css

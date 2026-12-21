@@ -1,0 +1,51 @@
+{
+  "app_name": "Jai Indian Restaurant",
+  "tagline": "Authentic flavors, freshly prepared for pickup.",
+  "nav": {
+    "home": "Home",
+    "menu": "Menu",
+    "offers": "Offers",
+    "orders": "My Orders",
+    "login": "Sign In",
+    "logout": "Sign Out",
+    "admin": "Admin",
+    "cart": "Cart",
+    "branch": "Branch"
+  },
+  "hero": {
+    "pickup_badge": "Pickup Ordering Only",
+    "title": "Order Fresh. Pick Up Hot.",
+    "subtitle": "Choose your branch, customize your dishes, and pay online or at pickup.",
+    "cta_menu": "Browse Menu",
+    "cta_admin": "Restaurant Portal"
+  },
+  "payments": {
+    "title": "Flexible Payment Options",
+    "stripe": "Card (Stripe)",
+    "paypal": "PayPal",
+    "cash": "Pay at Pickup"
+  },
+  "auth": {
+    "login_title": "Sign In",
+    "email": "Email Address",
+    "password": "Password",
+    "submit": "Sign In",
+    "invalid": "Invalid email or password"
+  },
+  "admin": {
+    "dashboard": "Restaurant Dashboard",
+    "branches": "Branches",
+    "orders": "Orders",
+    "menu": "Menu",
+    "kds": "Kitchen Display (KDS)",
+    "pos": "POS",
+    "languages": "Languages",
+    "settings": "Settings"
+  },
+  "common": {
+    "loading": "Loading...",
+    "save": "Save",
+    "cancel": "Cancel",
+    "language": "Language"
+  }
+}
