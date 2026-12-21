@@ -1,14 +1,14 @@
 const db = require('../config/db');
 
 const DEFAULTS = {
-  theme_layout: 'foodking', // 'foodking' (#2) | 'modern_bold' (#3) | 'royal' (#4) | 'bistro' (#5)
+  theme_layout: 'royal', // 'royal' (#4, default) | 'foodking' (#2) | 'modern_bold' (#3) | 'bistro' (#5)
   brand_name: 'Jai Indian Restaurant',
   tagline: 'Authentic flavors, freshly prepared for pickup.',
   logo_url: '',
   hero_image_url: '',
-  color_primary: '#FF006B',
-  color_primary_dark: '#D9005B',
-  color_primary_light: '#FFE6F0',
+  color_primary: '#D4AF37',
+  color_primary_dark: '#B08D1F',
+  color_primary_light: '#2A2512',
   nav_show_home: '1',
   nav_show_menu: '1',
   nav_show_offers: '1',
@@ -102,7 +102,7 @@ async function saveSiteSettings(input = {}) {
   for (const [k, v] of Object.entries(input)) {
     if (!ALLOWED_KEYS.has(k)) continue;
     let val = String(v ?? '').trim();
-    if (k === 'theme_layout' && !validLayouts.has(val)) val = 'foodking';
+    if (k === 'theme_layout' && !validLayouts.has(val)) val = 'royal';
     if (k === 'color_primary' && !/^#[0-9a-fA-F]{6}$/.test(val)) continue;
     if (k === 'cash_dollar_cap') {
       const n = Number(val);

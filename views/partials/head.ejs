@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><%= typeof pageTitle !== 'undefined' ? pageTitle : (site && site.brand_name ? site.brand_name : t('app_name')) %></title>
-  <meta name="theme-color" content="<%= site?.color_primary || '#FF006B' %>" />
+  <meta name="theme-color" content="<%= site?.color_primary || '#D4AF37' %>" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,10 +13,10 @@
   <link rel="stylesheet" href="/css/tailwind.css" />
   <style>
     :root {
-      --fk-primary: <%= site?.color_primary || '#FF006B' %>;
-      --fk-primary-dark: <%= site?.color_primary_dark || '#D9005B' %>;
-      --fk-primary-light: <%= site?.color_primary_light || '#FFE6F0' %>;
+      --fk-primary: <%= site?.color_primary || '#D4AF37' %>;
+      --fk-primary-dark: <%= site?.color_primary_dark || '#B08D1F' %>;
+      --fk-primary-light: <%= site?.color_primary_light || '#2A2512' %>;
     }
   </style>
 </head>
-<body data-layout="<%= site?.theme_layout || 'foodking' %>" class="min-h-screen flex flex-col">
+<body data-layout="<%= site?.theme_layout || 'royal' %>" class="min-h-screen flex flex-col">
