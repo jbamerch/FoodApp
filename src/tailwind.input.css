@@ -2,36 +2,139 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --fk-primary: #FF006B;
+  --fk-primary-dark: #D9005B;
+  --fk-primary-light: #FFE6F0;
+  --fk-bg: #F7F7FC;
+  --fk-surface: #FFFFFF;
+  --fk-heading: #1F1F39;
+  --fk-paragraph: #6E7191;
+  --fk-border: #EFF0F6;
+  --fk-font-display: 'Rubik', sans-serif;
+}
+
+body[data-layout="modern_bold"] {
+  --fk-bg: #FFFFFF;
+  --fk-surface: #FFFFFF;
+  --fk-heading: #292524;
+  --fk-paragraph: #57534E;
+  --fk-border: #E7E5E4;
+  --fk-font-display: 'Rubik', sans-serif;
+}
+
+body[data-layout="royal"] {
+  --fk-bg: #001429;
+  --fk-surface: #0B2136;
+  --fk-heading: #FFFFFF;
+  --fk-paragraph: #C4C6CD;
+  --fk-border: rgba(212, 175, 55, 0.22);
+  --fk-font-display: 'Playfair Display', serif;
+}
+
+body[data-layout="bistro"] {
+  --fk-bg: #FAF6F0;
+  --fk-surface: #FFFFFF;
+  --fk-heading: #2C1810;
+  --fk-paragraph: #6B5344;
+  --fk-border: #E6DAC8;
+  --fk-font-display: 'Playfair Display', serif;
+}
+
 @layer base {
   body {
-    @apply bg-canvas text-heading font-rubik antialiased;
+    background-color: var(--fk-bg);
+    color: var(--fk-heading);
+    font-family: 'Rubik', 'Manrope', sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 }
 
+.fk-font-display { font-family: var(--fk-font-display); }
+.fk-bg-primary { background-color: var(--fk-primary) !important; }
+.fk-bg-primary:hover { background-color: var(--fk-primary-dark) !important; }
+.fk-bg-primary-light { background-color: var(--fk-primary-light) !important; }
+.fk-text-primary { color: var(--fk-primary) !important; }
+.fk-border-primary { border-color: var(--fk-primary) !important; }
+
 .fk-card {
-  @apply bg-white rounded-2xl border border-borderline shadow-fk-card;
+  background-color: var(--fk-surface);
+  border: 1px solid var(--fk-border);
+  border-radius: 1rem;
+  box-shadow: 0px 4px 16px rgba(23, 31, 70, 0.06);
 }
 .fk-btn-primary {
-  @apply inline-flex items-center justify-center gap-2 rounded-full bg-primary hover:bg-primary-dark text-white font-semibold px-5 py-2.5 shadow-fk-btn transition;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 9999px;
+  background-color: var(--fk-primary);
+  color: #FFFFFF;
+  font-weight: 600;
+  padding: 0.625rem 1.25rem;
+  box-shadow: 0px 6px 20px rgba(0, 0, 0, 0.14);
+  transition: all 0.2s ease;
 }
-.fk-btn-outline {
-  @apply inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 hover:border-primary text-heading hover:text-primary font-medium px-4 py-2 bg-white transition;
-}
-.fk-input {
-  @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-heading placeholder-placeholder focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15;
-}
-.db-sidebar {
-  width: 250px;
-  min-width: 250px;
-}
-.db-sidebar-link {
-  @apply flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-paragraph hover:bg-primary-light hover:text-primary transition;
-}
-.db-sidebar-link.active {
-  @apply bg-primary text-white shadow-fk-btn;
+.fk-btn-primary:hover { background-color: var(--fk-primary-dark); }
+
+body[data-layout="royal"] .fk-btn-primary {
+  color: #001429;
 }
 
-/* FoodKing-style left-sidebar offset across all admin pages */
+.fk-btn-outline {
+  @apply inline-flex items-center justify-center gap-2 rounded-full border font-medium px-4 py-2 transition;
+  background-color: var(--fk-surface);
+  border-color: var(--fk-border);
+  color: var(--fk-heading);
+}
+.fk-btn-outline:hover {
+  border-color: var(--fk-primary);
+  color: var(--fk-primary);
+}
+.fk-input {
+  @apply w-full rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none;
+  background-color: var(--fk-surface);
+  border-color: var(--fk-border);
+  color: var(--fk-heading);
+}
+.fk-input:focus {
+  border-color: var(--fk-primary);
+}
+
+.site-header {
+  background-color: var(--fk-surface);
+  border-bottom: 1px solid var(--fk-border);
+}
+.site-footer {
+  background-color: var(--fk-primary);
+  color: #FFFFFF;
+}
+body[data-layout="royal"] .site-footer {
+  background-color: #000F20;
+  border-top: 1px solid rgba(212, 175, 55, 0.25);
+}
+body[data-layout="bistro"] .site-footer {
+  background-color: #2C1810;
+}
+body[data-layout="modern_bold"] .site-footer {
+  background-color: #292524;
+}
+
+.db-sidebar { width: 250px; min-width: 250px; }
+.db-sidebar-link {
+  @apply flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition;
+  color: #6E7191;
+}
+.db-sidebar-link:hover {
+  background-color: var(--fk-primary-light);
+  color: var(--fk-primary);
+}
+.db-sidebar-link.active {
+  background-color: var(--fk-primary);
+  color: #FFFFFF;
+}
+
 @media (min-width: 1024px) {
   body.is-admin main {
     margin-left: 250px !important;
@@ -46,18 +149,23 @@
   }
 }
 
-/* Harmonize older utility classes on admin & storefront pages to crisp light FoodKing surface */
-.bg-brand-navy { background-color: #F7F7FC !important; }
-.bg-brand-surface { background-color: #FFFFFF !important; }
-.bg-brand-card { background-color: #F7F7FC !important; }
-.text-brand-ink { color: #1F1F39 !important; }
-.text-brand-muted { color: #6E7191 !important; }
-.text-brand-gold { color: #FF006B !important; }
-.bg-brand-gold { background-color: #FF006B !important; color: #FFFFFF !important; }
-.border-slate-800, .border-slate-700 { border-color: #EFF0F6 !important; }
-main .text-white { color: #1F1F39; }
-main .bg-primary.text-white,
-main .bg-brand-gold,
-main .bg-gradient-to-r .text-white,
-main .bg-emerald-600.text-white,
+/* Always keep admin portal crisp light mode even when storefront uses Royal dark mode */
+body.is-admin {
+  --fk-bg: #F7F7FC;
+  --fk-surface: #FFFFFF;
+  --fk-heading: #1F1F39;
+  --fk-paragraph: #6E7191;
+  --fk-border: #EFF0F6;
+}
+.bg-brand-navy { background-color: var(--fk-bg) !important; }
+.bg-brand-surface { background-color: var(--fk-surface) !important; }
+.bg-brand-card { background-color: var(--fk-bg) !important; }
+.text-brand-ink { color: var(--fk-heading) !important; }
+.text-brand-muted { color: var(--fk-paragraph) !important; }
+.text-brand-gold { color: var(--fk-primary) !important; }
+.bg-brand-gold { background-color: var(--fk-primary) !important; color: #FFFFFF !important; }
+.border-slate-800, .border-slate-700 { border-color: var(--fk-border) !important; }
+body.is-admin main .text-white { color: #1F1F39; }
+body.is-admin main .bg-brand-gold,
+body.is-admin main .fk-bg-primary,
 footer .text-white { color: #FFFFFF !important; }

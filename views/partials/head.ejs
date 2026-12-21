@@ -3,12 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title><%= typeof pageTitle !== 'undefined' ? pageTitle : t('app_name') %></title>
-  <meta name="theme-color" content="#FF006B" />
+  <title><%= typeof pageTitle !== 'undefined' ? pageTitle : (site && site.brand_name ? site.brand_name : t('app_name')) %></title>
+  <meta name="theme-color" content="<%= site?.color_primary || '#FF006B' %>" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/tailwind.css" />
+  <style>
+    :root {
+      --fk-primary: <%= site?.color_primary || '#FF006B' %>;
+      --fk-primary-dark: <%= site?.color_primary_dark || '#D9005B' %>;
+      --fk-primary-light: <%= site?.color_primary_light || '#FFE6F0' %>;
+    }
+  </style>
 </head>
-<body class="bg-canvas text-heading min-h-screen flex flex-col font-rubik">
+<body data-layout="<%= site?.theme_layout || 'foodking' %>" class="min-h-screen flex flex-col">

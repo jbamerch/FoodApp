@@ -1,0 +1,125 @@
+const db = require('../config/db');
+
+const DEFAULTS = {
+  theme_layout: 'foodking', // 'foodking' (#2) | 'modern_bold' (#3) | 'royal' (#4) | 'bistro' (#5)
+  brand_name: 'Jai Indian Restaurant',
+  tagline: 'Authentic flavors, freshly prepared for pickup.',
+  logo_url: '',
+  hero_image_url: '',
+  color_primary: '#FF006B',
+  color_primary_dark: '#D9005B',
+  color_primary_light: '#FFE6F0',
+  nav_show_home: '1',
+  nav_show_menu: '1',
+  nav_show_offers: '1',
+  nav_show_kiosk: '1',
+  nav_show_lang: '1',
+  footer_address: '123 Main Street',
+  footer_phone: '(555) 123-4567',
+  footer_email: 'hello@restaurant.com',
+  footer_hours: 'Mon–Sun: 11:00 AM – 10:00 PM',
+  footer_copyright: '',
+  footer_show_newsletter: '1',
+  social_instagram: '',
+  social_facebook: '',
+};
+
+const LAYOUT_DEFAULTS = {
+  foodking: { primary: '#FF006B', dark: '#D9005B', light: '#FFE6F0' },
+  modern_bold: { primary: '#A16207', dark: '#854D0E', light: '#FEF3C7' },
+  royal: { primary: '#D4AF37', dark: '#B08D1F', light: '#2A2512' },
+  bistro: { primary: '#B84A39', dark: '#963A2C', light: '#F8E7E4' },
+};
+
+const ALLOWED_KEYS = new Set(Object.keys(DEFAULTS));
+let cache = null;
+let cacheTime = 0;
+
+function hexToRgb(hex) {
+  const clean = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return { r: 255, g: 0, b: 107 };
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+
+function darkenHex(hex, amount = 0.16) {
+  const { r, g, b } = hexToRgb(hex);
+  const f = (v) => Math.max(0, Math.round(v * (1 - amount))).toString(16).padStart(2, '0');
+  return `#${f(r)}${f(g)}${f(b)}`;
+}
+
+function lightenHex(hex, amount = 0.88) {
+  const { r, g, b } = hexToRgb(hex);
+  const f = (v) => Math.min(255, Math.round(v + (255 - v) * amount)).toString(16).padStart(2, '0');
+  return `#${f(r)}${f(g)}${f(b)}`;
+}
+
+async function getSiteSettings(forceRefresh = false) {
+  if (!forceRefresh && cache && Date.now() - cacheTime < 15000) return cache;
+  try {
+    const [rows] = await db.query("SELECT key_name, value FROM settings WHERE group_name = 'site'");
+    const merged = { ...DEFAULTS };
+    for (const r of rows) {
+      if (ALLOWED_KEYS.has(r.key_name) && r.value !== null && r.value !== undefined) {
+        merged[r.key_name] = r.value;
+      }
+    }
+    cache = merged;
+    cacheTime = Date.now();
+    return merged;
+  } catch {
+    return { ...DEFAULTS };
+  }
+}
+
+async function saveSiteSettings(input = {}) {
+  const validLayouts = new Set(['foodking', 'modern_bold', 'royal', 'bistro']);
+  const updates = {};
+
+  for (const [k, v] of Object.entries(input)) {
+    if (!ALLOWED_KEYS.has(k)) continue;
+    let val = String(v ?? '').trim();
+    if (k === 'theme_layout' && !validLayouts.has(val)) val = 'foodking';
+    if (k === 'color_primary' && !/^#[0-9a-fA-F]{6}$/.test(val)) continue;
+    updates[k] = val;
+  }
+
+  // Auto-derive dark/light shades from primary if not explicitly provided
+  if (updates.color_primary) {
+    if (!updates.color_primary_dark) updates.color_primary_dark = darkenHex(updates.color_primary, 0.16);
+    if (!updates.color_primary_light) {
+      updates.color_primary_light = (updates.theme_layout === 'royal')
+        ? darkenHex(updates.color_primary, 0.72)
+        : lightenHex(updates.color_primary, 0.88);
+    }
+  }
+
+  for (const [k, val] of Object.entries(updates)) {
+    await db.query(
+      `INSERT INTO settings (group_name, key_name, value)
+       VALUES ('site', ?, ?)
+       ON DUPLICATE KEY UPDATE value = VALUES(value)`,
+      [k, val]
+    );
+  }
+
+  cache = null;
+  return getSiteSettings(true);
+}
+
+async function siteSettingsMiddleware(_req, res, next) {
+  res.locals.site = await getSiteSettings();
+  res.locals.layoutDefaults = LAYOUT_DEFAULTS;
+  next();
+}
+
+module.exports = {
+  DEFAULTS,
+  LAYOUT_DEFAULTS,
+  getSiteSettings,
+  saveSiteSettings,
+  siteSettingsMiddleware,
+};

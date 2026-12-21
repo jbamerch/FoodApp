@@ -1,8 +1,18 @@
 const express = require('express');
 const db = require('../config/db');
 const { getEnabledProviders } = require('../services/paymentService');
+const { getSiteSettings } = require('../services/settingsService');
 
 const router = express.Router();
+
+// Public safe site customization settings
+router.get('/site-settings', async (_req, res, next) => {
+  try {
+    res.json({ site: await getSiteSettings() });
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Public list of active pickup branches
 router.get('/branches', async (_req, res, next) => {

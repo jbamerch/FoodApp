@@ -1,50 +1,61 @@
-<header class="sticky top-0 z-40 bg-white border-b border-borderline shadow-sm">
+<header class="site-header sticky top-0 z-40 shadow-sm">
   <div class="max-w-7xl mx-auto px-4 h-[72px] flex items-center justify-between gap-4">
-    <!-- Logo -->
+    <!-- Brand / Logo -->
     <a href="/" class="flex items-center gap-2.5 shrink-0">
-      <span class="w-9 h-9 rounded-full bg-primary text-white font-extrabold flex items-center justify-center text-lg shadow-fk-btn">J</span>
-      <span class="font-bold text-lg text-heading tracking-tight hidden sm:inline"><%= t('app_name') %></span>
+      <% if (site && site.logo_url) { %>
+        <img src="<%= site.logo_url %>" alt="<%= site.brand_name %>" class="h-10 w-auto max-w-[140px] object-contain rounded" />
+      <% } else { %>
+        <span class="w-9 h-9 rounded-full fk-bg-primary text-white font-extrabold flex items-center justify-center text-lg shadow">
+          <%= (site?.brand_name || 'J').charAt(0).toUpperCase() %>
+        </span>
+      <% } %>
+      <span class="fk-font-display font-bold text-lg tracking-tight hidden sm:inline" style="color: var(--fk-heading)">
+        <%= site?.brand_name || t('app_name') %>
+      </span>
     </a>
 
-    <!-- Center Navigation -->
+    <!-- Customizable Top Nav Links (controlled from /admin/settings) -->
     <nav class="hidden md:flex items-center gap-7 text-sm font-medium">
-      <a href="/" class="text-heading hover:text-primary transition"><%= t('nav.home') %></a>
-      <a href="/menu" class="text-heading hover:text-primary transition"><%= t('nav.menu') %></a>
-      <a href="/#offers" class="text-heading hover:text-primary transition"><%= t('nav.offers') %></a>
-      <a href="/kiosk" class="text-heading hover:text-primary transition">Kiosk</a>
+      <% if (site?.nav_show_home !== '0') { %>
+        <a href="/" class="hover:opacity-75 transition" style="color: var(--fk-heading)"><%= t('nav.home') %></a>
+      <% } %>
+      <% if (site?.nav_show_menu !== '0') { %>
+        <a href="/menu" class="hover:opacity-75 transition" style="color: var(--fk-heading)"><%= t('nav.menu') %></a>
+      <% } %>
+      <% if (site?.nav_show_offers !== '0') { %>
+        <a href="/#offers" class="hover:opacity-75 transition" style="color: var(--fk-heading)"><%= t('nav.offers') %></a>
+      <% } %>
+      <% if (site?.nav_show_kiosk !== '0') { %>
+        <a href="/kiosk" class="hover:opacity-75 transition" style="color: var(--fk-heading)">Kiosk</a>
+      <% } %>
     </nav>
 
-    <!-- Right Actions: Search, Language, Cart, Auth -->
+    <!-- Right Actions -->
     <div class="flex items-center gap-2.5">
-      <form action="/menu" method="GET" class="hidden lg:flex items-center bg-canvas border border-borderline rounded-full px-3 h-9 w-48 focus-within:border-primary transition">
-        <span class="text-placeholder text-xs mr-1.5">🔍</span>
-        <input type="search" name="q" placeholder="Search..." class="bg-transparent text-xs text-heading placeholder-placeholder w-full focus:outline-none" />
-      </form>
+      <% if (site?.nav_show_lang !== '0') { %>
+        <div class="flex items-center border rounded-full p-0.5 text-[11px] font-semibold" style="border-color: var(--fk-border); background: var(--fk-bg);">
+          <% availableLocales.forEach(function(loc) { %>
+            <a href="?lang=<%= loc.code %>" class="px-2.5 py-1 rounded-full transition <%= lang === loc.code ? 'fk-bg-primary text-white shadow-sm' : '' %>" style="<%= lang === loc.code ? '' : 'color: var(--fk-paragraph)' %>">
+              <%= loc.code.toUpperCase() %>
+            </a>
+          <% }) %>
+        </div>
+      <% } %>
 
-      <!-- Language Pill -->
-      <div class="flex items-center bg-canvas border border-borderline rounded-full p-0.5 text-[11px] font-semibold">
-        <% availableLocales.forEach(function(loc) { %>
-          <a href="?lang=<%= loc.code %>" class="px-2.5 py-1 rounded-full transition <%= lang === loc.code ? 'bg-white text-primary shadow-sm' : 'text-paragraph hover:text-heading' %>">
-            <%= loc.code.toUpperCase() %>
-          </a>
-        <% }) %>
-      </div>
-
-      <!-- Cart Pill -->
-      <a href="/menu" class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-heading hover:bg-slate-800 text-white text-xs font-semibold h-9 px-3.5 transition">
+      <a href="/menu" class="hidden sm:inline-flex items-center gap-1.5 rounded-full text-xs font-semibold h-9 px-3.5 transition border" style="border-color: var(--fk-border); color: var(--fk-heading);">
         <span>🛍</span>
         <span id="navCartTotal">$0.00</span>
       </a>
 
       <% if (user) { %>
-        <a href="<%= user.role_name === 'customer' ? '/account' : '/admin' %>" class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-semibold h-9 px-4 shadow-fk-btn transition">
+        <a href="<%= user.role_name === 'customer' ? '/account' : '/admin' %>" class="fk-btn-primary text-xs h-9 px-4 py-0">
           <%= user.role_name === 'customer' ? t('nav.orders') : t('nav.admin') %>
         </a>
-        <button id="logoutBtn" class="hidden sm:inline-flex items-center rounded-full border border-slate-200 hover:border-primary text-paragraph hover:text-primary text-xs font-medium h-9 px-3 bg-white transition">
+        <button id="logoutBtn" class="hidden sm:inline-flex items-center rounded-full border text-xs font-medium h-9 px-3 transition" style="border-color: var(--fk-border); color: var(--fk-paragraph);">
           <%= t('nav.logout') %>
         </button>
       <% } else { %>
-        <a href="/login" class="inline-flex items-center gap-1.5 rounded-full bg-primary hover:bg-primary-dark text-white text-xs font-semibold h-9 px-4 shadow-fk-btn transition">
+        <a href="/login" class="fk-btn-primary text-xs h-9 px-4 py-0">
           <%= t('nav.login') %>
         </a>
       <% } %>

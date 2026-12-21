@@ -10,6 +10,7 @@ const cron = require('node-cron');
 const { optionalAuth } = require('./middleware/auth');
 const i18nMiddleware = require('./middleware/i18n');
 const errorHandler = require('./middleware/errorHandler');
+const { siteSettingsMiddleware } = require('./services/settingsService');
 
 const webhookRoutes = require('./routes/webhooks');
 const authRoutes = require('./routes/auth');
@@ -51,6 +52,7 @@ app.get('/health', (_req, res) => {
 
 app.use(optionalAuth);
 app.use(i18nMiddleware);
+app.use(siteSettingsMiddleware);
 
 // API Routes
 app.use('/api/auth', authRoutes);

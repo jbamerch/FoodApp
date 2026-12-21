@@ -6,6 +6,7 @@ const { requireAuth, requirePermission } = require('../middleware/auth');
 const { slugify } = require('../utils/slug');
 const { calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
 const sse = require('../services/sseService');
+const { getSiteSettings, saveSiteSettings } = require('../services/settingsService');
 
 const router = express.Router();
 router.use(requireAuth);
@@ -378,6 +379,25 @@ router.get('/payment-methods', requirePermission('settings.manage'), async (_req
   try {
     const [payment_methods] = await db.query('SELECT * FROM payment_methods ORDER BY sort_order ASC');
     res.json({ payment_methods });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// --- Site Design, Layout Picker (#2-#5), Logo/Palette, Header Nav & Footer ---
+router.get('/site-settings', requirePermission('settings.manage'), async (_req, res, next) => {
+  try {
+    const site = await getSiteSettings(true);
+    res.json({ site });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.put('/site-settings', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const site = await saveSiteSettings(req.body || {});
+    res.json({ ok: true, site });
   } catch (err) {
     next(err);
   }

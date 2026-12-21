@@ -1,82 +1,142 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<main class="max-w-7xl mx-auto px-4 py-6 sm:py-8 w-full space-y-12 pb-24 md:pb-12">
-  <!-- Hero Banner (FoodKing slider style) -->
-  <section class="rounded-3xl bg-gradient-to-r from-[#FF006B] via-[#E50060] to-[#B0004A] text-white p-8 sm:p-14 shadow-fk-card relative overflow-hidden">
-    <div class="max-w-2xl relative z-10">
-      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur mb-4">
-        ● <%= t('hero.pickup_badge') %>
-      </span>
-      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
-        <%= t('hero.title') %>
-      </h1>
-      <p class="mt-4 text-white/90 text-base sm:text-lg">
-        <%= t('hero.subtitle') %>
-      </p>
-      <div class="mt-7 flex flex-wrap gap-3">
-        <a href="/menu" class="inline-flex items-center gap-2 rounded-full bg-white text-primary font-bold px-6 py-3 shadow-lg hover:bg-primary-light transition">
-          <%= t('hero.cta_menu') %> →
-        </a>
-        <a href="/#branches" class="inline-flex items-center gap-2 rounded-full bg-white/15 border border-white/30 text-white font-semibold px-6 py-3 hover:bg-white/25 transition">
-          Choose Branch
-        </a>
-      </div>
-    </div>
-    <div class="hidden lg:flex absolute right-12 top-1/2 -translate-y-1/2 w-56 h-56 rounded-full bg-white/10 items-center justify-center text-8xl select-none">
-      🍛
-    </div>
-  </section>
+<% const layout = site?.theme_layout || 'foodking'; %>
+<% const heroImg = site?.hero_image_url || ''; %>
 
-  <!-- Our Menu Category Strip (FoodKing style horizontal cards) -->
+<main class="max-w-7xl mx-auto px-4 py-6 sm:py-8 w-full space-y-12 pb-24 md:pb-12">
+
+  <% if (layout === 'modern_bold') { %>
+    <!-- #3 Chipotle / Cava Bold Modern -->
+    <section class="rounded-3xl overflow-hidden relative min-h-[360px] flex items-end bg-stone-900 text-white shadow-xl"
+      style="<%= heroImg ? `background-image: linear-gradient(to top, rgba(28,25,23,0.9), rgba(28,25,23,0.25)), url('${heroImg}'); background-size: cover; background-position: center;` : '' %>">
+      <div class="p-8 sm:p-14 max-w-2xl space-y-4">
+        <span class="inline-block text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 rounded bg-white/15">Pickup Ready Daily</span>
+        <h1 class="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-none"><%= t('hero.title') %></h1>
+        <p class="text-stone-200 text-base sm:text-lg"><%= site?.tagline || t('hero.subtitle') %></p>
+        <div class="pt-2">
+          <a href="/menu" class="fk-btn-primary uppercase tracking-wider text-sm px-7 py-3.5">Start Pickup Order →</a>
+        </div>
+      </div>
+    </section>
+
+  <% } else if (layout === 'royal') { %>
+    <!-- #4 Royal Vedantic Luxury Dark & Gold -->
+    <section class="rounded-3xl overflow-hidden relative border p-10 sm:p-16 text-center shadow-2xl"
+      style="border-color: rgba(212,175,55,0.3); background: <%= heroImg ? `linear-gradient(rgba(0,20,41,0.78), rgba(0,20,41,0.88)), url('${heroImg}') center/cover` : 'linear-gradient(135deg, #001429 0%, #0B2136 60%, #000F20 100%)' %>;">
+      <div class="max-w-2xl mx-auto space-y-4">
+        <div class="text-xs font-semibold uppercase tracking-[0.28em] fk-text-primary">Authentic Royal Cuisine</div>
+        <h1 class="fk-font-display text-4xl sm:text-6xl font-bold text-white leading-tight"><%= site?.brand_name || t('app_name') %></h1>
+        <div class="h-px w-48 mx-auto" style="background: linear-gradient(90deg, transparent, var(--fk-primary), transparent);"></div>
+        <p class="text-slate-200 text-base sm:text-lg"><%= site?.tagline || t('hero.subtitle') %></p>
+        <div class="pt-3 flex justify-center gap-3 flex-wrap">
+          <a href="/menu" class="fk-btn-primary px-8 py-3">Explore Pickup Menu</a>
+          <a href="/#branches" class="px-6 py-3 rounded-full border text-sm font-semibold text-white/90" style="border-color: var(--fk-primary);">Locations & Hours</a>
+        </div>
+      </div>
+    </section>
+
+  <% } else if (layout === 'bistro') { %>
+    <!-- #5 Warm Terracotta Bistro Split Editorial -->
+    <section class="grid gap-8 lg:grid-cols-2 items-center py-4 sm:py-8">
+      <div class="space-y-4">
+        <span class="text-xs font-bold uppercase tracking-[0.2em] fk-text-primary">Warm Kitchen · Fresh Pickup</span>
+        <h1 class="fk-font-display text-4xl sm:text-5xl font-bold leading-tight" style="color: var(--fk-heading)">
+          <%= t('hero.title') %>
+        </h1>
+        <p class="text-base sm:text-lg" style="color: var(--fk-paragraph)">
+          <%= site?.tagline || t('hero.subtitle') %>
+        </p>
+        <div class="flex flex-wrap gap-3 pt-2">
+          <a href="/menu" class="fk-btn-primary px-7 py-3"><%= t('hero.cta_menu') %> →</a>
+          <span class="inline-flex items-center px-4 py-2 text-xs font-medium rounded-full border" style="border-color: var(--fk-border); color: var(--fk-paragraph);">
+            🕒 <%= site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM' %>
+          </span>
+        </div>
+      </div>
+      <div class="rounded-3xl overflow-hidden shadow-xl h-72 sm:h-96 flex items-center justify-center" style="background: linear-gradient(135deg, var(--fk-primary-light), var(--fk-primary));">
+        <% if (heroImg) { %>
+          <img src="<%= heroImg %>" alt="<%= site?.brand_name %>" class="w-full h-full object-cover" />
+        <% } else { %>
+          <span class="text-8xl">🍛</span>
+        <% } %>
+      </div>
+    </section>
+
+  <% } else { %>
+    <!-- #2 FoodKing Classic Promo Banner -->
+    <section class="rounded-3xl text-white p-8 sm:p-14 shadow-lg relative overflow-hidden"
+      style="background: <%= heroImg ? `linear-gradient(to right, rgba(0,0,0,0.7), rgba(0,0,0,0.25)), url('${heroImg}') center/cover` : 'linear-gradient(115deg, var(--fk-primary), var(--fk-primary-dark))' %>;">
+      <div class="max-w-2xl relative z-10">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur mb-4">
+          ● <%= t('hero.pickup_badge') %>
+        </span>
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight"><%= t('hero.title') %></h1>
+        <p class="mt-4 text-white/90 text-base sm:text-lg"><%= site?.tagline || t('hero.subtitle') %></p>
+        <div class="mt-7 flex flex-wrap gap-3">
+          <a href="/menu" class="inline-flex items-center gap-2 rounded-full bg-white font-bold px-6 py-3 shadow-lg transition fk-text-primary">
+            <%= t('hero.cta_menu') %> →
+          </a>
+          <a href="/#branches" class="inline-flex items-center gap-2 rounded-full bg-white/15 border border-white/30 text-white font-semibold px-6 py-3 hover:bg-white/25 transition">
+            Choose Branch
+          </a>
+        </div>
+      </div>
+      <% if (!heroImg) { %>
+        <div class="hidden lg:flex absolute right-12 top-1/2 -translate-y-1/2 w-56 h-56 rounded-full bg-white/10 items-center justify-center text-8xl select-none">🍛</div>
+      <% } %>
+    </section>
+  <% } %>
+
+  <!-- Horizontal Category Strip -->
   <section>
     <div class="flex items-center justify-between mb-5">
-      <h2 class="text-xl sm:text-2xl font-bold text-heading">Our Menu</h2>
-      <a href="/menu" class="text-xs font-semibold text-primary bg-primary-light px-3.5 py-1.5 rounded-full hover:bg-primary hover:text-white transition">View All</a>
+      <h2 class="fk-font-display text-xl sm:text-2xl font-bold" style="color: var(--fk-heading)">Our Menu</h2>
+      <a href="/menu" class="text-xs font-semibold fk-text-primary fk-bg-primary-light px-3.5 py-1.5 rounded-full">View All</a>
     </div>
     <div id="homeCategories" class="flex gap-3 overflow-x-auto pb-2">
-      <div class="text-sm text-paragraph">Loading categories...</div>
+      <div class="text-sm" style="color: var(--fk-paragraph)">Loading categories...</div>
     </div>
   </section>
 
-  <!-- Dynamic Sliders (from Admin Extras) -->
+  <!-- Dynamic Sliders -->
   <section id="slidersSection" class="hidden grid gap-4 sm:grid-cols-2"></section>
 
-  <!-- Featured Items (FoodKing white cards with image + price + Add pill) -->
+  <!-- Featured Items -->
   <section>
     <div class="flex items-center justify-between mb-5">
-      <h2 class="text-xl sm:text-2xl font-bold text-heading">Featured Items</h2>
-      <a href="/menu" class="text-xs font-semibold text-primary hover:underline">Explore Full Menu →</a>
+      <h2 class="fk-font-display text-xl sm:text-2xl font-bold" style="color: var(--fk-heading)">Featured Items</h2>
+      <a href="/menu" class="text-xs font-semibold fk-text-primary hover:underline">Explore Full Menu →</a>
     </div>
     <div id="homeFeatured" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="text-sm text-paragraph">Loading featured dishes...</div>
+      <div class="text-sm" style="color: var(--fk-paragraph)">Loading featured dishes...</div>
     </div>
   </section>
 
   <!-- Active Offers -->
   <section id="offersSection" class="hidden">
-    <h2 class="text-xl sm:text-2xl font-bold text-heading mb-5" id="offers">Special Offers</h2>
+    <h2 class="fk-font-display text-xl sm:text-2xl font-bold mb-5" id="offers" style="color: var(--fk-heading)">Special Offers</h2>
     <div id="offersGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
   </section>
 
   <!-- Pickup Branches -->
   <section id="branches">
-    <h2 class="text-xl sm:text-2xl font-bold text-heading mb-5">Pickup Locations</h2>
+    <h2 class="fk-font-display text-xl sm:text-2xl font-bold mb-5" style="color: var(--fk-heading)">Pickup Locations</h2>
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <% if (branches && branches.length) { %>
         <% branches.forEach(function(b) { %>
-          <a href="/menu?branch_id=<%= b.id %>" class="fk-card p-5 hover:border-primary transition block group">
+          <a href="/menu?branch_id=<%= b.id %>" class="fk-card p-5 transition block hover:opacity-95">
             <div class="flex items-center justify-between">
-              <h3 class="font-bold text-heading text-lg group-hover:text-primary transition"><%= b.name %></h3>
+              <h3 class="font-bold text-lg" style="color: var(--fk-heading)"><%= b.name %></h3>
               <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">Open</span>
             </div>
-            <% if (b.address) { %><p class="text-sm text-paragraph mt-1.5"><%= b.address %><%= b.city ? ', ' + b.city : '' %></p><% } %>
-            <% if (b.phone) { %><p class="text-xs text-placeholder mt-1">📞 <%= b.phone %></p><% } %>
-            <span class="inline-block mt-3 text-xs font-semibold text-primary">Order Pickup →</span>
+            <% if (b.address) { %><p class="text-sm mt-1.5" style="color: var(--fk-paragraph)"><%= b.address %><%= b.city ? ', ' + b.city : '' %></p><% } %>
+            <% if (b.phone) { %><p class="text-xs mt-1" style="color: var(--fk-paragraph)">📞 <%= b.phone %></p><% } %>
+            <span class="inline-block mt-3 text-xs font-semibold fk-text-primary">Order Pickup →</span>
           </a>
         <% }) %>
       <% } else { %>
-        <div class="fk-card p-5 text-sm text-paragraph">No active pickup branches seeded yet.</div>
+        <div class="fk-card p-5 text-sm" style="color: var(--fk-paragraph)">No active pickup branches seeded yet.</div>
       <% } %>
     </div>
   </section>
@@ -88,29 +148,29 @@
     const cats = d.categories || [];
     const items = d.items || [];
     document.getElementById('homeCategories').innerHTML = cats.map(c => `
-      <a href="/menu?cat=${c.id}" class="fk-card shrink-0 w-32 p-4 flex flex-col items-center text-center gap-2 hover:border-primary transition">
-        <span class="w-12 h-12 rounded-full bg-primary-light text-primary flex items-center justify-center text-xl">🍽️</span>
-        <span class="text-xs font-semibold text-heading leading-tight">${c.name}</span>
-      </a>`).join('') || '<p class="text-sm text-paragraph">No categories yet.</p>';
+      <a href="/menu?cat=${c.id}" class="fk-card shrink-0 w-32 p-4 flex flex-col items-center text-center gap-2 transition hover:opacity-90">
+        <span class="w-12 h-12 rounded-full fk-bg-primary-light fk-text-primary flex items-center justify-center text-xl">🍽️</span>
+        <span class="text-xs font-semibold leading-tight" style="color: var(--fk-heading)">${c.name}</span>
+      </a>`).join('') || '<p class="text-sm">No categories yet.</p>';
 
     const featured = items.filter(i => i.is_featured).slice(0, 8);
     const list = featured.length ? featured : items.slice(0, 8);
     document.getElementById('homeFeatured').innerHTML = list.map(i => `
-      <a href="/menu" class="fk-card overflow-hidden flex flex-col hover:border-primary transition group">
-        <div class="h-40 bg-canvas flex items-center justify-center overflow-hidden">
+      <a href="/menu" class="fk-card overflow-hidden flex flex-col transition group hover:opacity-95">
+        <div class="h-40 flex items-center justify-center overflow-hidden" style="background: var(--fk-bg)">
           ${i.image_url ? `<img src="${i.image_url}" class="w-full h-full object-cover group-hover:scale-105 transition" alt="${i.name}" />` : '<span class="text-5xl">🍲</span>'}
         </div>
         <div class="p-4 flex-1 flex flex-col justify-between gap-2">
           <div>
-            <h3 class="font-bold text-heading text-sm line-clamp-1">${i.name}</h3>
-            ${i.description ? `<p class="text-xs text-paragraph mt-1 line-clamp-2">${i.description}</p>` : ''}
+            <h3 class="font-bold text-sm line-clamp-1" style="color: var(--fk-heading)">${i.name}</h3>
+            ${i.description ? `<p class="text-xs mt-1 line-clamp-2" style="color: var(--fk-paragraph)">${i.description}</p>` : ''}
           </div>
           <div class="flex items-center justify-between pt-2">
-            <span class="font-extrabold text-heading text-sm">${fmt(i.price)}</span>
-            <span class="text-xs font-semibold text-primary bg-primary-light px-3 py-1 rounded-full">+ Add</span>
+            <span class="font-extrabold text-sm" style="color: var(--fk-heading)">${fmt(i.price)}</span>
+            <span class="text-xs font-semibold fk-text-primary fk-bg-primary-light px-3 py-1 rounded-full">+ Add</span>
           </div>
         </div>
-      </a>`).join('') || '<p class="text-sm text-paragraph">No dishes yet.</p>';
+      </a>`).join('') || '<p class="text-sm">No dishes yet.</p>';
   }).catch(() => {});
 
   fetch('/api/sliders').then(r => r.json()).then(d => {
@@ -118,9 +178,9 @@
     if (!list.length) return;
     const sec = document.getElementById('slidersSection'); sec.classList.remove('hidden');
     sec.innerHTML = list.map(s => `
-      <a href="${s.link_url || '/menu'}" class="fk-card p-6 bg-gradient-to-r from-primary-light to-white border-primary/20 hover:border-primary block">
-        <div class="font-bold text-heading text-lg">${s.title}</div>
-        ${s.subtitle ? `<p class="text-sm text-paragraph mt-1">${s.subtitle}</p>` : ''}
+      <a href="${s.link_url || '/menu'}" class="fk-card p-6 block">
+        <div class="font-bold text-lg fk-text-primary">${s.title}</div>
+        ${s.subtitle ? `<p class="text-sm mt-1" style="color: var(--fk-paragraph)">${s.subtitle}</p>` : ''}
       </a>`).join('');
   }).catch(() => {});
 
@@ -129,12 +189,12 @@
     if (!list.length) return;
     document.getElementById('offersSection').classList.remove('hidden');
     document.getElementById('offersGrid').innerHTML = list.map(o => `
-      <a href="/menu" class="fk-card p-5 border-primary/30 bg-primary-light/40 flex items-center justify-between gap-3">
+      <a href="/menu" class="fk-card p-5 flex items-center justify-between gap-3">
         <div>
-          <div class="font-bold text-heading">${o.name}</div>
-          <div class="text-xs text-paragraph mt-0.5">Pickup Special</div>
+          <div class="font-bold" style="color: var(--fk-heading)">${o.name}</div>
+          <div class="text-xs mt-0.5" style="color: var(--fk-paragraph)">Pickup Special</div>
         </div>
-        <div class="bg-primary text-white font-extrabold text-sm px-3.5 py-1.5 rounded-full">${Number(o.discount_percent)}% OFF</div>
+        <div class="fk-bg-primary text-white font-extrabold text-sm px-3.5 py-1.5 rounded-full">${Number(o.discount_percent)}% OFF</div>
       </a>`).join('');
   }).catch(() => {});
 </script>
