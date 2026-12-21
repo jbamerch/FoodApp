@@ -2,6 +2,7 @@
 <%- include('../partials/nav') %>
 
 <% const layout = site?.theme_layout || 'royal'; %>
+<% const branchHours = (activeBranch && activeBranch.operating_hours) || site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM'; %>
 <% const heroImg = site?.hero_image_url || ''; %>
 <% const circleImg = site?.hero_circle_image_url || site?.hero_image_url || ''; %>
 <% const circleZoom = Math.min(180, Math.max(100, parseInt(site?.hero_circle_zoom || '100', 10) || 100)); %>
@@ -32,7 +33,7 @@
           <a href="/menu" class="fk-btn-primary uppercase tracking-wider text-sm px-7 py-3.5">Start Pickup Order →</a>
           <span class="inline-flex items-center gap-1.5 text-xs text-stone-200">
             <span class="material-symbols-outlined text-base fk-text-primary">schedule</span>
-            <span><%= site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM' %></span>
+            <span><%= branchHours %></span>
           </span>
         </div>
       </div>
@@ -66,7 +67,7 @@
           </div>
           <div class="mt-9 flex items-center gap-2.5 text-slate-300 text-sm">
             <span class="material-symbols-outlined fk-text-primary text-xl">schedule</span>
-            <span><%= site?.footer_hours || 'Open Daily: 11:00 AM – 10:00 PM' %></span>
+            <span><%= branchHours %></span>
           </div>
         </div>
 
@@ -128,7 +129,7 @@
           <a href="/menu" class="fk-btn-primary px-7 py-3"><%= t('hero.cta_menu') %> →</a>
           <span class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-full border" style="border-color: var(--fk-border); color: var(--fk-paragraph);">
             <span class="material-symbols-outlined text-base fk-text-primary">schedule</span>
-            <span><%= site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM' %></span>
+            <span><%= branchHours %></span>
           </span>
         </div>
       </div>
@@ -164,9 +165,6 @@
         <div class="mt-7 flex flex-wrap gap-3 items-center">
           <a href="/menu" class="inline-flex items-center gap-2 rounded-full bg-white font-bold px-6 py-3 shadow-lg transition fk-text-primary">
             <%= t('hero.cta_menu') %> →
-          </a>
-          <a href="/#branches" class="inline-flex items-center gap-2 rounded-full bg-white/15 border border-white/30 text-white font-semibold px-6 py-3 hover:bg-white/25 transition">
-            Choose Branch
           </a>
         </div>
       </div>
@@ -241,35 +239,13 @@
     <h2 class="fk-font-display text-xl sm:text-2xl font-bold mb-5" id="offers" style="color: var(--fk-heading)">Special Offers</h2>
     <div id="offersGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
   </section>
-
-  <!-- Pickup Branches -->
-  <section id="branches">
-    <h2 class="fk-font-display text-xl sm:text-2xl font-bold mb-5" style="color: var(--fk-heading)">Pickup Locations</h2>
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <% if (branches && branches.length) { %>
-        <% branches.forEach(function(b) { %>
-          <a href="/menu?branch_id=<%= b.id %>" class="fk-card p-5 transition block hover:opacity-95">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-lg" style="color: var(--fk-heading)"><%= b.name %></h3>
-              <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">Open</span>
-            </div>
-            <% if (b.address) { %><p class="text-sm mt-1.5" style="color: var(--fk-paragraph)"><%= b.address %><%= b.city ? ', ' + b.city : '' %></p><% } %>
-            <% if (b.phone) { %><p class="text-xs mt-1" style="color: var(--fk-paragraph)">📞 <%= b.phone %></p><% } %>
-            <span class="inline-block mt-3 text-xs font-semibold fk-text-primary">Order Pickup →</span>
-          </a>
-        <% }) %>
-      <% } else { %>
-        <div class="fk-card p-5 text-sm" style="color: var(--fk-paragraph)">No active pickup branches seeded yet.</div>
-      <% } %>
-    </div>
-  </section>
 </main>
 
 <%- include('../partials/item-modal') %>
 <script src="/js/item-modal.js"></script>
 <script>
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
-  const DEFAULT_BRANCH_ID = <%- JSON.stringify(branches && branches[0] ? String(branches[0].id) : '') %>;
+  const DEFAULT_BRANCH_ID = <%- JSON.stringify(activeBranch ? String(activeBranch.id) : '') %>;
   const SHOW_HOME_IMAGES = window.FOODAPP_MENU_CONFIG ? window.FOODAPP_MENU_CONFIG.showImages : true;
   let allHomeItems = [];
 

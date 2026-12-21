@@ -1,3 +1,5 @@
+<% const showBranchSwitcher = (typeof activeNav === 'undefined') && Array.isArray(activeBranches) && activeBranches.length > 1; %>
+<% const isCurrentFav = showBranchSwitcher && activeBranch && Number(activeBranch.id) === Number(favoriteBranchId); %>
 <header class="site-header sticky top-0 z-40 shadow-sm">
   <div class="max-w-7xl mx-auto px-4 h-[72px] flex items-center justify-between gap-4">
     <!-- Brand / Logo -->
@@ -32,6 +34,26 @@
 
     <!-- Right Actions -->
     <div class="flex items-center gap-2.5">
+      <% if (showBranchSwitcher) { %>
+        <div class="hidden lg:inline-flex items-center gap-1 rounded-full border pl-2.5 pr-1 h-9 text-xs" style="border-color: var(--fk-border); background: var(--fk-bg); color: var(--fk-heading);">
+          <span aria-hidden="true">📍</span>
+          <select data-branch-switcher aria-label="Select location" class="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer max-w-[160px] truncate" style="color: var(--fk-heading);">
+            <% activeBranches.forEach(function(b) { %>
+              <option value="<%= b.id %>" data-name="<%= b.name %>" <%= activeBranch && Number(activeBranch.id) === Number(b.id) ? 'selected' : '' %> style="color: #0f172a; background: #ffffff;">
+                <%= b.name %><%= Number(b.id) === Number(favoriteBranchId) ? ' ★' : '' %>
+              </option>
+            <% }) %>
+          </select>
+          <button type="button" data-fav-branch-btn data-favorited="<%= isCurrentFav ? '1' : '0' %>"
+            title="<%= isCurrentFav ? 'Remove favorite location' : 'Set as favorite location' %>"
+            aria-label="<%= isCurrentFav ? 'Remove favorite location' : 'Set as favorite location' %>"
+            class="w-7 h-7 rounded-full flex items-center justify-center text-sm leading-none transition hover:opacity-80"
+            style="color: <%= isCurrentFav ? '#D4AF37' : 'var(--fk-paragraph)' %>;">
+            <%= isCurrentFav ? '★' : '☆' %>
+          </button>
+        </div>
+      <% } %>
+
       <% if (site?.nav_show_lang !== '0') { %>
         <div class="flex items-center border rounded-full p-0.5 text-[11px] font-semibold" style="border-color: var(--fk-border); background: var(--fk-bg);">
           <% availableLocales.forEach(function(loc) { %>
@@ -61,6 +83,29 @@
       <% } %>
     </div>
   </div>
+
+  <% if (showBranchSwitcher) { %>
+    <!-- Compact location bar for mobile / tablet when multiple branches exist -->
+    <div class="lg:hidden border-t px-4 py-1.5 flex items-center justify-center" style="border-color: var(--fk-border); background: var(--fk-bg);">
+      <div class="inline-flex items-center gap-1.5 text-xs max-w-full" style="color: var(--fk-heading);">
+        <span aria-hidden="true">📍</span>
+        <select data-branch-switcher aria-label="Select location" class="bg-transparent text-xs font-semibold focus:outline-none cursor-pointer truncate max-w-[230px]" style="color: var(--fk-heading);">
+          <% activeBranches.forEach(function(b) { %>
+            <option value="<%= b.id %>" data-name="<%= b.name %>" <%= activeBranch && Number(activeBranch.id) === Number(b.id) ? 'selected' : '' %> style="color: #0f172a; background: #ffffff;">
+              <%= b.name %><%= Number(b.id) === Number(favoriteBranchId) ? ' ★' : '' %>
+            </option>
+          <% }) %>
+        </select>
+        <button type="button" data-fav-branch-btn data-favorited="<%= isCurrentFav ? '1' : '0' %>"
+          title="<%= isCurrentFav ? 'Remove favorite location' : 'Set as favorite location' %>"
+          aria-label="<%= isCurrentFav ? 'Remove favorite location' : 'Set as favorite location' %>"
+          class="w-6 h-6 rounded-full flex items-center justify-center text-sm leading-none transition hover:opacity-80"
+          style="color: <%= isCurrentFav ? '#D4AF37' : 'var(--fk-paragraph)' %>;">
+          <%= isCurrentFav ? '★' : '☆' %>
+        </button>
+      </div>
+    </div>
+  <% } %>
 </header>
 
 <script>
@@ -70,4 +115,53 @@
     const el = document.getElementById('navCartTotal');
     if (el) el.textContent = '$' + tot.toFixed(2);
   } catch {}
+
+  (function () {
+    const switchers = document.querySelectorAll('[data-branch-switcher]');
+    const favBtns = document.querySelectorAll('[data-fav-branch-btn]');
+    if (!switchers.length) return;
+
+    function syncFavUI(favId) {
+      const activeId = switchers[0].value;
+      const isFav = Boolean(favId) && String(favId) === String(activeId);
+      switchers.forEach((sel) => {
+        Array.from(sel.options).forEach((opt) => {
+          const baseName = opt.dataset.name || opt.textContent.replace(/\s*★$/, '');
+          opt.textContent = (favId && String(opt.value) === String(favId)) ? `${baseName} ★` : baseName;
+        });
+      });
+      favBtns.forEach((btn) => {
+        btn.dataset.favorited = isFav ? '1' : '0';
+        btn.textContent = isFav ? '★' : '☆';
+        btn.title = isFav ? 'Remove favorite location' : 'Set as favorite location';
+        btn.setAttribute('aria-label', btn.title);
+        btn.style.color = isFav ? '#D4AF37' : 'var(--fk-paragraph)';
+      });
+    }
+
+    switchers.forEach((sel) => {
+      sel.addEventListener('change', (e) => {
+        const id = e.target.value;
+        document.cookie = `foodapp_branch=${encodeURIComponent(id)}; path=/; SameSite=Lax`;
+        const u = new URL(window.location.href);
+        u.searchParams.set('branch_id', id);
+        window.location.href = u.toString();
+      });
+    });
+
+    favBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const currentId = switchers[0].value;
+        const currentlyFav = btn.dataset.favorited === '1';
+        if (currentlyFav) {
+          document.cookie = 'foodapp_fav_branch=; path=/; max-age=0; SameSite=Lax';
+          syncFavUI(null);
+        } else {
+          document.cookie = `foodapp_fav_branch=${encodeURIComponent(currentId)}; path=/; max-age=31536000; SameSite=Lax`;
+          document.cookie = `foodapp_branch=${encodeURIComponent(currentId)}; path=/; SameSite=Lax`;
+          syncFavUI(currentId);
+        }
+      });
+    });
+  })();
 </script>

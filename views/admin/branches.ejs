@@ -6,7 +6,7 @@
   <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
       <h1 class="text-2xl font-bold text-white"><%= t('admin.branches') %></h1>
-      <p class="text-sm text-brand-muted mt-1">Manage pickup restaurant locations (multi-branch).</p>
+      <p class="text-sm text-brand-muted mt-1">Manage restaurant locations, hours, and contact info. If only one active branch exists, it is Main automatically. When multiple active branches exist, customers see a location dropdown in the storefront header.</p>
     </div>
     <button id="openBranchBtn" class="px-4 py-2 rounded-xl bg-brand-gold text-brand-navy font-bold hover:bg-brand-gold-dark self-start">
       + Add Branch
@@ -55,7 +55,16 @@
             <input name="postal_code" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
           </div>
         </div>
-        <div class="flex items-center gap-6 pt-2 text-sm text-brand-ink">
+        <div>
+          <label class="block text-xs text-brand-muted mb-1">Timezone</label>
+          <input name="timezone" placeholder="America/Toronto" value="America/Toronto" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs text-brand-muted mb-1">Operating Hours</label>
+          <textarea name="operating_hours" rows="3" placeholder="Mon–Fri: 11:00 AM – 10:00 PM&#10;Sat–Sun: 12:00 PM – 11:00 PM" class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center gap-6 pt-2 text-sm text-brand-ink">
+          <label class="flex items-center gap-2"><input type="checkbox" name="is_main" /> Set as Main Branch</label>
           <label class="flex items-center gap-2"><input type="checkbox" name="pickup_enabled" checked /> Pickup Enabled</label>
           <label class="flex items-center gap-2"><input type="checkbox" name="is_active" checked /> Active</label>
         </div>
@@ -75,6 +84,15 @@
   const form = document.getElementById('branchForm');
   const errEl = document.getElementById('branchError');
 
+  function formatAddress(b) {
+    const stateZip = [b.state, b.postal_code].filter(Boolean).join(' ');
+    return [b.address, b.city, stateZip].filter(Boolean).join(', ');
+  }
+
+  function escHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   async function loadBranches() {
     const res = await fetch('/api/admin/branches');
     const data = await res.json();
@@ -84,23 +102,36 @@
       container.innerHTML = '<p class="text-sm text-brand-muted">No branches yet.</p>';
       return;
     }
-    container.innerHTML = branchesCache.map(b => `
-      <div class="rounded-xl bg-brand-surface border border-slate-800 p-5 flex flex-col justify-between gap-3">
+    container.innerHTML = branchesCache.map(b => {
+      const addr = formatAddress(b);
+      const isMain = Number(b.is_main) === 1;
+      const isActive = Number(b.is_active) === 1;
+      return `
+      <div class="rounded-xl bg-brand-surface border ${isMain ? 'border-brand-gold' : 'border-slate-800'} p-5 flex flex-col justify-between gap-3">
         <div>
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="font-bold text-brand-gold">${b.name}</h3>
-            <span class="text-xs px-2 py-0.5 rounded ${b.is_active ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${b.is_active ? 'Active' : 'Inactive'}</span>
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="font-bold text-brand-gold">${escHtml(b.name)}</h3>
+            <div class="flex items-center gap-1.5 shrink-0">
+              ${isMain ? '<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-brand-gold/20 text-brand-gold border border-brand-gold/40">★ Main</span>' : ''}
+              <span class="text-xs px-2 py-0.5 rounded ${isActive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${isActive ? 'Active' : 'Inactive'}</span>
+            </div>
           </div>
-          <p class="text-xs text-slate-400 mt-1">Slug: ${b.slug}</p>
-          ${b.address ? `<p class="text-sm text-brand-muted mt-2">${b.address}${b.city ? ', ' + b.city : ''}</p>` : ''}
-          ${b.phone ? `<p class="text-xs text-slate-400 mt-1">${b.phone}</p>` : ''}
+          <p class="text-xs text-slate-400 mt-1">Slug: ${escHtml(b.slug)}${b.timezone ? ' · ' + escHtml(b.timezone) : ''}</p>
+          ${addr ? `<p class="text-sm text-brand-muted mt-2">📍 ${escHtml(addr)}</p>` : ''}
+          ${b.phone ? `<p class="text-xs text-slate-400 mt-1">📞 ${escHtml(b.phone)}</p>` : ''}
+          ${b.email ? `<p class="text-xs text-slate-400 mt-1">✉️ ${escHtml(b.email)}</p>` : ''}
+          ${b.operating_hours ? `<p class="text-xs text-slate-300 mt-2 whitespace-pre-line border-t border-slate-800 pt-2">🕒 ${escHtml(b.operating_hours)}</p>` : ''}
         </div>
-        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
           <span class="text-xs text-slate-400">${b.pickup_enabled ? 'Pickup ON' : 'Pickup OFF'}</span>
-          <button onclick="editBranch(${b.id})" class="text-xs font-semibold text-brand-gold hover:underline">Edit</button>
+          <div class="flex items-center gap-3">
+            ${isActive && !isMain ? `<button onclick="setMainBranch(${b.id})" class="text-xs font-semibold text-amber-400 hover:underline">Set as Main</button>` : ''}
+            <button onclick="editBranch(${b.id})" class="text-xs font-semibold text-brand-gold hover:underline">Edit</button>
+            ${branchesCache.length > 1 ? `<button onclick="deleteBranch(${b.id})" class="text-xs font-semibold text-rose-400 hover:underline">Delete</button>` : ''}
+          </div>
         </div>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   }
 
   function openModal(branch = null) {
@@ -116,8 +147,16 @@
       form.city.value = branch.city || '';
       form.state.value = branch.state || '';
       form.postal_code.value = branch.postal_code || '';
-      form.pickup_enabled.checked = Boolean(branch.pickup_enabled);
-      form.is_active.checked = Boolean(branch.is_active);
+      form.timezone.value = branch.timezone || 'America/Toronto';
+      form.operating_hours.value = branch.operating_hours || '';
+      form.is_main.checked = Boolean(Number(branch.is_main));
+      form.pickup_enabled.checked = Boolean(Number(branch.pickup_enabled));
+      form.is_active.checked = Boolean(Number(branch.is_active));
+    } else {
+      form.timezone.value = 'America/Toronto';
+      form.is_main.checked = branchesCache.length === 0;
+      form.pickup_enabled.checked = true;
+      form.is_active.checked = true;
     }
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -126,6 +165,28 @@
   window.editBranch = (id) => {
     const b = branchesCache.find(x => x.id === id);
     if (b) openModal(b);
+  };
+
+  window.setMainBranch = async (id) => {
+    const res = await fetch(`/api/admin/branches/${id}/main`, { method: 'PATCH' });
+    const json = await res.json();
+    if (!res.ok) {
+      alert(json.error || 'Could not set Main branch');
+      return;
+    }
+    loadBranches();
+  };
+
+  window.deleteBranch = async (id) => {
+    const b = branchesCache.find(x => x.id === id);
+    if (!confirm(`Delete branch "${b ? b.name : id}"?`)) return;
+    const res = await fetch(`/api/admin/branches/${id}`, { method: 'DELETE' });
+    const json = await res.json();
+    if (!res.ok) {
+      alert(json.error || 'Could not delete branch');
+      return;
+    }
+    loadBranches();
   };
 
   document.getElementById('openBranchBtn').addEventListener('click', () => openModal());
@@ -146,6 +207,9 @@
       city: form.city.value,
       state: form.state.value,
       postal_code: form.postal_code.value,
+      timezone: form.timezone.value,
+      operating_hours: form.operating_hours.value,
+      is_main: form.is_main.checked,
       pickup_enabled: form.pickup_enabled.checked,
       is_active: form.is_active.checked,
     };

@@ -12,11 +12,7 @@
     </div>
 
     <div class="flex flex-col sm:flex-row gap-2.5 sm:items-center">
-      <select id="branchSelect" class="fk-input sm:w-56">
-        <% branches.forEach(function(b) { %>
-          <option value="<%= b.id %>" <%= selectedBranchId === b.id ? 'selected' : '' %>><%= b.name %><%= b.city ? ' — ' + b.city : '' %></option>
-        <% }) %>
-      </select>
+      <input type="hidden" id="branchSelect" value="<%= selectedBranchId || '' %>" />
       <input id="menuSearch" type="search" placeholder="Search dishes..." class="fk-input sm:w-56" />
     </div>
   </div>

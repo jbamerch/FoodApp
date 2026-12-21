@@ -1,3 +1,11 @@
+<%
+  const footerBranchAddr = (activeBranch && typeof formatBranchAddress === 'function') ? formatBranchAddress(activeBranch) : '';
+  const displayAddress = footerBranchAddr || site?.footer_address || '';
+  const displayPhone = activeBranch?.phone || site?.footer_phone || '';
+  const displayEmail = activeBranch?.email || site?.footer_email || '';
+  const displayHours = activeBranch?.operating_hours || site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM';
+  const showBranchNameInFooter = Array.isArray(activeBranches) && activeBranches.length > 1 && activeBranch;
+%>
 <footer class="site-footer mt-auto">
   <div class="max-w-7xl mx-auto px-4 py-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
     <div class="space-y-3">
@@ -26,15 +34,16 @@
     <div>
       <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Visit & Contact</h4>
       <ul class="space-y-2 text-sm text-white/85">
-        <% if (site?.footer_address) { %><li>📍 <%= site.footer_address %></li><% } %>
-        <% if (site?.footer_phone) { %><li>📞 <%= site.footer_phone %></li><% } %>
-        <% if (site?.footer_email) { %><li>✉️ <%= site.footer_email %></li><% } %>
+        <% if (showBranchNameInFooter) { %><li class="font-semibold text-white"><%= activeBranch.name %></li><% } %>
+        <% if (displayAddress) { %><li>📍 <%= displayAddress %></li><% } %>
+        <% if (displayPhone) { %><li>📞 <%= displayPhone %></li><% } %>
+        <% if (displayEmail) { %><li>✉️ <%= displayEmail %></li><% } %>
       </ul>
     </div>
 
     <div>
       <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Operating Hours</h4>
-      <p class="text-sm text-white/85 whitespace-pre-line"><%= site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM' %></p>
+      <p class="text-sm text-white/85 whitespace-pre-line"><%= displayHours %></p>
       <% if (site?.social_instagram || site?.social_facebook) { %>
         <div class="flex gap-3 mt-3 text-xs">
           <% if (site?.social_instagram) { %><a href="<%= site.social_instagram %>" target="_blank" class="underline text-white/90">Instagram</a><% } %>

@@ -6,14 +6,7 @@
 
   <div class="grid gap-6 md:grid-cols-5">
     <form id="checkoutForm" class="md:col-span-3 space-y-4 fk-card p-6">
-      <div>
-        <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Pickup Branch *</label>
-        <select name="branch_id" id="coBranch" required class="fk-input">
-          <% branches.forEach(function(b) { %>
-            <option value="<%= b.id %>"><%= b.name %><%= b.address ? ' — ' + b.address : '' %></option>
-          <% }) %>
-        </select>
-      </div>
+      <input type="hidden" name="branch_id" id="coBranch" value="<%= selectedBranchId || '' %>" />
       <div class="grid sm:grid-cols-2 gap-3">
         <div>
           <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Full Name *</label>
@@ -164,7 +157,6 @@
       document.getElementById('placeOrderBtn').disabled = true;
       return;
     }
-    if (cart[0]?.branch_id) document.getElementById('coBranch').value = cart[0].branch_id;
     box.innerHTML = cart.map(i => `
       <div class="flex justify-between gap-2">
         <span style="color: var(--fk-heading)">${i.qty}× ${i.name}</span>

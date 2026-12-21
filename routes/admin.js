@@ -4,6 +4,7 @@ const { requireAuth, requirePermission } = require('../middleware/auth');
 const { uploadImage } = require('../middleware/upload');
 const { slugify } = require('../utils/slug');
 const sse = require('../services/sseService');
+const { invalidateBranchCache } = require('../services/branchContext');
 
 const router = express.Router();
 
@@ -41,9 +42,35 @@ router.post('/upload', requirePermission('menu.manage'), uploadImage.single('ima
 });
 
 // --- Branches (Multi-branch CRUD) ---
+async function ensureSingleMainBranch(conn, preferredMainId = null) {
+  if (preferredMainId) {
+    const [[target]] = await conn.query('SELECT id, is_active FROM branches WHERE id = ?', [preferredMainId]);
+    if (target && Number(target.is_active) === 1) {
+      await conn.query('UPDATE branches SET is_main = CASE WHEN id = ? THEN 1 ELSE 0 END', [preferredMainId]);
+    }
+  }
+
+  const [rows] = await conn.query('SELECT id, is_active, is_main FROM branches ORDER BY is_active DESC, id ASC');
+  if (!rows.length) return;
+
+  const active = rows.filter((r) => Number(r.is_active) === 1);
+  if (active.length === 1) {
+    await conn.query('UPDATE branches SET is_main = CASE WHEN id = ? THEN 1 ELSE 0 END', [active[0].id]);
+  } else if (active.length > 1) {
+    const activeMains = active.filter((r) => Number(r.is_main) === 1);
+    const keepId = activeMains.length ? activeMains[0].id : active[0].id;
+    const needsFix = activeMains.length !== 1 || rows.some((r) => Number(r.is_main) === 1 && r.id !== keepId);
+    if (needsFix) {
+      await conn.query('UPDATE branches SET is_main = CASE WHEN id = ? THEN 1 ELSE 0 END', [keepId]);
+    }
+  } else if (!rows.some((r) => Number(r.is_main) === 1)) {
+    await conn.query('UPDATE branches SET is_main = CASE WHEN id = ? THEN 1 ELSE 0 END', [rows[0].id]);
+  }
+}
+
 router.get('/branches', requirePermission('branches.manage'), async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT * FROM branches ORDER BY id ASC');
+    const [branches] = await db.query('SELECT * FROM branches ORDER BY is_main DESC, id ASC');
     res.json({ branches });
   } catch (err) {
     next(err);
@@ -51,13 +78,19 @@ router.get('/branches', requirePermission('branches.manage'), async (_req, res, 
 });
 
 router.post('/branches', requirePermission('branches.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
   try {
     const name = String(req.body.name || '').trim();
     if (!name) return res.status(400).json({ error: 'Branch name is required' });
     const slug = slugify(req.body.slug || name);
-    const [result] = await db.query(
-      `INSERT INTO branches (name, slug, email, phone, address, city, state, postal_code, timezone, pickup_enabled, delivery_enabled, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    const operatingHours = req.body.operating_hours ? String(req.body.operating_hours).trim() || null : null;
+    const timezone = String(req.body.timezone || 'America/Toronto').trim() || 'America/Toronto';
+    const wantMain = req.body.is_main === true || req.body.is_main === 1 || req.body.is_main === '1' || req.body.is_main === 'true';
+
+    await conn.beginTransaction();
+    const [result] = await conn.query(
+      `INSERT INTO branches (name, slug, email, phone, address, city, state, postal_code, timezone, operating_hours, is_main, pickup_enabled, delivery_enabled, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?)`,
       [
         name,
         slug,
@@ -67,31 +100,53 @@ router.post('/branches', requirePermission('branches.manage'), async (req, res, 
         req.body.city || null,
         req.body.state || null,
         req.body.postal_code || null,
-        req.body.timezone || 'America/Toronto',
+        timezone,
+        operatingHours,
         req.body.pickup_enabled === false || req.body.pickup_enabled === '0' ? 0 : 1,
         req.body.is_active === false || req.body.is_active === '0' ? 0 : 1,
       ]
     );
+    await ensureSingleMainBranch(conn, wantMain ? result.insertId : null);
+    await conn.commit();
+    invalidateBranchCache();
+
     const [[branch]] = await db.query('SELECT * FROM branches WHERE id = ?', [result.insertId]);
     res.status(201).json({ branch });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Branch slug already exists' });
     next(err);
+  } finally {
+    conn.release();
   }
 });
 
 router.put('/branches/:id', requirePermission('branches.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
   try {
     const id = Number(req.params.id);
-    const [[existing]] = await db.query('SELECT * FROM branches WHERE id = ?', [id]);
-    if (!existing) return res.status(404).json({ error: 'Branch not found' });
+    await conn.beginTransaction();
+    const [[existing]] = await conn.query('SELECT * FROM branches WHERE id = ?', [id]);
+    if (!existing) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Branch not found' });
+    }
 
     const name = req.body.name !== undefined ? String(req.body.name).trim() : existing.name;
     const slug = req.body.slug !== undefined ? slugify(req.body.slug || name) : existing.slug;
-    await db.query(
+    const operatingHours = req.body.operating_hours !== undefined
+      ? (String(req.body.operating_hours || '').trim() || null)
+      : existing.operating_hours;
+    const timezone = req.body.timezone !== undefined
+      ? (String(req.body.timezone || '').trim() || 'America/Toronto')
+      : existing.timezone;
+    const isActive = req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active;
+    const wantMain = req.body.is_main === true || req.body.is_main === 1 || req.body.is_main === '1' || req.body.is_main === 'true';
+
+    await conn.query(
       `UPDATE branches
        SET name = ?, slug = ?, email = ?, phone = ?, address = ?, city = ?, state = ?, postal_code = ?,
-           timezone = ?, pickup_enabled = ?, is_active = ?
+           timezone = ?, operating_hours = ?, pickup_enabled = ?, is_active = ?
        WHERE id = ?`,
       [
         name,
@@ -102,17 +157,90 @@ router.put('/branches/:id', requirePermission('branches.manage'), async (req, re
         req.body.city !== undefined ? req.body.city || null : existing.city,
         req.body.state !== undefined ? req.body.state || null : existing.state,
         req.body.postal_code !== undefined ? req.body.postal_code || null : existing.postal_code,
-        req.body.timezone !== undefined ? req.body.timezone : existing.timezone,
+        timezone,
+        operatingHours,
         req.body.pickup_enabled !== undefined ? (req.body.pickup_enabled ? 1 : 0) : existing.pickup_enabled,
-        req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+        isActive,
         id,
       ]
     );
+
+    if (req.body.is_main !== undefined && !wantMain && Number(existing.is_main) === 1) {
+      await conn.query('UPDATE branches SET is_main = 0 WHERE id = ?', [id]);
+    }
+    await ensureSingleMainBranch(conn, wantMain ? id : null);
+    await conn.commit();
+    invalidateBranchCache();
+
     const [[branch]] = await db.query('SELECT * FROM branches WHERE id = ?', [id]);
     res.json({ branch });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'Branch slug already exists' });
     next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.patch('/branches/:id/main', requirePermission('branches.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const id = Number(req.params.id);
+    await conn.beginTransaction();
+    const [[existing]] = await conn.query('SELECT * FROM branches WHERE id = ?', [id]);
+    if (!existing) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Branch not found' });
+    }
+    if (!Number(existing.is_active)) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Only an active branch can be set as Main.' });
+    }
+    await ensureSingleMainBranch(conn, id);
+    await conn.commit();
+    invalidateBranchCache();
+
+    const [[branch]] = await db.query('SELECT * FROM branches WHERE id = ?', [id]);
+    res.json({ branch });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.delete('/branches/:id', requirePermission('branches.manage'), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const id = Number(req.params.id);
+    await conn.beginTransaction();
+    const [[existing]] = await conn.query('SELECT id FROM branches WHERE id = ?', [id]);
+    if (!existing) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Branch not found' });
+    }
+    const [[countRow]] = await conn.query('SELECT COUNT(*) AS count FROM branches');
+    if (Number(countRow.count) <= 1) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Cannot delete the last remaining branch.' });
+    }
+    const [[orderRow]] = await conn.query('SELECT COUNT(*) AS count FROM orders WHERE branch_id = ?', [id]);
+    if (Number(orderRow.count) > 0) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Cannot delete a branch that has orders. Mark it Inactive instead.' });
+    }
+    await conn.query('DELETE FROM branches WHERE id = ?', [id]);
+    await ensureSingleMainBranch(conn, null);
+    await conn.commit();
+    invalidateBranchCache();
+    res.json({ ok: true });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    next(err);
+  } finally {
+    conn.release();
   }
 });
 

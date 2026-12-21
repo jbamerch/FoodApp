@@ -18,10 +18,10 @@ router.get('/site-settings', async (_req, res, next) => {
 router.get('/branches', async (_req, res, next) => {
   try {
     const [branches] = await db.query(
-      `SELECT id, name, slug, phone, address, city, state, postal_code, timezone, pickup_enabled
+      `SELECT id, name, slug, email, phone, address, city, state, postal_code, timezone, operating_hours, is_main, pickup_enabled
        FROM branches
        WHERE is_active = 1 AND pickup_enabled = 1
-       ORDER BY name ASC`
+       ORDER BY is_main DESC, name ASC`
     );
     res.json({ branches });
   } catch (err) {

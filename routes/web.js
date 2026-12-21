@@ -8,9 +8,7 @@ const router = express.Router();
 // --- Storefront (Pickup Only) ---
 router.get('/', async (req, res, next) => {
   try {
-    const [branches] = await db.query(
-      'SELECT id, name, slug, address, city, phone FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY id ASC'
-    ).catch(() => [[]]);
+    const branches = res.locals.activeBranches || [];
 
     let heroDish = null;
     try {
@@ -59,12 +57,10 @@ router.get('/', async (req, res, next) => {
   }
 });
 
-router.get('/menu', async (req, res, next) => {
+router.get('/menu', async (_req, res, next) => {
   try {
-    const [branches] = await db.query(
-      'SELECT id, name, slug, address, city, phone FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY id ASC'
-    );
-    const selectedBranchId = req.query.branch_id ? Number(req.query.branch_id) : (branches[0]?.id || null);
+    const branches = res.locals.activeBranches || [];
+    const selectedBranchId = res.locals.activeBranch?.id || null;
     res.render('storefront/menu', {
       pageTitle: `${res.locals.t('nav.menu')} - ${res.locals.t('app_name')}`,
       branches,
@@ -77,14 +73,15 @@ router.get('/menu', async (req, res, next) => {
 
 router.get('/checkout', async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT id, name, address, city FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY id ASC');
+    const branches = res.locals.activeBranches || [];
+    const selectedBranchId = res.locals.activeBranch?.id || null;
     const [pmRows] = await db.query('SELECT slug, name FROM payment_methods WHERE is_enabled = 1 ORDER BY sort_order ASC');
     const configuredMap = new Map(getEnabledProviders().map((p) => [p.slug, p.configured]));
     const paymentMethods = pmRows.map((p) => ({
       ...p,
       configured: configuredMap.has(p.slug) ? Boolean(configuredMap.get(p.slug)) : true,
     }));
-    res.render('storefront/checkout', { pageTitle: 'Pickup Checkout', branches, paymentMethods });
+    res.render('storefront/checkout', { pageTitle: 'Pickup Checkout', branches, selectedBranchId, paymentMethods });
   } catch (err) {
     next(err);
   }
@@ -111,7 +108,7 @@ router.get('/order/:orderNumber/receipt', async (req, res, next) => {
 
 router.get('/kiosk', async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY id ASC');
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 AND pickup_enabled = 1 ORDER BY is_main DESC, id ASC');
     res.render('storefront/kiosk', { pageTitle: 'Self-Order Kiosk', branches });
   } catch (err) {
     next(err);
@@ -156,7 +153,7 @@ router.get('/login', (req, res) => {
 // --- Admin & Restaurant Operations Portal (Default-Deny) ---
 router.get('/admin', requireAuth, requirePermission('dashboard.view'), async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT id, name, slug, pickup_enabled, is_active FROM branches ORDER BY id ASC');
+    const [branches] = await db.query('SELECT id, name, slug, pickup_enabled, is_active FROM branches ORDER BY is_main DESC, id ASC');
     res.render('admin/dashboard', { pageTitle: res.locals.t('admin.dashboard'), branches, activeNav: 'dashboard' });
   } catch (err) {
     next(err);
@@ -169,7 +166,7 @@ router.get('/admin/orders', requireAuth, requirePermission('orders.view'), (_req
 
 router.get('/admin/pos', requireAuth, requirePermission('pos.use'), async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/pos', { pageTitle: 'POS', activeNav: 'pos', branches });
   } catch (err) {
     next(err);
@@ -190,7 +187,7 @@ router.get('/admin/branches', requireAuth, requirePermission('branches.manage'),
 
 router.get('/admin/menu', requireAuth, requirePermission('menu.manage'), async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     const [languages] = await db.query('SELECT code, name FROM languages WHERE is_active = 1 ORDER BY is_default DESC, code ASC');
     res.render('admin/menu', { pageTitle: res.locals.t('admin.menu'), activeNav: 'menu', branches, languages });
   } catch (err) {
@@ -200,7 +197,7 @@ router.get('/admin/menu', requireAuth, requirePermission('menu.manage'), async (
 
 router.get('/admin/tables', requireAuth, requirePermission('tables.manage'), async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/tables', { pageTitle: 'Dining Tables & QR', activeNav: 'tables', branches });
   } catch (err) {
     next(err);
@@ -213,7 +210,7 @@ router.get('/admin/coupons', requireAuth, requirePermission('coupons.manage'), (
 
 router.get('/admin/staff', requireAuth, requirePermission('staff.manage'), async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/staff', { pageTitle: 'Staff & Users', activeNav: 'staff', branches });
   } catch (err) {
     next(err);
@@ -226,7 +223,7 @@ router.get('/admin/reports', requireAuth, requirePermission('reports.view'), (_r
 
 router.get('/admin/extras', requireAuth, requirePermission('settings.manage'), async (_req, res, next) => {
   try {
-    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY id ASC');
+    const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/extras', { pageTitle: 'Marketing & Extras', activeNav: 'extras', branches });
   } catch (err) {
     next(err);
