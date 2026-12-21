@@ -30,6 +30,8 @@ const DEFAULTS = {
   cash_dollar_cap: '60',
   max_open_cash_orders: '1',
   hero_animations_enabled: '1',
+  menu_show_images: '1',
+  menu_variation_style: 'radio', // 'radio' | 'dropdown'
   commitment_enabled: '1',
   commitment_eyebrow: 'Our Commitment',
   commitment_title: 'The Jai Standard',
@@ -106,6 +108,7 @@ async function saveSiteSettings(input = {}) {
     if (!ALLOWED_KEYS.has(k)) continue;
     let val = String(v ?? '').trim();
     if (k === 'theme_layout' && !validLayouts.has(val)) val = 'royal';
+    if (k === 'menu_variation_style' && !['radio', 'dropdown'].includes(val)) val = 'radio';
     if (k === 'color_primary' && !/^#[0-9a-fA-F]{6}$/.test(val)) continue;
     if (k === 'cash_dollar_cap') {
       const n = Number(val);

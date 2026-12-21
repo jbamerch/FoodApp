@@ -1,0 +1,223 @@
+(() => {
+  const modal = document.getElementById('itemModal');
+  if (!modal) return;
+
+  const state = {
+    item: null,
+    qty: 1,
+    branchId: '',
+    onAdded: null,
+  };
+
+  const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+  const getConfig = () => window.FOODAPP_MENU_CONFIG || { showImages: true, variationStyle: 'radio' };
+
+  const dietaryBadge = (type) => {
+    if (type === 'veg') return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">VEG</span>';
+    if (type === 'vegan') return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">VEGAN</span>';
+    if (type === 'non_veg') return '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">NON-VEG</span>';
+    return '';
+  };
+
+  function close() {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+
+  function showToast(text) {
+    const toast = document.getElementById('itemAddedToast');
+    const txt = document.getElementById('itemAddedToastText');
+    if (!toast) return;
+    if (txt) txt.textContent = text;
+    toast.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toast.classList.add('hidden'), 3500);
+  }
+
+  function getSelectedVariations() {
+    const selected = [];
+    const cfg = getConfig();
+    if (cfg.variationStyle === 'dropdown') {
+      modal.querySelectorAll('select[data-var-group]').forEach((sel) => {
+        const opt = sel.options[sel.selectedIndex];
+        if (opt && opt.value) {
+          selected.push({
+            id: Number(opt.value),
+            name: opt.dataset.name,
+            price: Number(opt.dataset.price || 0),
+          });
+        }
+      });
+    } else {
+      modal.querySelectorAll('input[data-var-radio]:checked').forEach((inp) => {
+        selected.push({
+          id: Number(inp.value),
+          name: inp.dataset.name,
+          price: Number(inp.dataset.price || 0),
+        });
+      });
+    }
+    return selected;
+  }
+
+  function calcTotal() {
+    if (!state.item) return 0;
+    let unit = Number(state.item.price || 0);
+    getSelectedVariations().forEach((v) => { unit += Number(v.price || 0); });
+    modal.querySelectorAll('input[name="modal_extra"]:checked').forEach((el) => {
+      unit += Number(el.dataset.price || 0);
+    });
+    return unit * state.qty;
+  }
+
+  function updatePrice() {
+    document.getElementById('modalPrice').textContent = fmt(calcTotal());
+  }
+
+  function open(item, options = {}) {
+    if (!item) return;
+    const cfg = getConfig();
+    state.item = item;
+    state.qty = 1;
+    state.branchId = options.branchId || '';
+    state.onAdded = typeof options.onAdded === 'function' ? options.onAdded : null;
+
+    // Photo header
+    const imgWrap = document.getElementById('modalImgWrap');
+    const imgEl = document.getElementById('modalImg');
+    const closeNoImg = document.getElementById('modalCloseNoImg');
+    if (cfg.showImages && item.image_url) {
+      imgEl.src = item.image_url;
+      imgEl.alt = item.name || '';
+      imgWrap.classList.remove('hidden');
+      closeNoImg.classList.add('hidden');
+    } else {
+      imgEl.src = '';
+      imgWrap.classList.add('hidden');
+      closeNoImg.classList.remove('hidden');
+    }
+
+    document.getElementById('modalTitle').textContent = item.name || '';
+    document.getElementById('modalBadge').innerHTML = dietaryBadge(item.dietary_type);
+    document.getElementById('modalBasePrice').textContent = fmt(item.price);
+    document.getElementById('modalDesc').textContent = item.description || '';
+    document.getElementById('modalQty').textContent = '1';
+    document.getElementById('modalNotes').value = '';
+
+    // Variations grouped by attribute_name (radio buttons OR dropdown)
+    const varWrap = document.getElementById('modalVariations');
+    const varList = document.getElementById('modalVariationsList');
+    const vars = Array.isArray(item.variations) ? item.variations : [];
+    if (vars.length) {
+      varWrap.classList.remove('hidden');
+      const groups = {};
+      vars.forEach((v) => {
+        const gName = v.attribute_name || 'Options';
+        (groups[gName] = groups[gName] || []).push(v);
+      });
+
+      varList.innerHTML = Object.entries(groups).map(([gName, list], gIdx) => {
+        if (cfg.variationStyle === 'dropdown') {
+          const opts = list.map((v, idx) => {
+            const extra = Number(v.price) > 0 ? ` (+${fmt(v.price)})` : '';
+            return `<option value="${v.id}" data-name="${v.name}" data-price="${v.price}" ${idx === 0 ? 'selected' : ''}>${v.name}${extra}</option>`;
+          }).join('');
+          return `
+            <div>
+              <label class="block text-xs font-bold uppercase tracking-wider mb-1.5" style="color: var(--fk-heading);">${gName}</label>
+              <select data-var-group="${gIdx}" class="fk-input">${opts}</select>
+            </div>`;
+        }
+        const radios = list.map((v, idx) => `
+          <label class="flex items-center justify-between text-sm rounded-xl px-3.5 py-2.5 border cursor-pointer" style="background: var(--fk-bg); border-color: var(--fk-border); color: var(--fk-heading);">
+            <span class="flex items-center gap-2">
+              <input type="radio" data-var-radio="1" name="modal_var_${gIdx}" value="${v.id}" data-name="${v.name}" data-price="${v.price}" ${idx === 0 ? 'checked' : ''} style="accent-color: var(--fk-primary);" />
+              <span>${v.name}</span>
+            </span>
+            <span class="fk-text-primary font-semibold text-xs">${Number(v.price) > 0 ? '+' + fmt(v.price) : 'Included'}</span>
+          </label>`).join('');
+        return `
+          <div class="space-y-1.5">
+            <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--fk-heading);">${gName}</div>
+            ${radios}
+          </div>`;
+      }).join('');
+    } else {
+      varWrap.classList.add('hidden');
+      varList.innerHTML = '';
+    }
+
+    // Extras (always checkboxes)
+    const extWrap = document.getElementById('modalExtras');
+    const extList = document.getElementById('modalExtrasList');
+    const extras = Array.isArray(item.extras) ? item.extras : [];
+    if (extras.length) {
+      extWrap.classList.remove('hidden');
+      extList.innerHTML = extras.map((e) => `
+        <label class="flex items-center justify-between text-sm rounded-xl px-3.5 py-2.5 border cursor-pointer" style="background: var(--fk-bg); border-color: var(--fk-border); color: var(--fk-heading);">
+          <span class="flex items-center gap-2">
+            <input type="checkbox" name="modal_extra" value="${e.id}" data-name="${e.name}" data-price="${e.price}" style="accent-color: var(--fk-primary);" />
+            <span>${e.name}</span>
+          </span>
+          <span class="fk-text-primary font-semibold text-xs">+${fmt(e.price)}</span>
+        </label>`).join('');
+    } else {
+      extWrap.classList.add('hidden');
+      extList.innerHTML = '';
+    }
+
+    modal.querySelectorAll('input, select').forEach((el) => el.addEventListener('change', updatePrice));
+    updatePrice();
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  modal.querySelectorAll('[data-close-item-modal]').forEach((btn) => btn.addEventListener('click', close));
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) close(); });
+
+  document.getElementById('qtyMinus').addEventListener('click', () => {
+    if (state.qty > 1) {
+      state.qty--;
+      document.getElementById('modalQty').textContent = state.qty;
+      updatePrice();
+    }
+  });
+  document.getElementById('qtyPlus').addEventListener('click', () => {
+    state.qty++;
+    document.getElementById('modalQty').textContent = state.qty;
+    updatePrice();
+  });
+
+  document.getElementById('addToCartBtn').addEventListener('click', () => {
+    if (!state.item) return;
+    const chosenVars = getSelectedVariations();
+    const checkedExtras = [...modal.querySelectorAll('input[name="modal_extra"]:checked')];
+    const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
+    const lineTotal = calcTotal();
+
+    cart.push({
+      branch_id: state.branchId,
+      item_id: state.item.id,
+      name: state.item.name,
+      qty: state.qty,
+      variation_id: chosenVars[0]?.id || null,
+      variation: chosenVars.length ? chosenVars.map((v) => v.name).join(', ') : null,
+      extra_ids: checkedExtras.map((x) => Number(x.value)),
+      extras: checkedExtras.map((x) => x.dataset.name),
+      notes: document.getElementById('modalNotes').value.trim(),
+      lineTotal,
+    });
+
+    localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
+    const navTot = document.getElementById('navCartTotal');
+    if (navTot) navTot.textContent = fmt(cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0));
+
+    const itemName = state.item.name;
+    close();
+    if (state.onAdded) state.onAdded(cart);
+    else showToast(`Added ${state.qty}× ${itemName} to cart!`);
+  });
+
+  window.FoodAppItemModal = { open, close, dietaryBadge };
+})();

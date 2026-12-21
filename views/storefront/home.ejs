@@ -84,7 +84,7 @@
 
             <% if (typeof heroDish !== 'undefined' && heroDish) { %>
               <!-- Floating Glassmorphic Featured Dish Card (server-picked on every page refresh) -->
-              <a href="/menu" id="heroFloatCard" class="absolute -bottom-5 -left-2 sm:-left-6 glass-surface p-3.5 sm:p-4 rounded-2xl shadow-2xl z-20 flex items-center gap-3.5 hover:scale-105 transition-transform <%= animOn ? 'fk-float-card' : '' %>">
+              <button type="button" data-hero-dish-id="<%= heroDish.id %>" id="heroFloatCard" class="absolute -bottom-5 -left-2 sm:-left-6 glass-surface p-3.5 sm:p-4 rounded-2xl shadow-2xl z-20 flex items-center gap-3.5 hover:scale-105 transition-transform cursor-pointer <%= animOn ? 'fk-float-card' : '' %>">
                 <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/15" style="background: rgba(212,175,55,0.15);">
                   <% if (heroDish.image_url) { %>
                     <img src="<%= heroDish.image_url %>" alt="<%= heroDish.name %>" class="w-full h-full object-cover object-center" />
@@ -97,7 +97,7 @@
                   <div class="fk-text-primary text-[10px] tracking-wider my-0.5">★★★★★</div>
                   <span class="fk-text-primary font-bold text-xs sm:text-sm">$<%= Number(heroDish.price || 0).toFixed(2) %></span>
                 </div>
-              </a>
+              </button>
             <% } %>
 
             <% if (animOn) { %>
@@ -265,36 +265,74 @@
   </section>
 </main>
 
+<%- include('../partials/item-modal') %>
+<script src="/js/item-modal.js"></script>
 <script>
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
-  fetch(`/api/menu?lang=${encodeURIComponent(<%- JSON.stringify(lang) %>)}`).then(r => r.json()).then(d => {
+  const DEFAULT_BRANCH_ID = <%- JSON.stringify(branches && branches[0] ? String(branches[0].id) : '') %>;
+  const SHOW_HOME_IMAGES = window.FOODAPP_MENU_CONFIG ? window.FOODAPP_MENU_CONFIG.showImages : true;
+  let allHomeItems = [];
+
+  function openHomeItem(id) {
+    const item = allHomeItems.find(x => Number(x.id) === Number(id));
+    if (item && window.FoodAppItemModal) {
+      window.FoodAppItemModal.open(item, { branchId: DEFAULT_BRANCH_ID });
+    }
+  }
+
+  document.getElementById('heroFloatCard')?.addEventListener('click', () => {
+    const id = Number(document.getElementById('heroFloatCard').dataset.heroDishId);
+    if (id) openHomeItem(id);
+  });
+
+  fetch(`/api/menu?lang=${encodeURIComponent(<%- JSON.stringify(lang) %>)}&branch_id=${encodeURIComponent(DEFAULT_BRANCH_ID)}`).then(r => r.json()).then(d => {
     const cats = d.categories || [];
     const items = d.items || [];
+    allHomeItems = items;
     document.getElementById('homeCategories').innerHTML = cats.map(c => `
       <a href="/menu?cat=${c.id}" class="fk-card shrink-0 w-32 p-4 flex flex-col items-center text-center gap-2 transition hover:opacity-90">
         <span class="w-12 h-12 rounded-full fk-bg-primary-light fk-text-primary flex items-center justify-center text-xl">🍽️</span>
         <span class="text-xs font-semibold leading-tight" style="color: var(--fk-heading)">${c.name}</span>
-      </a>`).join('') || '<p class="text-sm">No categories yet.</p>';
+      </a>`).join('') || '<p class="text-sm" style="color: var(--fk-paragraph)">No categories yet.</p>';
 
     const featured = items.filter(i => i.is_featured).slice(0, 8);
     const list = featured.length ? featured : items.slice(0, 8);
+    const badge = (t) => window.FoodAppItemModal ? window.FoodAppItemModal.dietaryBadge(t) : '';
 
     document.getElementById('homeFeatured').innerHTML = list.map(i => `
-      <a href="/menu" class="fk-card overflow-hidden flex flex-col transition group hover:opacity-95">
-        <div class="h-40 flex items-center justify-center overflow-hidden" style="background: var(--fk-bg)">
-          ${i.image_url ? `<img src="${i.image_url}" class="w-full h-full object-cover group-hover:scale-105 transition" alt="${i.name}" />` : '<span class="text-5xl">🍲</span>'}
-        </div>
+      <div data-home-item="${i.id}" role="button" tabindex="0" class="fk-card overflow-hidden flex flex-col cursor-pointer transition group hover:opacity-95">
+        ${SHOW_HOME_IMAGES ? `
+          <div class="h-40 flex items-center justify-center overflow-hidden relative" style="background: var(--fk-bg)">
+            ${i.image_url ? `<img src="${i.image_url}" class="w-full h-full object-cover object-center group-hover:scale-105 transition" alt="${i.name}" />` : '<span class="text-5xl">🍲</span>'}
+            <div class="absolute top-3 left-3">${badge(i.dietary_type)}</div>
+          </div>
+        ` : ''}
         <div class="p-4 flex-1 flex flex-col justify-between gap-2">
           <div>
-            <h3 class="font-bold text-sm line-clamp-1" style="color: var(--fk-heading)">${i.name}</h3>
+            <div class="flex items-start justify-between gap-2">
+              <h3 class="font-bold text-sm" style="color: var(--fk-heading)">${i.name}</h3>
+              ${!SHOW_HOME_IMAGES ? `<span class="shrink-0">${badge(i.dietary_type)}</span>` : ''}
+            </div>
             ${i.description ? `<p class="text-xs mt-1 line-clamp-2" style="color: var(--fk-paragraph)">${i.description}</p>` : ''}
           </div>
-          <div class="flex items-center justify-between pt-2">
+          <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--fk-border)">
             <span class="font-extrabold text-sm" style="color: var(--fk-heading)">${fmt(i.price)}</span>
-            <span class="text-xs font-semibold fk-text-primary fk-bg-primary-light px-3 py-1 rounded-full">+ Add</span>
+            <button type="button" data-home-item="${i.id}" class="text-xs font-semibold fk-text-primary fk-bg-primary-light px-3 py-1 rounded-full">+ Add</button>
           </div>
         </div>
-      </a>`).join('') || '<p class="text-sm">No dishes yet.</p>';
+      </div>`).join('') || '<p class="text-sm" style="color: var(--fk-paragraph)">No dishes yet.</p>';
+
+    document.getElementById('homeFeatured').querySelectorAll('[data-home-item]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openHomeItem(Number(el.dataset.homeItem));
+      });
+      if (el.getAttribute('role') === 'button') {
+        el.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHomeItem(Number(el.dataset.homeItem)); }
+        });
+      }
+    });
   }).catch(() => {});
 
   fetch('/api/sliders').then(r => r.json()).then(d => {

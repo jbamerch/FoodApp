@@ -1,0 +1,66 @@
+<!-- Shared Theme-Aware Item Detail & Customization Modal -->
+<div id="itemModal" class="fixed inset-0 bg-black/65 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+  <div class="rounded-3xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto border" style="background: var(--fk-surface); border-color: var(--fk-border); color: var(--fk-heading);">
+    <!-- Optional Photo Header -->
+    <div id="modalImgWrap" class="relative h-48 w-full overflow-hidden hidden" style="background: var(--fk-bg);">
+      <img id="modalImg" src="" alt="" class="w-full h-full object-cover object-center" />
+      <button type="button" data-close-item-modal class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white text-xl leading-none flex items-center justify-center">&times;</button>
+    </div>
+
+    <div class="p-6 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 id="modalTitle" class="fk-font-display text-xl font-bold" style="color: var(--fk-heading);"></h2>
+            <span id="modalBadge"></span>
+          </div>
+          <div id="modalBasePrice" class="text-sm font-extrabold fk-text-primary mt-0.5"></div>
+          <p id="modalDesc" class="text-sm mt-1.5" style="color: var(--fk-paragraph);"></p>
+        </div>
+        <button type="button" id="modalCloseNoImg" data-close-item-modal class="w-8 h-8 rounded-full text-xl leading-none flex items-center justify-center shrink-0 border" style="background: var(--fk-bg); border-color: var(--fk-border); color: var(--fk-paragraph);">&times;</button>
+      </div>
+
+      <!-- Variations (Radio Buttons or Dropdown, controlled from /admin/settings) -->
+      <div id="modalVariations" class="space-y-3 hidden">
+        <div id="modalVariationsList" class="space-y-3"></div>
+      </div>
+
+      <!-- Extras / Toppings (Always Checkboxes) -->
+      <div id="modalExtras" class="space-y-2 hidden">
+        <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--fk-heading);">Extras / Toppings</div>
+        <div id="modalExtrasList" class="space-y-1.5"></div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold mb-1" style="color: var(--fk-heading);">Special Instructions</label>
+        <textarea id="modalNotes" rows="2" placeholder="No onions, extra napkins..." class="fk-input"></textarea>
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t" style="border-color: var(--fk-border);">
+        <div class="flex items-center gap-3 border rounded-full px-2 py-1" style="background: var(--fk-bg); border-color: var(--fk-border);">
+          <button type="button" id="qtyMinus" class="w-7 h-7 rounded-full font-bold border" style="background: var(--fk-surface); border-color: var(--fk-border); color: var(--fk-heading);">−</button>
+          <span id="modalQty" class="font-bold w-5 text-center text-sm" style="color: var(--fk-heading);">1</span>
+          <button type="button" id="qtyPlus" class="w-7 h-7 rounded-full font-bold border" style="background: var(--fk-surface); border-color: var(--fk-border); color: var(--fk-heading);">+</button>
+        </div>
+        <button type="button" id="addToCartBtn" class="fk-btn-primary text-sm">
+          Add to Cart · <span id="modalPrice">$0.00</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Toast (used when adding from Homepage) -->
+<div id="itemAddedToast" class="fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto z-50 hidden">
+  <div class="rounded-2xl px-4 py-3 shadow-2xl border flex items-center justify-between gap-4 text-sm" style="background: var(--fk-surface); border-color: var(--fk-primary); color: var(--fk-heading);">
+    <span id="itemAddedToastText" class="font-semibold">Added to pickup cart!</span>
+    <a href="/checkout" class="fk-text-primary font-bold underline whitespace-nowrap">Checkout →</a>
+  </div>
+</div>
+
+<script>
+  window.FOODAPP_MENU_CONFIG = {
+    showImages: <%- JSON.stringify(site?.menu_show_images !== '0') %>,
+    variationStyle: <%- JSON.stringify(site?.menu_variation_style || 'radio') %>,
+  };
+</script>
