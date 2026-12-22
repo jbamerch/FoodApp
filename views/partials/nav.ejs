@@ -19,6 +19,9 @@
       <span class="fk-font-display font-bold text-lg sm:text-xl tracking-tight truncate" style="color: <%= isAdminPage ? 'var(--fk-heading)' : 'var(--sf-text-header)' %>;">
         <%= brandTitle %>
       </span>
+      <% if (isAdminPage) { %>
+        <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10.5px] font-bold uppercase tracking-wider" style="background: var(--fk-primary-light); color: var(--fk-primary);">Portal</span>
+      <% } %>
     </a>
 
     <!-- Navigation Links -->
@@ -78,9 +81,9 @@
 
       <% if (isAdminPage) { %>
         <button type="button" id="adminThemeToggle" aria-label="Toggle light or dark theme"
-          class="inline-flex items-center gap-1.5 rounded-full border text-xs font-semibold h-9 px-3.5 transition hover:opacity-80"
+          class="inline-flex items-center gap-1.5 rounded-xl border text-xs font-semibold h-9 px-3 transition hover:opacity-80 cursor-pointer"
           style="border-color: var(--fk-border); background: var(--fk-bg); color: var(--fk-heading);">
-          <span id="adminThemeIcon">🌙</span>
+          <span id="adminThemeIcon" class="material-symbols-outlined text-base leading-none">dark_mode</span>
           <span id="adminThemeLabel" class="hidden sm:inline">Dark</span>
         </button>
       <% } else { %>
@@ -220,7 +223,7 @@
     const label = document.getElementById('adminThemeLabel');
     function sync(theme) {
       const isDark = theme === 'dark';
-      if (icon) icon.textContent = isDark ? '☀️' : '🌙';
+      if (icon) icon.textContent = isDark ? 'light_mode' : 'dark_mode';
       if (label) label.textContent = isDark ? 'Light' : 'Dark';
       btn.title = isDark ? 'Switch to Light theme' : 'Switch to Dark theme';
     }

@@ -1,14 +1,20 @@
-<!-- Mobile Admin Drawer Toggle -->
-<div class="admin-mobile-bar lg:hidden border-b px-4 py-2.5 flex items-center justify-between" style="background: var(--fk-surface); border-color: var(--fk-border);">
-  <span class="text-sm font-bold" style="color: var(--fk-heading);">Restaurant Panel</span>
-  <button id="dbMenuToggle" type="button" class="px-3.5 py-1.5 rounded-full fk-bg-primary-light fk-text-primary text-xs font-semibold">☰ Menu</button>
+<!-- Mobile Pinned Admin Drawer Toggle (always stays beneath 66px header) -->
+<div class="admin-mobile-bar lg:hidden sticky top-[66px] z-30 border-b px-4 py-2.5 flex items-center justify-between" style="background: var(--fk-surface); border-color: var(--fk-border);">
+  <span class="text-sm font-bold flex items-center gap-2" style="color: var(--fk-heading);">
+    <span class="material-symbols-outlined text-lg fk-text-primary">space_dashboard</span>
+    <span>Restaurant Panel</span>
+  </span>
+  <button id="dbMenuToggle" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold" style="background: var(--fk-primary-light); color: var(--fk-primary); border-color: var(--fk-border);">
+    <span class="material-symbols-outlined text-base">menu</span>
+    <span>Menu</span>
+  </button>
 </div>
 
 <!-- Mobile Sidebar Backdrop -->
-<div id="dbSidebarBackdrop" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden"></div>
+<div id="dbSidebarBackdrop" class="fixed inset-0 bg-black/55 backdrop-blur-sm z-40 hidden lg:hidden"></div>
 
-<!-- Fixed Left Sidebar (FoodKing v3.5 style) -->
-<aside id="dbSidebar" class="db-sidebar admin-sidebar fixed top-0 lg:top-[72px] bottom-0 left-0 z-50 lg:z-30 border-r shadow-fk-sidebar overflow-y-auto px-3 py-5 -translate-x-full lg:translate-x-0 transition-transform duration-200 max-w-[85vw]" style="background: var(--fk-surface); border-color: var(--fk-border);">
+<!-- Fixed Left Sidebar (Saffron & Slate Hospitality OS) -->
+<aside id="dbSidebar" class="db-sidebar admin-sidebar fixed top-0 lg:top-[66px] bottom-0 left-0 z-50 lg:z-30 border-r overflow-y-auto px-3 py-5 -translate-x-full lg:translate-x-0 transition-transform duration-200 max-w-[85vw]" style="background: var(--fk-surface); border-color: var(--fk-border);">
   <div class="flex items-center justify-between px-3 pb-4 mb-3 border-b lg:hidden" style="border-color: var(--fk-border);">
     <span class="text-sm font-bold" style="color: var(--fk-heading);">Restaurant Panel</span>
     <button id="dbMenuClose" type="button" aria-label="Close menu" class="w-8 h-8 rounded-full flex items-center justify-center border text-base leading-none" style="border-color: var(--fk-border); color: var(--fk-paragraph);">&times;</button>
@@ -16,52 +22,87 @@
   <nav class="space-y-5">
     <div>
       <a href="/admin" class="db-sidebar-link <%= activeNav === 'dashboard' ? 'active' : '' %>">
-        <span>📊</span><span><%= t('admin.dashboard') %></span>
+        <span class="material-symbols-outlined text-[19px]">dashboard</span>
+        <span><%= t('admin.dashboard') %></span>
       </a>
     </div>
 
     <div>
-      <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Orders & Kitchen</div>
-      <div class="space-y-1">
-        <a href="/admin/tablet" class="db-sidebar-link <%= activeNav === 'tablet' ? 'active' : '' %>"><span>🔔</span><span>Order Receiver</span></a>
-        <a href="/admin/orders" class="db-sidebar-link <%= activeNav === 'orders' ? 'active' : '' %>"><span>🧾</span><span><%= t('admin.orders') %></span></a>
-        <a href="/admin/pos" class="db-sidebar-link <%= activeNav === 'pos' ? 'active' : '' %>"><span>🖥️</span><span>POS Terminal</span></a>
-        <a href="/admin/kds" class="db-sidebar-link <%= activeNav === 'kds' ? 'active' : '' %>"><span>👨‍🍳</span><span>Kitchen (KDS)</span></a>
-        <a href="/admin/oss" class="db-sidebar-link <%= activeNav === 'oss' ? 'active' : '' %>"><span>📺</span><span>Status Screen (OSS)</span></a>
+      <div class="px-3.5 text-[10.5px] font-bold uppercase tracking-widest mb-1.5" style="color: var(--fk-paragraph); opacity: 0.72;">Orders &amp; Kitchen</div>
+      <div class="space-y-0.5">
+        <a href="/admin/tablet" class="db-sidebar-link <%= activeNav === 'tablet' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">notifications_active</span><span>Order Receiver</span>
+        </a>
+        <a href="/admin/orders" class="db-sidebar-link <%= activeNav === 'orders' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">receipt_long</span><span><%= t('admin.orders') %></span>
+        </a>
+        <a href="/admin/pos" class="db-sidebar-link <%= activeNav === 'pos' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">point_of_sale</span><span>POS Terminal</span>
+        </a>
+        <a href="/admin/kds" class="db-sidebar-link <%= activeNav === 'kds' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">skillet</span><span>Kitchen (KDS)</span>
+        </a>
+        <a href="/admin/oss" class="db-sidebar-link <%= activeNav === 'oss' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">tv</span><span>Status Screen (OSS)</span>
+        </a>
       </div>
     </div>
 
     <div>
-      <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Catalog & Locations</div>
-      <div class="space-y-1">
-        <a href="/admin/menu" class="db-sidebar-link <%= activeNav === 'menu' ? 'active' : '' %>"><span>🍛</span><span><%= t('admin.menu') %></span></a>
-        <a href="/admin/variations" class="db-sidebar-link <%= activeNav === 'variations' ? 'active' : '' %>"><span>🎚️</span><span>Variations</span></a>
-        <a href="/admin/branches" class="db-sidebar-link <%= activeNav === 'branches' ? 'active' : '' %>"><span>🏬</span><span><%= t('admin.branches') %></span></a>
-        <a href="/admin/tables" class="db-sidebar-link <%= activeNav === 'tables' ? 'active' : '' %>"><span>📱</span><span>Tables & QR</span></a>
+      <div class="px-3.5 text-[10.5px] font-bold uppercase tracking-widest mb-1.5" style="color: var(--fk-paragraph); opacity: 0.72;">Menu &amp; Locations</div>
+      <div class="space-y-0.5">
+        <a href="/admin/menu" class="db-sidebar-link <%= activeNav === 'menu' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">restaurant_menu</span><span><%= t('admin.menu') %></span>
+        </a>
+        <a href="/admin/variations" class="db-sidebar-link <%= activeNav === 'variations' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">tune</span><span>Variations</span>
+        </a>
+        <a href="/admin/branches" class="db-sidebar-link <%= activeNav === 'branches' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">storefront</span><span><%= t('admin.branches') %></span>
+        </a>
+        <a href="/admin/tables" class="db-sidebar-link <%= activeNav === 'tables' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">qr_code_2</span><span>Tables &amp; QR</span>
+        </a>
       </div>
     </div>
 
     <div>
-      <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Promo & Marketing</div>
-      <div class="space-y-1">
-        <a href="/admin/coupons" class="db-sidebar-link <%= activeNav === 'coupons' ? 'active' : '' %>"><span>🎟️</span><span>Coupons</span></a>
-        <a href="/admin/extras" class="db-sidebar-link <%= activeNav === 'extras' ? 'active' : '' %>"><span>📣</span><span>Offers, Sliders & Extras</span></a>
+      <div class="px-3.5 text-[10.5px] font-bold uppercase tracking-widest mb-1.5" style="color: var(--fk-paragraph); opacity: 0.72;">Promo &amp; Marketing</div>
+      <div class="space-y-0.5">
+        <a href="/admin/coupons" class="db-sidebar-link <%= activeNav === 'coupons' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">confirmation_number</span><span>Coupons</span>
+        </a>
+        <a href="/admin/extras" class="db-sidebar-link <%= activeNav === 'extras' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">campaign</span><span>Offers, Sliders &amp; Extras</span>
+        </a>
       </div>
     </div>
 
     <div>
-      <div class="px-3.5 text-[11px] font-bold uppercase tracking-wider text-placeholder mb-1.5">Users & Reports</div>
-      <div class="space-y-1">
-        <a href="/admin/staff" class="db-sidebar-link <%= activeNav === 'staff' ? 'active' : '' %>"><span>👥</span><span>Staff & Users</span></a>
-        <a href="/admin/reports" class="db-sidebar-link <%= activeNav === 'reports' ? 'active' : '' %>"><span>📈</span><span>Sales Reports</span></a>
-        <a href="/admin/printers" class="db-sidebar-link <%= activeNav === 'printers' ? 'active' : '' %>"><span>🖨️</span><span>Printers</span></a>
-        <a href="/admin/settings" class="db-sidebar-link <%= activeNav === 'settings' ? 'active' : '' %>"><span>⚙️</span><span><%= t('admin.settings') %></span></a>
+      <div class="px-3.5 text-[10.5px] font-bold uppercase tracking-widest mb-1.5" style="color: var(--fk-paragraph); opacity: 0.72;">Operations &amp; Setup</div>
+      <div class="space-y-0.5">
+        <a href="/admin/staff" class="db-sidebar-link <%= activeNav === 'staff' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">group</span><span>Staff &amp; Users</span>
+        </a>
+        <a href="/admin/reports" class="db-sidebar-link <%= activeNav === 'reports' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">bar_chart</span><span>Sales Reports</span>
+        </a>
+        <a href="/admin/printers" class="db-sidebar-link <%= activeNav === 'printers' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">print</span><span>Printers</span>
+        </a>
+        <a href="/admin/settings" class="db-sidebar-link <%= activeNav === 'settings' ? 'active' : '' %>">
+          <span class="material-symbols-outlined text-[19px]">settings</span><span><%= t('admin.settings') %></span>
+        </a>
       </div>
     </div>
 
-    <div class="pt-3 border-t space-y-1" style="border-color: var(--fk-border);">
-      <a href="/menu" class="db-sidebar-link"><span>↗️</span><span>View Storefront</span></a>
-      <button type="button" id="dbMobileLogoutBtn" class="db-sidebar-link w-full text-left lg:hidden"><span>🚪</span><span><%= t('nav.logout') %></span></button>
+    <div class="pt-3 border-t space-y-0.5" style="border-color: var(--fk-border);">
+      <a href="/menu" target="_blank" class="db-sidebar-link">
+        <span class="material-symbols-outlined text-[19px]">open_in_new</span><span>View Storefront</span>
+      </a>
+      <button type="button" id="dbMobileLogoutBtn" class="db-sidebar-link w-full text-left lg:hidden">
+        <span class="material-symbols-outlined text-[19px]">logout</span><span><%= t('nav.logout') %></span>
+      </button>
     </div>
   </nav>
 </aside>
