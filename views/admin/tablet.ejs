@@ -17,7 +17,7 @@
         <div class="flex flex-wrap items-center gap-2 mt-1 text-xs">
           <span id="tabletStatusPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">● LIVE</span>
           <span id="wakeStatusPill" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">Wake Lock: Auto</span>
-          <span id="soundStatusPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">🔊 Alarm: Auto-Armed</span>
+          <span id="soundStatusPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">🔊 Alarm: Always On</span>
         </div>
       </div>
       <% if (branches.length > 1) { %>
@@ -122,14 +122,8 @@
   function syncSoundPill() {
     const sPill = document.getElementById('soundStatusPill');
     if (!sPill) return;
-    const unlocked = window.FoodAppAdminAlarm && window.FoodAppAdminAlarm.isUnlocked();
-    if (unlocked) {
-      sPill.textContent = '🔊 Alarm: Active';
-      sPill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold';
-    } else {
-      sPill.textContent = '🔊 Alarm: Auto (Tap anywhere if muted)';
-      sPill.className = 'px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold';
-    }
+    sPill.textContent = '🔊 Alarm: Always On';
+    sPill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold';
   }
 
   function playBeep() {

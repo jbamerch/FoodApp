@@ -1,5 +1,5 @@
 /**
- * Global Auto-Arming Admin Order Alarm Engine
+ * Global Always-On Admin Order Alarm Engine
  * Runs on every /admin/* screen so incoming pending orders ring immediately
  * even when staff are on Dashboard, Menu, Settings, POS, or Orders.
  */
@@ -15,6 +15,48 @@
   let snoozeUntil = 0;
   let pendingOrders = [];
   let es = null;
+  let fallbackAudio = null;
+
+  // Generate a crisp 0.35s 960Hz PCM WAV data URI once for HTML5 <audio> fallback
+  function getFallbackAudio() {
+    if (fallbackAudio) return fallbackAudio;
+    try {
+      const sampleRate = 8000;
+      const duration = 0.32;
+      const numSamples = Math.floor(sampleRate * duration);
+      const buffer = new ArrayBuffer(44 + numSamples);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate, true);
+      view.setUint16(32, 1, true);
+      view.setUint16(34, 8, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples, true);
+      for (let i = 0; i < numSamples; i++) {
+        const freq = i < numSamples / 2 ? 880 : 1175;
+        const t = i / sampleRate;
+        const env = Math.min(1, i / 120) * Math.min(1, (numSamples - i) / 160);
+        const val = 128 + Math.round(92 * env * Math.sign(Math.sin(2 * Math.PI * freq * t)));
+        view.setUint8(44 + i, Math.max(0, Math.min(255, val)));
+      }
+      const bytes = new Uint8Array(buffer);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      fallbackAudio = new Audio('data:audio/wav;base64,' + btoa(bin));
+      fallbackAudio.volume = 1.0;
+      return fallbackAudio;
+    } catch {
+      return null;
+    }
+  }
 
   function getAudioCtx() {
     if (!audioCtx) {
@@ -29,7 +71,6 @@
     if (!ctx) return false;
     if (ctx.state === 'suspended') {
       ctx.resume().then(() => {
-        syncBanner();
         if (pendingOrders.length > 0 && cfg.globalEnabled && cfg.activeNav !== 'tablet' && Date.now() >= snoozeUntil) {
           playBeep();
         }
@@ -40,40 +81,48 @@
 
   function playBeep() {
     const ctx = getAudioCtx();
-    if (!ctx) return;
-    if (ctx.state === 'suspended') {
+    if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
-    if (ctx.state !== 'running') return;
-    try {
-      const now = ctx.currentTime;
-      const tones = [[880, 0], [1175, 0.18], [880, 0.36], [1175, 0.54]];
-      tones.forEach(([freq, delay]) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(freq, now + delay);
-        gain.gain.setValueAtTime(0.28, now + delay);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.16);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + delay);
-        osc.stop(now + delay + 0.17);
-      });
-    } catch {}
+    if (ctx && ctx.state === 'running') {
+      try {
+        const now = ctx.currentTime;
+        const tones = [[880, 0], [1175, 0.18], [880, 0.36], [1175, 0.54]];
+        tones.forEach(([freq, delay]) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(freq, now + delay);
+          gain.gain.setValueAtTime(0.28, now + delay);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + delay);
+          osc.stop(now + delay + 0.17);
+        });
+        return;
+      } catch {}
+    }
+    // Fallback to HTML5 <audio> element (works immediately when site is whitelisted for sound in Chrome)
+    const el = getFallbackAudio();
+    if (el) {
+      try {
+        el.currentTime = 0;
+        el.play().catch(() => {});
+      } catch {}
+    }
   }
 
-  // Silently auto-unlock audio on the very first interaction anywhere on any admin screen
+  // Silently unlock audio on the very first interaction anywhere on any admin screen
   ['pointerdown', 'click', 'touchstart', 'keydown'].forEach((evt) => {
     document.addEventListener(evt, () => {
       ensureAudioUnlocked();
     }, { passive: true });
   });
 
-  // Also attempt immediate unlock on load (succeeds when navigated within same origin or kiosk/PWA)
+  // Attempt immediate unlock on page load
   ensureAudioUnlocked();
 
-  // Expose shared audio helper so /admin/tablet uses the exact same auto-armed AudioContext
   window.FoodAppAdminAlarm = {
     ensureAudioUnlocked,
     playBeep,
@@ -101,7 +150,6 @@
       stopLoop();
       return;
     }
-    const unlocked = Boolean(audioCtx && audioCtx.state === 'running');
     const latest = pendingOrders[0];
     el.classList.remove('hidden');
     el.innerHTML = `
@@ -114,7 +162,6 @@
           <div class="text-xs text-white/90 mt-0.5">
             #${latest.token || '--'} · ${latest.customer_name || 'Guest'} · $${Number(latest.total || 0).toFixed(2)}
           </div>
-          ${!unlocked ? '<div class="text-[11px] text-amber-200 font-semibold mt-1">Tap anywhere to unmute browser alarm sound</div>' : ''}
         </div>
       </div>
       <div class="flex items-center gap-2 pt-1">
