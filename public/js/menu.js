@@ -4,7 +4,7 @@
     branchId: document.getElementById('branchSelect')?.value || '',
     categoryId: params.get('cat') || '',
     search: params.get('q') || '',
-    dietFilter: 'all', // all | veg | popular
+    dietFilter: 'all', // all | vegan
     categories: [],
     items: [],
   };
@@ -199,8 +199,7 @@
     const filtered = state.items.filter((i) => {
       if (!q && state.categoryId !== 'all' && String(i.category_id) !== String(state.categoryId)) return false;
       if (q && !(`${i.name || ''} ${i.description || ''}`.toLowerCase().includes(q))) return false;
-      if (state.dietFilter === 'veg' && i.dietary_type !== 'veg' && i.dietary_type !== 'vegan') return false;
-      if (state.dietFilter === 'popular' && !i.is_featured) return false;
+      if (state.dietFilter === 'vegan' && i.dietary_type !== 'vegan') return false;
       return true;
     });
 
