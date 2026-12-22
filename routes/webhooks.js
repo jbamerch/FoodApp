@@ -6,20 +6,32 @@ const sse = require('../services/sseService');
 const router = express.Router();
 
 // Mounted with express.raw({ type: 'application/json' }) BEFORE express.json() in index.js
+// Supports both Platform webhooks (STRIPE_WEBHOOK_SECRET) and Connected Account Direct Charge webhooks (STRIPE_CONNECT_WEBHOOK_SECRET)
 router.post('/stripe', async (req, res) => {
   const stripe = getStripeClient();
   const sig = req.headers['stripe-signature'];
-  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  const secrets = [
+    process.env.STRIPE_CONNECT_WEBHOOK_SECRET,
+    process.env.STRIPE_WEBHOOK_SECRET,
+  ].filter(Boolean);
 
-  if (!stripe || !secret) {
+  if (!stripe || !secrets.length) {
     return res.status(503).json({ error: 'Stripe webhook not configured' });
   }
 
-  let event;
-  try {
-    event = stripe.webhooks.constructEvent(req.body, sig, secret);
-  } catch (err) {
-    return res.status(400).send(`Webhook Error: ${err.message}`);
+  let event = null;
+  let lastErr = null;
+  for (const secret of secrets) {
+    try {
+      event = stripe.webhooks.constructEvent(req.body, sig, secret);
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  if (!event) {
+    return res.status(400).send(`Webhook Error: ${lastErr ? lastErr.message : 'Invalid signature'}`);
   }
 
   try {

@@ -635,6 +635,8 @@ router.get('/reports/sales', requirePermission('reports.view'), async (req, res,
       `SELECT COUNT(*) AS orders_count, COALESCE(SUM(subtotal),0) AS subtotal,
               COALESCE(SUM(discount_total),0) AS discounts, COALESCE(SUM(loyalty_discount),0) AS loyalty_discounts,
               COALESCE(SUM(tax_total),0) AS taxes, COALESCE(SUM(tip_amount),0) AS tips,
+              COALESCE(SUM(platform_fee_amount),0) AS platform_fees,
+              COALESCE(SUM(restaurant_payout_amount),0) AS restaurant_payouts,
               COALESCE(SUM(total),0) AS revenue
        FROM orders o ${where}`,
       params
@@ -670,6 +672,43 @@ router.get('/reports/sales', requirePermission('reports.view'), async (req, res,
     res.json({ summary, by_payment: byPayment, top_items: topItems, daily });
   } catch (err) {
     next(err);
+  }
+});
+
+// --- Stripe Connect Direct Charge Onboarding & Status ---
+router.get('/stripe-connect/status', requirePermission('settings.manage'), async (_req, res, next) => {
+  try {
+    const { getSiteSettings } = require('../services/settingsService');
+    const { getConnectAccountStatus } = require('../services/paymentService');
+    const site = await getSiteSettings(true);
+    const status = await getConnectAccountStatus(site.stripe_connect_account_id);
+    res.json({ ...status, stripe_connect_enabled: site.stripe_connect_enabled === '1' });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/stripe-connect/onboard', requirePermission('settings.manage'), async (req, res, next) => {
+  try {
+    const { getSiteSettings, saveSiteSettings } = require('../services/settingsService');
+    const { createConnectOnboardingLink } = require('../services/paymentService');
+    const site = await getSiteSettings(true);
+    const baseUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
+    const country = String(req.body.country || (site.stripe_currency === 'cad' ? 'CA' : 'US')).toUpperCase();
+
+    const { accountId, onboardingUrl } = await createConnectOnboardingLink({
+      accountId: req.body.account_id || site.stripe_connect_account_id,
+      refreshUrl: `${baseUrl}/admin/settings#payments`,
+      returnUrl: `${baseUrl}/admin/settings#payments`,
+      brandName: site.brand_name,
+      email: site.footer_email,
+      country,
+    });
+
+    await saveSiteSettings({ stripe_connect_account_id: accountId });
+    res.json({ account_id: accountId, onboarding_url: onboardingUrl });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

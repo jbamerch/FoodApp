@@ -478,6 +478,79 @@
       </div>
     </div>
 
+    <!-- TAB: PAYMENTS — STRIPE CONNECT DIRECT CHARGE SPLIT -->
+    <div data-tab-panel="payments" class="hidden space-y-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 class="font-bold text-heading">Stripe Connect — Direct Charge Payment Split</h3>
+          <p class="text-xs text-paragraph mt-0.5">
+            Customers see <strong>1 single charge</strong> from the restaurant. Stripe charges the restaurant's Connected Account directly (restaurant pays Stripe's 2.9% + $0.30 fee) and automatically deposits your platform fee into your Stripe account.
+          </p>
+        </div>
+        <span id="stripeConnectStatusBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-200 text-slate-700">Not Connected</span>
+      </div>
+
+      <label class="flex items-center gap-2.5 text-sm font-semibold text-heading">
+        <input type="checkbox" name="stripe_connect_enabled" />
+        Enable Direct Charge Splitting on Stripe Orders
+      </label>
+
+      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
+        <div class="grid gap-3 md:grid-cols-2 items-end">
+          <div>
+            <label class="block text-xs font-semibold text-heading mb-1">Restaurant Stripe Connected Account ID</label>
+            <input name="stripe_connect_account_id" placeholder="acct_1Q..." class="fk-input font-mono text-xs" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="startStripeConnectBtn" class="fk-btn-primary text-xs py-2.5 px-4">Connect Restaurant Bank via Stripe ↗</button>
+            <button type="button" id="refreshStripeConnectBtn" class="fk-btn-outline text-xs py-2.5 px-3">Check Status</button>
+          </div>
+        </div>
+        <p id="stripeConnectMsg" class="text-xs text-paragraph hidden"></p>
+      </div>
+
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Currency</label>
+          <select name="stripe_currency" class="fk-input text-sm">
+            <option value="usd">USD ($)</option>
+            <option value="cad">CAD ($)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Platform Commission (%)</label>
+          <input name="platform_fee_percent" type="number" step="0.1" min="0" max="50" value="5" class="fk-input" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Flat Fee per Order ($)</label>
+          <input name="platform_fee_fixed" type="number" step="0.05" min="0" max="50" value="0" class="fk-input" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Apply % To</label>
+          <select name="platform_fee_basis" class="fk-input text-sm">
+            <option value="subtotal">Food Subtotal Only</option>
+            <option value="subtotal_tax">Food Subtotal + Tax</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2">
+        <label class="flex items-center gap-2.5 text-sm font-semibold text-heading">
+          <input type="checkbox" name="platform_keep_tips" />
+          Route Customer Tips to Platform Account (include tips in application fee)
+        </label>
+        <p class="text-[11px] text-paragraph">
+          Unchecked (Recommended): 100% of customer tips stay with the restaurant's Connected Account. Check only if your legal/payroll agreement routes tips through the platform account.
+        </p>
+      </div>
+
+      <!-- Live Direct Charge Split Simulator -->
+      <div class="rounded-xl border border-borderline bg-canvas p-4 space-y-2">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Live Split Example ($50.00 food + $5.00 tax + $7.50 tip = $62.50 customer charge)</div>
+        <div id="splitSimOutput" class="grid gap-2.5 sm:grid-cols-4 text-xs"></div>
+      </div>
+    </div>
+
     <p id="siteSaveMsg" class="text-sm font-semibold hidden"></p>
   </form>
 
@@ -597,6 +670,7 @@
     'sf_home_show_categories', 'sf_home_show_featured', 'sf_home_show_location',
     'footer_show_newsletter', 'require_phone_verify_on_signup', 'require_phone_verify_for_cash',
     'menu_show_images', 'commitment_enabled', 'customer_sms_updates', 'tip_enabled', 'loyalty_enabled', 'z_report_enabled',
+    'stripe_connect_enabled', 'platform_keep_tips',
   ];
   const TEXT_FIELDS = [
     'brand_name', 'tagline', 'logo_url', 'hero_image_url', 'color_primary', 'menu_variation_style',
@@ -612,6 +686,7 @@
     'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds',
     'tip_presets', 'loyalty_points_per_dollar', 'loyalty_redeem_points_unit', 'loyalty_redeem_dollar_value',
     'z_report_hour',
+    'stripe_connect_account_id', 'stripe_currency', 'platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis',
   ];
 
   function getHex(key, fallback) {
@@ -1068,17 +1143,86 @@
       : '<p class="text-xs text-paragraph">No SMS or email logs yet.</p>';
   }
 
-  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'security', 'alerts']);
+  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'security', 'alerts', 'payments']);
   const SETTINGS_TITLES = {
-    branding: 'Branding & Layout',
+    branding: 'Branding & Colors',
     'header-footer': 'Header & Footer',
-    homepage: 'Homepage Animations, Commitment & Dish Card',
+    homepage: 'Homepage & Menu Display',
     security: 'Cash & Anti-Spam Rules',
     alerts: 'Alerts, Outage Guard, Tips & Loyalty',
+    payments: 'Stripe Connect Direct Charge Split',
   };
   const VALID_TABS = new Set(['branding', 'header-footer', 'homepage', 'security', 'alerts', 'payments', 'pages']);
   const huEl = document.getElementById('healthUrlDisplay');
   if (huEl) huEl.textContent = `${window.location.origin}/health`;
+
+  function updateSplitSimulator() {
+    const out = document.getElementById('splitSimOutput');
+    if (!out) return;
+    const food = 50.00, tax = 5.00, tip = 7.50, total = 62.50;
+    const pct = Math.max(0, Math.min(50, Number(sf.platform_fee_percent?.value || 0)));
+    const fixed = Math.max(0, Number(sf.platform_fee_fixed?.value || 0));
+    const basis = sf.platform_fee_basis?.value === 'subtotal_tax' ? (food + tax) : food;
+    const keepTips = Boolean(sf.platform_keep_tips?.checked);
+    const platformFee = Math.min(total - 0.01, (basis * (pct / 100)) + fixed + (keepTips ? tip : 0));
+    const stripeFee = (total * 0.029) + 0.30;
+    const restNet = Math.max(0, total - platformFee - stripeFee);
+    out.innerHTML = `
+      <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Customer Pays (1 charge)</div><div class="font-bold text-heading text-sm">$${total.toFixed(2)}</div></div>
+      <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Your Platform Cut</div><div class="font-bold fk-text-primary text-sm">$${platformFee.toFixed(2)}</div></div>
+      <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Stripe Fee (Restaurant pays)</div><div class="font-bold text-heading text-sm">~$${stripeFee.toFixed(2)}</div></div>
+      <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Restaurant Net Payout</div><div class="font-bold text-emerald-600 text-sm">~$${restNet.toFixed(2)}</div></div>
+    `;
+  }
+
+  ['platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis', 'platform_keep_tips'].forEach((name) => {
+    sf[name]?.addEventListener('input', updateSplitSimulator);
+    sf[name]?.addEventListener('change', updateSplitSimulator);
+  });
+
+  async function loadStripeConnectStatus() {
+    const badge = document.getElementById('stripeConnectStatusBadge');
+    const msg = document.getElementById('stripeConnectMsg');
+    if (!badge) return;
+    try {
+      const res = await fetch('/api/admin/stripe-connect/status');
+      const d = await res.json();
+      if (!d.configured) {
+        badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-800';
+        badge.textContent = 'Set STRIPE_SECRET_KEY in .env';
+      } else if (d.connected && d.charges_enabled) {
+        badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700';
+        badge.textContent = `Connected${d.business_name ? ' · ' + d.business_name : ''}`;
+      } else if (d.connected) {
+        badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-amber-50 text-amber-800';
+        badge.textContent = 'Onboarding Incomplete';
+      } else {
+        badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-slate-200 text-slate-700';
+        badge.textContent = 'Not Connected';
+      }
+      if (d.error && msg) { msg.textContent = d.error; msg.classList.remove('hidden'); }
+    } catch {}
+  }
+
+  document.getElementById('refreshStripeConnectBtn')?.addEventListener('click', loadStripeConnectStatus);
+  document.getElementById('startStripeConnectBtn')?.addEventListener('click', async () => {
+    const msg = document.getElementById('stripeConnectMsg');
+    if (msg) { msg.textContent = 'Creating Stripe Connect onboarding link...'; msg.classList.remove('hidden'); }
+    try {
+      const res = await fetch('/api/admin/stripe-connect/onboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ account_id: sf.stripe_connect_account_id?.value || '' }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Failed to start Stripe onboarding');
+      if (d.account_id && sf.stripe_connect_account_id) sf.stripe_connect_account_id.value = d.account_id;
+      if (d.onboarding_url) window.open(d.onboarding_url, '_blank');
+      if (msg) msg.textContent = `Account ${d.account_id} ready — complete bank setup in the opened Stripe tab, then click Check Status.`;
+    } catch (err) {
+      if (msg) msg.textContent = err.message;
+    }
+  });
 
   window.switchSettingsTab = (tabKey) => {
     const key = VALID_TABS.has(tabKey) ? tabKey : 'branding';
@@ -1100,7 +1244,7 @@
   };
 
   switchSettingsTab(window.location.hash.slice(1) || 'branding');
-  loadSiteSettings();
+  loadSiteSettings().then(() => { updateSplitSimulator(); loadStripeConnectStatus(); });
   loadOtherSettings();
   loadBlockedPhones();
   loadNotificationLogs();

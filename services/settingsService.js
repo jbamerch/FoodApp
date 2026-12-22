@@ -231,6 +231,14 @@ const DEFAULTS = {
   // Phase 4: Nightly Z-Report
   z_report_enabled: '0',
   z_report_hour: '23',
+  // Stripe Connect Direct Charge Payment Split
+  stripe_connect_enabled: '0',
+  stripe_connect_account_id: '',
+  stripe_currency: 'usd',
+  platform_fee_percent: '5',
+  platform_fee_fixed: '0',
+  platform_fee_basis: 'subtotal', // 'subtotal' | 'subtotal_tax'
+  platform_keep_tips: '0',
 };
 
 const LAYOUT_DEFAULTS = {
@@ -334,6 +342,20 @@ async function saveSiteSettings(input = {}) {
     if (k === 'z_report_hour') {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 0 && n <= 23 ? String(n) : '23';
+    }
+    if (k === 'stripe_currency' && !['usd', 'cad'].includes(val.toLowerCase())) val = 'usd';
+    if (k === 'stripe_currency') val = val.toLowerCase();
+    if (k === 'platform_fee_basis' && !['subtotal', 'subtotal_tax'].includes(val)) val = 'subtotal';
+    if (k === 'platform_fee_percent') {
+      const n = Number(val);
+      val = Number.isFinite(n) && n >= 0 ? String(Math.min(50, n)) : '0';
+    }
+    if (k === 'platform_fee_fixed') {
+      const n = Number(val);
+      val = Number.isFinite(n) && n >= 0 ? String(Math.min(50, n)) : '0';
+    }
+    if (k === 'stripe_connect_account_id' && val && !val.startsWith('acct_')) {
+      val = '';
     }
     updates[k] = val;
   }

@@ -4,7 +4,7 @@ const db = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 const { calculateCouponDiscount, calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
 const { normalizePhone } = require('../utils/phone');
-const { getStripeClient } = require('../services/paymentService');
+const { getStripeClient, calculateDirectChargeSplit } = require('../services/paymentService');
 const { getSiteSettings } = require('../services/settingsService');
 const { getBranchAvailability } = require('../services/storeAvailability');
 const { queueOrderPrintJobs } = require('../services/printerService');
@@ -407,28 +407,94 @@ router.post('/orders', async (req, res, next) => {
     } else if (paymentMethod === 'stripe' && totals.total > 0) {
       const stripe = getStripeClient();
       const baseUrl = process.env.APP_URL || `${req.protocol}://${req.get('host')}`;
-      const session = await stripe.checkout.sessions.create({
-        mode: 'payment',
-        customer_email: customerEmail || undefined,
-        line_items: [
-          {
-            price_data: {
-              currency: 'cad',
-              product_data: { name: `Pickup Order ${orderNumber} (${branch.name})` },
-              unit_amount: Math.round(totals.total * 100),
+      const currency = String(site.stripe_currency || 'usd').toLowerCase();
+      const connectAccountId = String(branch.stripe_connect_account_id || site.stripe_connect_account_id || '').trim();
+      const useConnectDirectCharge = site.stripe_connect_enabled === '1' && connectAccountId.startsWith('acct_');
+
+      let session;
+      if (useConnectDirectCharge) {
+        const split = calculateDirectChargeSplit({
+          subtotal: totals.subtotal,
+          discountTotal: totals.discount_total,
+          loyaltyDiscount: totals.loyalty_discount,
+          taxTotal: totals.tax_total,
+          tipAmount: totals.tip_amount,
+          total: totals.total,
+          feePercent: Number(site.platform_fee_percent || 0),
+          feeFixed: Number(site.platform_fee_fixed || 0),
+          feeBasis: site.platform_fee_basis || 'subtotal',
+          keepTips: site.platform_keep_tips === '1',
+        });
+
+        const sessionPayload = {
+          mode: 'payment',
+          customer_email: customerEmail || undefined,
+          line_items: [
+            {
+              price_data: {
+                currency,
+                product_data: { name: `Pickup Order ${orderNumber} (${branch.name})` },
+                unit_amount: split.totalCents,
+              },
+              quantity: 1,
             },
-            quantity: 1,
+          ],
+          payment_intent_data: {
+            ...(split.applicationFeeCents > 0 ? { application_fee_amount: split.applicationFeeCents } : {}),
+            metadata: {
+              order_id: String(orderId),
+              order_number: orderNumber,
+              platform_fee: String(split.platformFeeAmount),
+              restaurant_gross: String(split.restaurantGrossAmount),
+            },
           },
-        ],
-        metadata: { order_id: String(orderId), order_number: orderNumber },
-        success_url: `${baseUrl}/order/${orderNumber}?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${baseUrl}/order/${orderNumber}?canceled=1`,
-      });
+          metadata: {
+            order_id: String(orderId),
+            order_number: orderNumber,
+            stripe_connect_account_id: connectAccountId,
+          },
+          success_url: `${baseUrl}/order/${orderNumber}?session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${baseUrl}/order/${orderNumber}?canceled=1`,
+        };
+
+        // Direct Charge on the restaurant's Connected Account:
+        // Customer sees 1 single charge from the restaurant; restaurant pays Stripe's 2.9% + $0.30;
+        // Platform automatically receives application_fee_amount.
+        session = await stripe.checkout.sessions.create(sessionPayload, {
+          stripeAccount: connectAccountId,
+        });
+
+        await db.query(
+          `UPDATE orders
+           SET platform_fee_amount = ?, restaurant_payout_amount = ?, stripe_connect_account_id = ?
+           WHERE id = ?`,
+          [split.platformFeeAmount, split.restaurantGrossAmount, connectAccountId, orderId]
+        );
+      } else {
+        session = await stripe.checkout.sessions.create({
+          mode: 'payment',
+          customer_email: customerEmail || undefined,
+          line_items: [
+            {
+              price_data: {
+                currency,
+                product_data: { name: `Pickup Order ${orderNumber} (${branch.name})` },
+                unit_amount: Math.round(totals.total * 100),
+              },
+              quantity: 1,
+            },
+          ],
+          metadata: { order_id: String(orderId), order_number: orderNumber },
+          success_url: `${baseUrl}/order/${orderNumber}?session_id={CHECKOUT_SESSION_ID}`,
+          cancel_url: `${baseUrl}/order/${orderNumber}?canceled=1`,
+        });
+      }
+
       checkoutUrl = session.url;
       await db.query(
         `INSERT INTO transactions (order_id, payment_method, provider_ref, amount, currency, status)
-         VALUES (?, 'stripe', ?, ?, 'CAD', 'pending')`,
-        [orderId, session.id, totals.total]
+         VALUES (?, 'stripe', ?, ?, ?, 'pending')`,
+        [orderId, session.id, totals.total, currency.toUpperCase()]
       );
     }
 
