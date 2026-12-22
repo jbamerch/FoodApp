@@ -1,4 +1,5 @@
 <%
+  const isAdminPage = typeof activeNav !== 'undefined';
   const brandTitle = (site && site.brand_name) || t('app_name');
   const footerBranchAddr = (activeBranch && typeof formatBranchAddress === 'function') ? formatBranchAddress(activeBranch) : '';
   const displayAddress = footerBranchAddr || site?.footer_address || '';
@@ -6,67 +7,89 @@
   const displayEmail = activeBranch?.email || site?.footer_email || '';
   const displayHours = activeBranch?.operating_hours || site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM';
   const showBranchNameInFooter = Array.isArray(activeBranches) && activeBranches.length > 1 && activeBranch;
+  const headingColor = isAdminPage ? 'var(--fk-heading)' : 'var(--sf-text-header)';
+  const textColor = isAdminPage ? 'var(--fk-paragraph)' : 'var(--sf-text-footer)';
+  const borderColor = isAdminPage ? 'var(--fk-border)' : 'var(--sf-border-header)';
+  const accentColor = isAdminPage ? 'var(--fk-primary)' : 'var(--sf-color-primary)';
 %>
-<footer class="site-footer mt-auto">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
-    <div class="space-y-3">
-      <div class="flex items-center gap-2.5">
-        <% if (site && site.logo_url) { %>
-          <img src="<%= site.logo_url %>" alt="<%= brandTitle %>" class="h-8 w-auto rounded bg-white/90 p-0.5 object-contain" />
-        <% } else { %>
-          <span class="w-8 h-8 rounded-full bg-white/15 text-white font-extrabold flex items-center justify-center text-sm">
-            <%= brandTitle.charAt(0).toUpperCase() %>
-          </span>
-        <% } %>
-        <span class="fk-font-display font-bold text-lg tracking-tight text-white"><%= brandTitle %></span>
+
+<% if (isAdminPage) { %>
+  <footer class="site-footer mt-auto border-t" style="border-color: <%= borderColor %>; color: <%= textColor %>;">
+    <div class="max-w-7xl mx-auto px-4 sm:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-2 font-semibold" style="color: <%= headingColor %>;">
+        <span class="w-2 h-2 rounded-full" style="background: <%= accentColor %>;"></span>
+        <span class="fk-font-display"><%= brandTitle %></span>
+        <span class="font-normal opacity-65">· Restaurant Portal</span>
       </div>
-      <% if (site?.tagline) { %>
-        <p class="text-sm opacity-80"><%= site.tagline %></p>
-      <% } %>
-      <% if (site?.footer_show_newsletter === '1') { %>
-        <form id="footerSubForm" class="flex bg-white rounded-full p-1 mt-2">
-          <input type="email" name="email" required placeholder="Your email address" class="flex-1 bg-transparent px-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none" />
-          <button class="rounded-full fk-bg-primary text-white text-xs font-semibold px-4 py-2 transition">Join</button>
-        </form>
-        <p id="footerSubMsg" class="text-xs text-white hidden"></p>
-      <% } %>
+      <div class="opacity-75">
+        <%= site?.footer_copyright || `© ${new Date().getFullYear()} ${brandTitle}. All rights reserved.` %>
+      </div>
     </div>
+  </footer>
+<% } else { %>
+  <footer class="site-footer mt-auto border-t" style="border-color: <%= borderColor %>; color: <%= textColor %>;">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div class="space-y-3">
+        <a href="/" class="inline-flex items-center gap-2.5">
+          <% if (site && site.logo_url) { %>
+            <img src="<%= site.logo_url %>" alt="<%= brandTitle %>" class="h-8 w-auto max-w-[130px] object-contain rounded" />
+          <% } else if (site?.sf_show_brand_dot !== '0') { %>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: <%= accentColor %>;"></span>
+          <% } else { %>
+            <span class="w-8 h-8 rounded-full fk-bg-primary text-white font-extrabold flex items-center justify-center text-sm">
+              <%= brandTitle.charAt(0).toUpperCase() %>
+            </span>
+          <% } %>
+          <span class="fk-font-display font-bold text-lg tracking-tight" style="color: <%= headingColor %>;"><%= brandTitle %></span>
+        </a>
+        <% if (site?.tagline) { %>
+          <p class="text-sm leading-relaxed opacity-85"><%= site.tagline %></p>
+        <% } %>
+        <% if (site?.footer_show_newsletter === '1') { %>
+          <form id="footerSubForm" class="flex rounded-xl p-1 mt-2 border" style="background: var(--sf-bg-page); border-color: <%= borderColor %>;">
+            <input type="email" name="email" required placeholder="Your email address" class="flex-1 bg-transparent px-3 text-xs focus:outline-none" style="color: <%= headingColor %>;" />
+            <button class="sf-btn-primary text-xs px-3.5 py-2">Join</button>
+          </form>
+          <p id="footerSubMsg" class="text-xs font-semibold hidden" style="color: <%= accentColor %>;"></p>
+        <% } %>
+      </div>
 
-    <div>
-      <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Visit &amp; Contact</h4>
-      <ul class="space-y-1.5 text-sm opacity-85">
-        <% if (showBranchNameInFooter) { %><li class="font-semibold text-white"><%= activeBranch.name %></li><% } %>
-        <% if (displayAddress) { %><li><%= displayAddress %></li><% } %>
-        <% if (displayPhone) { %><li><a href="tel:<%= displayPhone.replace(/[^+\d]/g, '') %>" class="hover:underline"><%= displayPhone %></a></li><% } %>
-        <% if (displayEmail) { %><li><%= displayEmail %></li><% } %>
-      </ul>
-    </div>
+      <div>
+        <h4 class="font-bold text-[11px] uppercase tracking-widest mb-3" style="color: <%= headingColor %>;">Visit &amp; Contact</h4>
+        <ul class="space-y-1.5 text-sm">
+          <% if (showBranchNameInFooter) { %><li class="font-semibold" style="color: <%= headingColor %>;"><%= activeBranch.name %></li><% } %>
+          <% if (displayAddress) { %><li><%= displayAddress %></li><% } %>
+          <% if (displayPhone) { %><li><a href="tel:<%= displayPhone.replace(/[^+\d]/g, '') %>" class="hover:underline font-medium" style="color: <%= headingColor %>;"><%= displayPhone %></a></li><% } %>
+          <% if (displayEmail) { %><li><%= displayEmail %></li><% } %>
+        </ul>
+      </div>
 
-    <div>
-      <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Operating Hours</h4>
-      <p class="text-sm opacity-85 whitespace-pre-line"><%= displayHours %></p>
-      <% if (site?.social_instagram || site?.social_facebook) { %>
-        <div class="flex gap-3 mt-3 text-xs">
-          <% if (site?.social_instagram) { %><a href="<%= site.social_instagram %>" target="_blank" class="underline text-white/90">Instagram</a><% } %>
-          <% if (site?.social_facebook) { %><a href="<%= site.social_facebook %>" target="_blank" class="underline text-white/90">Facebook</a><% } %>
-        </div>
-      <% } %>
-    </div>
+      <div>
+        <h4 class="font-bold text-[11px] uppercase tracking-widest mb-3" style="color: <%= headingColor %>;">Operating Hours</h4>
+        <p class="text-sm leading-relaxed whitespace-pre-line"><%= displayHours %></p>
+        <% if (site?.social_instagram || site?.social_facebook) { %>
+          <div class="flex gap-4 mt-3 text-xs font-semibold">
+            <% if (site?.social_instagram) { %><a href="<%= site.social_instagram %>" target="_blank" class="hover:underline" style="color: <%= accentColor %>;">Instagram</a><% } %>
+            <% if (site?.social_facebook) { %><a href="<%= site.social_facebook %>" target="_blank" class="hover:underline" style="color: <%= accentColor %>;">Facebook</a><% } %>
+          </div>
+        <% } %>
+      </div>
 
-    <div>
-      <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Quick Links</h4>
-      <ul class="space-y-1.5 text-sm opacity-85">
-        <li><a href="/menu" class="hover:underline">Order Pickup Menu</a></li>
-        <li><a href="/account" class="hover:underline">My Orders &amp; Wallet</a></li>
-        <li><a href="/login" class="hover:underline">Sign In / Register</a></li>
-        <li><a href="/admin" class="hover:underline">Restaurant Portal</a></li>
-      </ul>
+      <div>
+        <h4 class="font-bold text-[11px] uppercase tracking-widest mb-3" style="color: <%= headingColor %>;">Quick Links</h4>
+        <ul class="space-y-1.5 text-sm">
+          <li><a href="/menu" class="hover:underline">Order Pickup Menu</a></li>
+          <li><a href="/account" class="hover:underline">My Orders &amp; Wallet</a></li>
+          <li><a href="/login" class="hover:underline">Sign In / Register</a></li>
+          <li><a href="/admin" class="hover:underline">Restaurant Portal</a></li>
+        </ul>
+      </div>
     </div>
-  </div>
-  <div class="border-t border-white/10 py-4 text-center text-xs opacity-75">
-    <%= site?.footer_copyright || `© ${new Date().getFullYear()} ${brandTitle}. All rights reserved.` %>
-  </div>
-</footer>
+    <div class="border-t py-4 text-center text-xs opacity-80" style="border-color: <%= borderColor %>;">
+      <%= site?.footer_copyright || `© ${new Date().getFullYear()} ${brandTitle}. All rights reserved.` %>
+    </div>
+  </footer>
+<% } %>
 
 <script>
   document.getElementById('footerSubForm')?.addEventListener('submit', async (e) => {

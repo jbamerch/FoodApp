@@ -185,9 +185,9 @@ body.is-admin .admin-mobile-bar {
 }
 
 body.is-admin .site-footer {
-  background-color: #18181B;
-  border-top: 1px solid #27272A;
-  color: #D6D3D1;
+  background-color: var(--fk-surface);
+  border-top: 1px solid var(--fk-border);
+  color: var(--fk-paragraph);
 }
 
 body.is-admin .fk-card {
@@ -309,8 +309,9 @@ html[data-admin-theme="dark"] body.is-admin .admin-mobile-bar {
 }
 
 html[data-admin-theme="dark"] body.is-admin .site-footer {
-  background-color: #0D0B0A !important;
-  border-top: 1px solid #2D2520 !important;
+  background-color: #1D1815 !important;
+  border-top: 1px solid #332B25 !important;
+  color: #C7BEB2 !important;
 }
 
 html[data-admin-theme="dark"] body.is-admin .bg-white:not(img),

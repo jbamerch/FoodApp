@@ -29,8 +29,8 @@ const SF_COLOR_DEFAULTS = {
   sf_badge_veg_text: '#15803D',
   sf_badge_pop_bg: '#FFEDD5',
   sf_badge_pop_text: '#C2410C',
-  sf_bg_footer: '#18181B',
-  sf_text_footer: '#D6D3D1',
+  sf_bg_footer: '#FFFFFF',
+  sf_text_footer: '#57534E',
 };
 
 const SF_COLOR_KEYS = new Set(Object.keys(SF_COLOR_DEFAULTS));
@@ -85,7 +85,8 @@ const SF_PALETTES = {
       sf_text_price: '#9A7228',
       sf_cat_active_bg: '#E8F0EC',
       sf_cat_active_text: '#1B3B2B',
-      sf_bg_footer: '#1B3B2B',
+      sf_bg_footer: '#F6F1E7',
+      sf_text_footer: '#47584F',
     },
   },
   midnight: {
@@ -121,8 +122,8 @@ const SF_PALETTES = {
       sf_badge_veg_text: '#6EE7B7',
       sf_badge_pop_bg: '#332512',
       sf_badge_pop_text: '#FCD34D',
-      sf_bg_footer: '#0D0B0A',
-      sf_text_footer: '#A89F91',
+      sf_bg_footer: '#14110F',
+      sf_text_footer: '#BDB3A5',
     },
   },
   minimal: {
@@ -150,7 +151,8 @@ const SF_PALETTES = {
       sf_text_price: '#111827',
       sf_cat_active_bg: '#111827',
       sf_cat_active_text: '#FFFFFF',
-      sf_bg_footer: '#111827',
+      sf_bg_footer: '#FFFFFF',
+      sf_text_footer: '#4B5563',
     },
   },
 };
