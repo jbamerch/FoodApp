@@ -96,12 +96,27 @@ Then set `IMAGE_TAG=latest` (or `IMAGE_TAG=v1.0.0`) on production Unraid stacks 
 ### Optional Integrations
 | Variable | Purpose |
 |---|---|
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Card / Apple Pay / Google Pay checkout |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CONNECT_WEBHOOK_SECRET` | Card / Apple Pay / Google Pay checkout + Stripe Connect Direct Charge split webhooks |
 | `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_MODE` | PayPal checkout (`sandbox` or `live`) |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` | Live SMS OTP, customer order SMS updates, missed-order SMS & automated Voice calls *(when blank, messages log safely to `/admin/settings` → Recent SMS / Email Logs)* |
 | `PRINTNODE_API_KEY` | Universal USB/LAN thermal printer auto-printing via PrintNode *(Star CloudPRNT requires no key — just the printer MAC in `/admin/printers`)* |
 | `EMAIL_WEBHOOK_URL` | Optional webhook URL for sending offline alerts & nightly Z-Reports |
 | `TZ`, `KEEP_BACKUPS_FOR_DAYS`, `BACKUP_CRON_SCHEDULE` | Automated DB backup sidecar settings (uncomment `backup_db` in `Unraid_compose.yml`) |
+
+---
+
+## Dedicated Kitchen Tablet Setup (Always-On Order Alarm)
+
+FoodApp automatically rings an incoming order alarm across **all Admin screens** (Dashboard, Orders, Menu, Settings, POS, KDS, and Order Receiver) as soon as a new order arrives. To ensure the kitchen tablet or counter PC **always rings immediately with zero taps** — even after a full page refresh or tablet reboot:
+
+1. **Whitelist Your Restaurant URL for Sound in Chrome (One-Time Setup):**
+   - Open Chrome on the kitchen tablet/PC → **Settings → Privacy & Security → Site Settings → Additional content settings → Sound**.
+   - Under **"Allowed to play sound"**, click **Add** and enter your restaurant's URL (e.g., `http://192.168.1.107:3020` or `https://yourdomain.com`).
+   - Once added, Chrome will never block autoplay sound on your restaurant portal.
+2. **Keep the Screen Awake & Bookmark Order Receiver:**
+   - Open `/admin/tablet` and add it to the tablet's Home Screen (or pin the tab). Wake Lock engages automatically to keep the screen on.
+3. **Optional — Disable the "Silence 15s" Button:**
+   - In `/admin/settings` → **🔔 Alerts, Tips & Loyalty**, uncheck **`Show "Silence 15s" button on incoming order alarm`** and click **Save Settings** so staff must **Accept** or **Reject** the order to stop the alarm.
 
 ---
 
