@@ -592,7 +592,8 @@ router.get('/orders/:orderNumber', async (req, res, next) => {
               o.prep_minutes, o.estimated_ready_at, o.reject_reason,
               o.subtotal, o.discount_total, o.loyalty_discount, o.loyalty_points_earned,
               o.tax_total, o.tip_amount, o.total, o.notes, o.created_at,
-              b.name AS branch_name, b.address AS branch_address, b.city AS branch_city, b.phone AS branch_phone
+              b.name AS branch_name, b.address AS branch_address, b.city AS branch_city, b.phone AS branch_phone,
+              b.ordering_paused, b.pause_reason, b.last_tablet_heartbeat_at, b.tablet_offline_threshold_mins
        FROM orders o
        JOIN branches b ON b.id = o.branch_id
        WHERE o.order_number = ? LIMIT 1`,
@@ -600,8 +601,30 @@ router.get('/orders/:orderNumber', async (req, res, next) => {
     );
     if (!order) return res.status(404).json({ error: 'Order not found' });
 
+    const site = await getSiteSettings();
+    const thresholdMins = Math.max(2, Number(order.tablet_offline_threshold_mins || 3));
+    const nowMs = Date.now();
+    const heartbeatStale = Boolean(
+      order.last_tablet_heartbeat_at &&
+      (nowMs - new Date(order.last_tablet_heartbeat_at).getTime()) > thresholdMins * 60 * 1000
+    );
+    const pendingTooLong = Boolean(
+      order.created_at &&
+      (nowMs - new Date(order.created_at).getTime()) > Math.max(3, thresholdMins) * 60 * 1000
+    );
+    const pausedOffline = Boolean(Number(order.ordering_paused) && /offline/i.test(String(order.pause_reason || '')));
+    const kitchenCommError = order.status === 'pending' && (heartbeatStale || pausedOffline || pendingTooLong);
+    const contactPhone = order.branch_phone || site.footer_phone || '';
+
     const [items] = await db.query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
-    res.json({ order: { ...order, items } });
+    res.json({
+      order: {
+        ...order,
+        branch_phone: contactPhone,
+        kitchen_comm_error: kitchenCommError,
+        items,
+      },
+    });
   } catch (err) {
     next(err);
   }

@@ -442,10 +442,25 @@
   });
   document.getElementById('quick86Search').addEventListener('input', renderQuick86);
 
+  let sseRetryTimer = null;
   function connectSse() {
+    if (sseRetryTimer) { clearTimeout(sseRetryTimer); sseRetryTimer = null; }
     if (es) es.close();
     const bid = getBranchId();
     es = new EventSource(`/api/admin/events${bid ? '?branch_id=' + bid : ''}`);
+    es.onopen = () => {
+      document.getElementById('connLostBanner').classList.add('hidden');
+      document.getElementById('tabletStatusPill').textContent = '● LIVE';
+      document.getElementById('tabletStatusPill').className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold';
+    };
+    es.onerror = () => {
+      document.getElementById('connLostBanner').classList.remove('hidden');
+      document.getElementById('tabletStatusPill').textContent = '● RECONNECTING';
+      document.getElementById('tabletStatusPill').className = 'px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold';
+      if (es && es.readyState === EventSource.CLOSED) {
+        sseRetryTimer = setTimeout(connectSse, 5000);
+      }
+    };
     es.addEventListener('order.created', () => {
       snoozeUntil = 0;
       loadState();

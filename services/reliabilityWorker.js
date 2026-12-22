@@ -122,6 +122,27 @@ async function runEscalationAndHeartbeatCheck() {
       const alertEmail = b.alert_email || site.owner_alert_email;
       if (alertPhone) await sendSms(alertPhone, msg);
       if (alertEmail) await sendEmail(alertEmail, `Tablet Offline Alert: ${b.name}`, msg);
+
+      // Notify any customers whose orders are currently waiting (pending) at this offline branch
+      const [waitingOrders] = await db.query(
+        `SELECT id, order_number, token, customer_phone, customer_email
+         FROM orders
+         WHERE branch_id = ? AND status = 'pending' AND created_at >= DATE_SUB(NOW(), INTERVAL 2 HOUR)`,
+        [b.id]
+      );
+      const callPhone = b.phone || site.footer_phone || '';
+      for (const wo of waitingOrders) {
+        sse.broadcast('order.updated', {
+          id: wo.id,
+          order_number: wo.order_number,
+          branch_id: b.id,
+          status: 'pending',
+          kitchen_comm_error: true,
+        });
+        const custMsg = `Important from ${b.name}: We are experiencing a temporary kitchen communication issue for your order ${wo.order_number} (#${wo.token}). Please call us${callPhone ? ` at ${callPhone}` : ''} to confirm your order.`;
+        if (wo.customer_phone) await sendSms(wo.customer_phone, custMsg);
+        if (wo.customer_email) await sendEmail(wo.customer_email, `Please Call to Confirm Order ${wo.order_number}`, custMsg);
+      }
     }
   } catch (err) {
     // Gracefully skip if migrations haven't completed yet

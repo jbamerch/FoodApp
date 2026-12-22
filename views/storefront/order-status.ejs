@@ -87,6 +87,27 @@
           <span class="material-symbols-outlined text-3xl" style="color: var(--sf-color-primary);">schedule</span>
         </div>`;
     }
+    if (order.status === 'pending' && order.kitchen_comm_error) {
+      const cleanTel = String(order.branch_phone || '').replace(/[^+\d]/g, '');
+      return `
+        <div class="rounded-xl border-2 border-rose-500 bg-rose-50 p-4 sm:p-5 text-rose-900 space-y-2.5">
+          <div class="flex items-start gap-2.5">
+            <span class="material-symbols-outlined text-2xl text-rose-600 shrink-0">warning</span>
+            <div>
+              <div class="font-extrabold text-sm sm:text-base text-rose-800">Communication Error — Please Call Restaurant</div>
+              <p class="text-xs sm:text-sm text-rose-800/90 mt-0.5 leading-relaxed">
+                We haven't received confirmation from the kitchen yet due to a temporary communication error. Please call <strong>${order.branch_name}</strong> to check on your order (Token #${order.token || '--'}).
+              </p>
+            </div>
+          </div>
+          ${order.branch_phone ? `
+            <a href="tel:${cleanTel}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 text-white font-bold text-sm hover:bg-rose-700 transition">
+              <span class="material-symbols-outlined text-base">call</span>
+              <span>Call ${order.branch_phone}</span>
+            </a>
+          ` : ''}
+        </div>`;
+    }
     if (order.scheduled_pickup_at) {
       return `
         <div class="rounded-xl border p-4" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
@@ -185,10 +206,23 @@
     loadOrder();
   })();
 
-  const es = new EventSource(`/api/orders/${encodeURIComponent(ORDER_NO)}/events`);
-  es.addEventListener('order.updated', () => loadOrder());
+  let orderEs = null;
+  function connectOrderSse() {
+    if (orderEs) orderEs.close();
+    orderEs = new EventSource(`/api/orders/${encodeURIComponent(ORDER_NO)}/events`);
+    orderEs.addEventListener('order.updated', () => loadOrder());
+    orderEs.onerror = () => {
+      if (orderEs && orderEs.readyState === EventSource.CLOSED) {
+        setTimeout(connectOrderSse, 5000);
+      }
+    };
+  }
+  connectOrderSse();
 
-  // Refresh the "Approx. X min remaining" countdown every 30s
-  setInterval(() => { if (lastOrder && lastOrder.estimated_ready_at) renderOrder(lastOrder); }, 30000);
+  // Refresh status & countdown every 15s (also catches kitchen communication error automatically)
+  setInterval(() => {
+    if (!lastOrder || lastOrder.status === 'pending') loadOrder();
+    else if (lastOrder.estimated_ready_at) renderOrder(lastOrder);
+  }, 15000);
 </script>
 <%- include('../partials/footer') %>
