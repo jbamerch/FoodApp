@@ -221,6 +221,8 @@ const DEFAULTS = {
   escalation_sms_seconds: '60',
   escalation_voice_seconds: '120',
   customer_sms_updates: '1',
+  admin_global_alarm_enabled: '1',
+  alarm_allow_silence: '1',
   // Phase 3: Tipping & Loyalty
   tip_enabled: '1',
   tip_presets: '10,15,18,20',

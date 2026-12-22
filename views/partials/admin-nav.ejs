@@ -136,3 +136,11 @@
     });
   })();
 </script>
+<script>
+  window.FOODAPP_ADMIN_ALARM_CONFIG = {
+    globalEnabled: <%- JSON.stringify(site?.admin_global_alarm_enabled !== '0') %>,
+    allowSilence: <%- JSON.stringify(site?.alarm_allow_silence !== '0') %>,
+    activeNav: <%- JSON.stringify(typeof activeNav !== 'undefined' ? activeNav : '') %>,
+  };
+</script>
+<script src="/js/admin-alarm.js"></script>

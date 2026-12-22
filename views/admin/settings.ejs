@@ -422,6 +422,17 @@
           <input type="checkbox" name="customer_sms_updates" checked />
           Send customer SMS updates when order is Accepted (with ETA), Ready, or Rejected
         </label>
+        <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-heading">Kitchen Order Alarm Behavior</div>
+          <label class="flex items-center gap-2 text-sm text-heading">
+            <input type="checkbox" name="admin_global_alarm_enabled" checked />
+            Ring incoming order alarm automatically across ALL Admin screens (Dashboard, Orders, Menu, Settings, Tablet)
+          </label>
+          <label class="flex items-center gap-2 text-sm text-heading">
+            <input type="checkbox" name="alarm_allow_silence" checked />
+            Show "Silence 15s" button on incoming order alarm (uncheck to require Accept/Reject to stop alarm)
+          </label>
+        </div>
         <div class="rounded-xl bg-canvas border border-borderline p-3.5 text-xs space-y-1.5">
           <div class="font-bold text-heading">External Uptime Monitor Endpoint (Free UptimeRobot / BetterStack)</div>
           <p class="text-paragraph">Point an external monitor at this URL every 60s to get SMS/email/call alerts if your server or internet goes down completely:</p>
@@ -669,7 +680,7 @@
     'sf_show_brand_dot', 'sf_show_prep_pill', 'sf_show_category_icons',
     'sf_home_show_categories', 'sf_home_show_featured', 'sf_home_show_location',
     'footer_show_newsletter', 'require_phone_verify_on_signup', 'require_phone_verify_for_cash',
-    'menu_show_images', 'commitment_enabled', 'customer_sms_updates', 'tip_enabled', 'loyalty_enabled', 'z_report_enabled',
+    'menu_show_images', 'commitment_enabled', 'customer_sms_updates', 'admin_global_alarm_enabled', 'alarm_allow_silence', 'tip_enabled', 'loyalty_enabled', 'z_report_enabled',
     'stripe_connect_enabled', 'platform_keep_tips',
   ];
   const TEXT_FIELDS = [
