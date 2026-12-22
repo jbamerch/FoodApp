@@ -73,26 +73,73 @@
       }
 
       listEl.innerHTML = cart.map((c, idx) => {
-        const unit = c.qty > 0 ? Number(c.lineTotal || 0) / Number(c.qty) : Number(c.lineTotal || 0);
+        const qtyNum = Math.max(1, Number(c.qty || 1));
+        const unit = Number(c.lineTotal || 0) / qtyNum;
+        const lineTotal = unit * qtyNum;
+        const varDetails = Array.isArray(c.variation_details) ? c.variation_details : [];
+        const extDetails = Array.isArray(c.extra_details) ? c.extra_details : [];
+        const hasDetailedPricing = Number.isFinite(Number(c.base_price)) || varDetails.length > 0 || extDetails.length > 0;
+        const basePrice = Number.isFinite(Number(c.base_price)) ? Number(c.base_price) : unit;
+        const hasUpcharges = varDetails.some((v) => Number(v.price) > 0) || extDetails.some((e) => Number(e.price) > 0);
+
+        const breakdownRows = [];
+        if (hasDetailedPricing && (hasUpcharges || varDetails.length || extDetails.length || qtyNum > 1)) {
+          breakdownRows.push(`
+            <div class="flex items-center justify-between text-[11.5px]" style="color: var(--sf-text-muted);">
+              <span>Base item${qtyNum > 1 ? ` · ${qtyNum} × ${fmt(unit)}` : ''}</span>
+              <span>${fmt(basePrice)}</span>
+            </div>`);
+        }
+        if (varDetails.length) {
+          varDetails.forEach((v) => {
+            const p = Number(v.price || 0);
+            breakdownRows.push(`
+              <div class="flex items-center justify-between text-[11.5px]" style="color: ${p > 0 ? 'var(--sf-text-body)' : 'var(--sf-text-muted)'};">
+                <span class="truncate pr-2">• ${v.name}</span>
+                <span class="shrink-0 font-medium">${p > 0 ? '+' + fmt(p) : 'Included'}</span>
+              </div>`);
+          });
+        } else if (c.variation) {
+          breakdownRows.push(`<div class="text-[11.5px]" style="color: var(--sf-text-muted);">• ${c.variation}</div>`);
+        }
+        if (extDetails.length) {
+          extDetails.forEach((ex) => {
+            const p = Number(ex.price || 0);
+            breakdownRows.push(`
+              <div class="flex items-center justify-between text-[11.5px]" style="color: var(--sf-text-body);">
+                <span class="truncate pr-2">+ ${ex.name}</span>
+                <span class="shrink-0 font-medium">${p > 0 ? '+' + fmt(p) : 'Included'}</span>
+              </div>`);
+          });
+        } else if ((c.extras || []).length) {
+          breakdownRows.push(`<div class="text-[11.5px]" style="color: var(--sf-text-muted);">+ ${c.extras.join(', ')}</div>`);
+        }
+
         return `
-          <div data-bag-edit="${idx}" role="button" tabindex="0" title="Click to edit options" class="rounded-xl border p-3 flex items-start justify-between gap-3 text-sm cursor-pointer transition hover:opacity-95" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
-            <div class="min-w-0 flex-1">
+          <div data-bag-edit="${idx}" role="button" tabindex="0" title="Click to edit options" class="rounded-xl border p-3.5 space-y-2 text-sm cursor-pointer transition hover:opacity-95" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+            <div class="flex items-start justify-between gap-3">
               <div class="font-bold leading-snug" style="color: var(--sf-text-heading);">${c.name}</div>
-              ${c.variation ? `<div class="text-xs mt-0.5" style="color: var(--sf-text-muted);">${c.variation}</div>` : ''}
-              ${(c.extras || []).length ? `<div class="text-xs" style="color: var(--sf-text-muted);">+ ${c.extras.join(', ')}</div>` : ''}
-              ${c.notes ? `<div class="text-xs italic mt-0.5" style="color: var(--sf-color-primary);">${c.notes}</div>` : ''}
-              <div class="flex items-center gap-3 mt-2">
+              <div class="font-extrabold shrink-0" style="color: var(--sf-text-price);">${fmt(lineTotal)}</div>
+            </div>
+
+            ${breakdownRows.length ? `
+              <div class="pl-2.5 border-l-2 space-y-0.5" style="border-color: var(--sf-border-card);">
+                ${breakdownRows.join('')}
+              </div>
+            ` : ''}
+
+            ${c.notes ? `<div class="text-xs italic" style="color: var(--sf-color-primary);">“${c.notes}”</div>` : ''}
+
+            <div class="flex items-center justify-between pt-1.5 border-t" style="border-color: var(--sf-border-card);">
+              <div class="flex items-center gap-3">
                 <div class="inline-flex items-center border rounded-lg overflow-hidden" style="border-color: var(--sf-border-card); background: var(--sf-bg-card);" onclick="event.stopPropagation()">
                   <button type="button" data-bag-dec="${idx}" class="w-7 h-6 font-bold text-xs">−</button>
-                  <span class="px-2.5 text-xs font-bold">${c.qty}</span>
+                  <span class="px-2.5 text-xs font-bold">${qtyNum}</span>
                   <button type="button" data-bag-inc="${idx}" class="w-7 h-6 font-bold text-xs">+</button>
                 </div>
                 <button type="button" data-bag-edit-btn="${idx}" class="text-xs font-bold hover:underline" style="color: var(--sf-color-primary);">Edit</button>
               </div>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="font-bold" style="color: var(--sf-text-price);">${fmt(unit * c.qty)}</div>
-              <button type="button" data-bag-rm="${idx}" class="text-[11px] text-rose-500 hover:underline mt-1">Remove</button>
+              <button type="button" data-bag-rm="${idx}" class="text-[11px] text-rose-500 hover:underline">Remove</button>
             </div>
           </div>`;
       }).join('');
@@ -178,7 +225,7 @@
           const u = upsells.find((x) => Number(x.id) === Number(btn.dataset.upsellId));
           if (!u) return;
           const c = getCart();
-          c.push({ branch_id: branchId, item_id: u.id, name: u.name, qty: 1, variation_id: null, variation_ids: [], extra_ids: [], notes: '', lineTotal: Number(u.price) });
+          c.push({ branch_id: branchId, item_id: u.id, name: u.name, base_price: Number(u.price), qty: 1, variation_id: null, variation_ids: [], variation_details: [], extra_ids: [], extra_details: [], notes: '', lineTotal: Number(u.price) });
           setCart(c);
         }));
       } catch {}
