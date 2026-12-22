@@ -276,8 +276,9 @@
         </div>
       </div>`).join('') : '<div class="col-span-full rounded-xl bg-brand-surface border border-slate-800 p-6 text-sm text-brand-muted text-center">No new pending orders right now.</div>';
 
+    const SKIP_PREPARING = <%- JSON.stringify(site?.status_show_preparing === '0') %>;
     document.getElementById('activeGrid').innerHTML = active.length ? active.map(o => {
-      const next = o.status === 'accepted' ? 'preparing' : o.status === 'preparing' ? 'ready' : 'completed';
+      const next = o.status === 'accepted' ? (SKIP_PREPARING ? 'ready' : 'preparing') : o.status === 'preparing' ? 'ready' : 'completed';
       const nextLabel = next === 'preparing' ? 'Start Preparing' : next === 'ready' ? 'Mark Ready for Pickup' : 'Mark Picked Up';
       return `
       <div class="rounded-2xl bg-brand-surface border border-slate-700 p-4 flex flex-col justify-between gap-3">

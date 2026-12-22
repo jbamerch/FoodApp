@@ -1,75 +1,172 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<main class="max-w-2xl mx-auto px-4 py-10 w-full">
-  <div id="orderBox" class="rounded-2xl bg-brand-surface border border-slate-800 p-6 sm:p-8 space-y-6">
-    <p class="text-sm text-brand-muted">Loading order status...</p>
+<%
+  const visibleStatusConfig = {
+    pending: site?.status_show_pending !== '0',
+    accepted: site?.status_show_accepted !== '0',
+    preparing: site?.status_show_preparing !== '0',
+    ready: site?.status_show_ready !== '0',
+    completed: site?.status_show_completed !== '0',
+  };
+%>
+
+<main class="max-w-2xl mx-auto px-4 py-8 sm:py-10 w-full">
+  <div id="orderBox" class="sf-card p-6 sm:p-8 space-y-6">
+    <p class="text-sm" style="color: var(--sf-text-muted);">Loading order status...</p>
   </div>
 </main>
 
 <script>
   const ORDER_NO = <%- JSON.stringify(orderNumber) %>;
-  const STEPS = ['pending', 'accepted', 'preparing', 'ready', 'completed'];
-  const LABELS = { pending: 'Received', accepted: 'Confirmed', preparing: 'Preparing', ready: 'Ready for Pickup', completed: 'Picked Up', canceled: 'Canceled', rejected: 'Rejected' };
+  const VISIBLE_CFG = <%- JSON.stringify(visibleStatusConfig) %>;
+  const ALL_STEPS = ['pending', 'accepted', 'preparing', 'ready', 'completed'];
+  const STEPS = ALL_STEPS.filter((s) => VISIBLE_CFG[s]);
+  const LABELS = {
+    pending: 'Received',
+    accepted: 'Confirmed',
+    preparing: 'Preparing',
+    ready: 'Ready for Pickup',
+    completed: 'Picked Up',
+    canceled: 'Canceled',
+    rejected: 'Rejected',
+  };
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+  let lastOrder = null;
+
+  // Map a hidden status (e.g. 'preparing' when turned off) to the nearest prior visible step
+  function mapToVisibleStatus(rawStatus) {
+    if (rawStatus === 'canceled' || rawStatus === 'rejected') return rawStatus;
+    if (!STEPS.length) return rawStatus;
+    if (STEPS.includes(rawStatus)) return rawStatus;
+    const rawIdx = ALL_STEPS.indexOf(rawStatus);
+    if (rawIdx < 0) return rawStatus;
+    for (let i = rawIdx - 1; i >= 0; i--) {
+      if (STEPS.includes(ALL_STEPS[i])) return ALL_STEPS[i];
+    }
+    return STEPS[0];
+  }
+
+  function renderEtaBanner(order) {
+    if (order.status === 'rejected' || order.status === 'canceled') {
+      return `
+        <div class="rounded-xl border border-rose-300 bg-rose-50 p-4 text-rose-800 space-y-1">
+          <div class="font-bold text-sm">Order ${LABELS[order.status]}</div>
+          ${order.reject_reason ? `<div class="text-xs">${order.reject_reason}</div>` : ''}
+        </div>`;
+    }
+    if (order.status === 'ready') {
+      return `
+        <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Pickup Ready</div>
+            <div class="text-lg font-extrabold">Your order is ready for pickup now!</div>
+          </div>
+          <span class="material-symbols-outlined text-3xl text-emerald-600">check_circle</span>
+        </div>`;
+    }
+    if (order.status === 'completed') {
+      return `
+        <div class="rounded-xl border p-4 flex items-center justify-between gap-3" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+          <div class="text-sm font-bold" style="color: var(--sf-text-heading);">Thank you! Your order has been picked up.</div>
+        </div>`;
+    }
+    if (order.estimated_ready_at || order.prep_minutes) {
+      const readyDate = order.estimated_ready_at ? new Date(order.estimated_ready_at) : null;
+      const minsLeft = readyDate ? Math.max(1, Math.round((readyDate.getTime() - Date.now()) / 60000)) : Number(order.prep_minutes || 0);
+      const timeStr = readyDate ? readyDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      return `
+        <div class="rounded-xl border p-4 flex flex-wrap items-center justify-between gap-3" style="background: var(--sf-cat-active-bg); border-color: var(--sf-color-primary);">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--sf-cat-active-text);">Kitchen Confirmed · Estimated Pickup</div>
+            <div class="sf-serif text-xl sm:text-2xl font-bold mt-0.5" style="color: var(--sf-text-heading);">
+              ${timeStr ? `Ready around ${timeStr}` : `Ready in ~${minsLeft} min`}
+            </div>
+            ${timeStr ? `<div class="text-xs font-semibold mt-0.5" style="color: var(--sf-text-body);">Approx. ${minsLeft} min remaining${order.prep_minutes ? ` (${order.prep_minutes} min prep)` : ''}</div>` : ''}
+          </div>
+          <span class="material-symbols-outlined text-3xl" style="color: var(--sf-color-primary);">schedule</span>
+        </div>`;
+    }
+    if (order.scheduled_pickup_at) {
+      return `
+        <div class="rounded-xl border p-4" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+          <div class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--sf-color-primary);">Scheduled Pickup</div>
+          <div class="font-bold text-base mt-0.5" style="color: var(--sf-text-heading);">${new Date(order.scheduled_pickup_at).toLocaleString()}</div>
+        </div>`;
+    }
+    return `
+      <div class="rounded-xl border p-4 flex items-center gap-3" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+        <span class="material-symbols-outlined text-2xl animate-pulse" style="color: var(--sf-color-primary);">notifications_active</span>
+        <div class="text-sm font-medium" style="color: var(--sf-text-body);">Waiting for kitchen to confirm your pickup time...</div>
+      </div>`;
+  }
+
+  function renderOrder(order) {
+    lastOrder = order;
+    const box = document.getElementById('orderBox');
+    const displayStatus = mapToVisibleStatus(order.status);
+    const activeIdx = STEPS.indexOf(displayStatus);
+
+    box.innerHTML = `
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <span class="text-xs uppercase tracking-wider font-bold" style="color: var(--sf-color-primary);">Pickup Token #${order.token || '--'}</span>
+          <h1 class="sf-serif text-2xl sm:text-3xl font-bold mt-1" style="color: var(--sf-text-heading);">${order.order_number}</h1>
+          <p class="text-sm mt-1" style="color: var(--sf-text-body);">${order.branch_name}${order.branch_address ? ' · ' + order.branch_address : ''}</p>
+        </div>
+        <div class="text-right">
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold" style="background: var(--sf-cat-active-bg); color: var(--sf-cat-active-text);">${LABELS[displayStatus] || displayStatus}</span>
+          <div class="text-xs mt-1.5" style="color: var(--sf-text-muted);">Payment: ${String(order.payment_status || '').toUpperCase()} (${order.payment_method})</div>
+        </div>
+      </div>
+
+      ${renderEtaBanner(order)}
+
+      ${activeIdx >= 0 && STEPS.length > 1 ? `
+      <div class="grid gap-1.5 pt-1" style="grid-template-columns: repeat(${STEPS.length}, minmax(0, 1fr));">
+        ${STEPS.map((s, idx) => `
+          <div class="text-center">
+            <div class="h-2 rounded-full" style="background: ${idx <= activeIdx ? 'var(--sf-color-primary)' : 'var(--sf-border-card)'};"></div>
+            <div class="text-[11px] mt-1.5 ${idx <= activeIdx ? 'font-bold' : ''}" style="color: ${idx <= activeIdx ? 'var(--sf-color-primary)' : 'var(--sf-text-muted)'};">${LABELS[s]}</div>
+          </div>`).join('')}
+      </div>` : ''}
+
+      <div class="border-t pt-4 space-y-2 text-sm" style="border-color: var(--sf-border-card);">
+        ${(order.items || []).map((i) => `
+          <div class="flex justify-between gap-3">
+            <span style="color: var(--sf-text-heading);">${i.quantity}× ${i.item_name}</span>
+            <span class="font-bold shrink-0" style="color: var(--sf-text-price);">${fmt(i.line_total)}</span>
+          </div>`).join('')}
+      </div>
+
+      <div class="border-t pt-3 space-y-1 text-sm" style="border-color: var(--sf-border-card);">
+        <div class="flex justify-between" style="color: var(--sf-text-body);"><span>Subtotal</span><span>${fmt(order.subtotal)}</span></div>
+        ${Number(order.discount_total || 0) > 0 ? `<div class="flex justify-between text-emerald-600"><span>Discount</span><span>-${fmt(order.discount_total)}</span></div>` : ''}
+        ${Number(order.loyalty_discount || 0) > 0 ? `<div class="flex justify-between text-emerald-600"><span>Loyalty Reward</span><span>-${fmt(order.loyalty_discount)}</span></div>` : ''}
+        ${Number(order.tax_total || 0) > 0 ? `<div class="flex justify-between" style="color: var(--sf-text-body);"><span>Tax</span><span>${fmt(order.tax_total)}</span></div>` : ''}
+        ${Number(order.tip_amount || 0) > 0 ? `<div class="flex justify-between" style="color: var(--sf-text-body);"><span>Tip</span><span>${fmt(order.tip_amount)}</span></div>` : ''}
+        <div class="flex justify-between text-lg font-extrabold pt-2 border-t" style="border-color: var(--sf-border-card); color: var(--sf-text-heading);">
+          <span>Total</span><span style="color: var(--sf-color-primary);">${fmt(order.total)}</span>
+        </div>
+        ${Number(order.loyalty_points_earned || 0) > 0 ? `<div class="text-xs text-emerald-600 font-semibold text-right pt-1">★ Earned ${order.loyalty_points_earned} loyalty points!</div>` : ''}
+      </div>
+
+      <div class="flex justify-center gap-6 pt-2 text-sm font-semibold">
+        <a href="/order/${order.order_number}/receipt" target="_blank" class="hover:underline" style="color: var(--sf-color-primary);">Print / PDF Receipt</a>
+        <a href="/menu" class="hover:underline" style="color: var(--sf-text-body);">&larr; Back to Menu</a>
+      </div>
+    `;
+  }
 
   async function loadOrder() {
     const res = await fetch(`/api/orders/${encodeURIComponent(ORDER_NO)}`);
     const box = document.getElementById('orderBox');
     if (!res.ok) {
-      box.innerHTML = '<h1 class="text-xl font-bold text-rose-400">Order not found</h1><a href="/menu" class="text-brand-gold underline text-sm">Back to Menu</a>';
+      box.innerHTML = '<h1 class="text-xl font-bold text-rose-500">Order not found</h1><a href="/menu" class="underline text-sm" style="color: var(--sf-color-primary);">Back to Menu</a>';
       return;
     }
     const { order } = await res.json();
-    const activeIdx = STEPS.indexOf(order.status);
-    box.innerHTML = `
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <span class="text-xs uppercase tracking-wider text-brand-gold font-semibold">Pickup Token #${order.token || '--'}</span>
-          <h1 class="text-2xl font-extrabold text-white mt-1">${order.order_number}</h1>
-          <p class="text-sm text-brand-muted mt-1">${order.branch_name}${order.branch_address ? ' · ' + order.branch_address : ''}</p>
-        </div>
-        <div class="text-right">
-          <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-brand-gold/15 text-brand-gold border border-brand-gold/30">${LABELS[order.status] || order.status}</span>
-          <div class="text-xs text-slate-400 mt-1">Payment: ${order.payment_status.toUpperCase()} (${order.payment_method})</div>
-          ${order.estimated_ready_at ? `<div class="text-xs text-emerald-400 font-semibold mt-1">Est. Ready: ${new Date(order.estimated_ready_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>` : ''}
-          ${order.scheduled_pickup_at ? `<div class="text-xs text-sky-400 font-semibold mt-1">Scheduled: ${new Date(order.scheduled_pickup_at).toLocaleString()}</div>` : ''}
-        </div>
-      </div>
-
-      ${activeIdx >= 0 ? `
-      <div class="grid grid-cols-5 gap-1.5 pt-2">
-        ${STEPS.map((s, idx) => `
-          <div class="text-center">
-            <div class="h-2 rounded-full ${idx <= activeIdx ? 'bg-brand-gold' : 'bg-slate-800'}"></div>
-            <div class="text-[10px] mt-1 ${idx <= activeIdx ? 'text-brand-gold font-semibold' : 'text-slate-500'}">${LABELS[s]}</div>
-          </div>`).join('')}
-      </div>` : ''}
-
-      <div class="border-t border-slate-800 pt-4 space-y-2 text-sm">
-        ${(order.items || []).map(i => `
-          <div class="flex justify-between">
-            <span>${i.quantity}× ${i.item_name}</span>
-            <span class="text-brand-gold font-semibold">${fmt(i.line_total)}</span>
-          </div>`).join('')}
-      </div>
-
-      <div class="border-t border-slate-800 pt-3 space-y-1 text-sm">
-        <div class="flex justify-between text-brand-muted"><span>Subtotal</span><span>${fmt(order.subtotal)}</span></div>
-        ${Number(order.discount_total || 0) > 0 ? `<div class="flex justify-between text-emerald-400"><span>Discount</span><span>-${fmt(order.discount_total)}</span></div>` : ''}
-        ${Number(order.loyalty_discount || 0) > 0 ? `<div class="flex justify-between text-emerald-400"><span>Loyalty Reward</span><span>-${fmt(order.loyalty_discount)}</span></div>` : ''}
-        ${Number(order.tax_total || 0) > 0 ? `<div class="flex justify-between text-brand-muted"><span>Tax</span><span>${fmt(order.tax_total)}</span></div>` : ''}
-        ${Number(order.tip_amount || 0) > 0 ? `<div class="flex justify-between text-brand-muted"><span>Tip</span><span>${fmt(order.tip_amount)}</span></div>` : ''}
-        <div class="flex justify-between text-lg font-extrabold text-white pt-2 border-t border-slate-800">
-          <span>Total</span><span class="text-brand-gold">${fmt(order.total)}</span>
-        </div>
-        ${Number(order.loyalty_points_earned || 0) > 0 ? `<div class="text-xs text-emerald-400 font-semibold text-right pt-1">★ Earned ${order.loyalty_points_earned} loyalty points!</div>` : ''}
-      </div>
-      <div class="flex justify-center gap-6 pt-2 text-sm">
-        <a href="/order/${order.order_number}/receipt" target="_blank" class="text-brand-gold hover:underline">Print / PDF Receipt</a>
-        <a href="/menu" class="text-brand-muted hover:text-white">← Back to Menu</a>
-      </div>
-    `;
+    renderOrder(order);
   }
 
   (async () => {
@@ -87,7 +184,11 @@
     }
     loadOrder();
   })();
+
   const es = new EventSource(`/api/orders/${encodeURIComponent(ORDER_NO)}/events`);
   es.addEventListener('order.updated', () => loadOrder());
+
+  // Refresh the "Approx. X min remaining" countdown every 30s
+  setInterval(() => { if (lastOrder && lastOrder.estimated_ready_at) renderOrder(lastOrder); }, 30000);
 </script>
 <%- include('../partials/footer') %>

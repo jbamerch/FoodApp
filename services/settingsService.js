@@ -223,6 +223,12 @@ const DEFAULTS = {
   customer_sms_updates: '1',
   admin_global_alarm_enabled: '1',
   alarm_allow_silence: '1',
+  // Customer Order Status Tracker Visibility
+  status_show_pending: '1',
+  status_show_accepted: '1',
+  status_show_preparing: '1',
+  status_show_ready: '1',
+  status_show_completed: '1',
   // Phase 3: Tipping & Loyalty
   tip_enabled: '1',
   tip_presets: '10,15,18,20',
