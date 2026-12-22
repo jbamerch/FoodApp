@@ -5,10 +5,12 @@ const { getSiteSettings } = require('../services/settingsService');
 
 const router = express.Router();
 
-// Public safe site customization settings
+// Public safe site customization settings (never exposes SMTP passwords or private alert contacts)
 router.get('/site-settings', async (_req, res, next) => {
   try {
-    res.json({ site: await getSiteSettings() });
+    const raw = await getSiteSettings();
+    const { smtp_pass, smtp_user, owner_alert_phone, owner_alert_email, ...safeSite } = raw;
+    res.json({ site: safeSite });
   } catch (err) {
     next(err);
   }

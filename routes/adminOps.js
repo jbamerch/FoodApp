@@ -538,10 +538,11 @@ router.get('/payment-methods', requirePermission('settings.manage'), async (_req
   }
 });
 
-// --- Site Design, Layout Picker (#2-#5), Logo/Palette, Header Nav & Footer ---
+// --- Site Design, Layout Picker, Logo/Palette, Header Nav, Footer & SMTP ---
 router.get('/site-settings', requirePermission('settings.manage'), async (_req, res, next) => {
   try {
-    const site = await getSiteSettings(true);
+    const site = { ...(await getSiteSettings(true)) };
+    if (site.smtp_pass) site.smtp_pass = '••••••••';
     res.json({ site });
   } catch (err) {
     next(err);
@@ -550,7 +551,8 @@ router.get('/site-settings', requirePermission('settings.manage'), async (_req, 
 
 router.put('/site-settings', requirePermission('settings.manage'), async (req, res, next) => {
   try {
-    const site = await saveSiteSettings(req.body || {});
+    const site = { ...(await saveSiteSettings(req.body || {})) };
+    if (site.smtp_pass) site.smtp_pass = '••••••••';
     res.json({ ok: true, site });
   } catch (err) {
     next(err);
@@ -709,6 +711,20 @@ router.post('/stripe-connect/onboard', requirePermission('settings.manage'), asy
     res.json({ account_id: accountId, onboarding_url: onboardingUrl });
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// --- Universal SMTP Test Email ---
+router.post('/email/test', requirePermission('settings.manage'), async (req, res) => {
+  try {
+    const { sendTestEmail } = require('../services/notificationService');
+    const to = String(req.body.to || '').trim();
+    if (!to || !to.includes('@')) return res.status(400).json({ error: 'Valid recipient email address is required.' });
+    const result = await sendTestEmail(to);
+    if (!result.ok) return res.status(400).json({ error: result.error || 'Failed to send test email.' });
+    res.json({ ok: true, message: `Test email sent to ${to}!` });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 

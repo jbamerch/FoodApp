@@ -242,6 +242,16 @@ const DEFAULTS = {
   // Phase 4: Nightly Z-Report
   z_report_enabled: '0',
   z_report_hour: '23',
+  // Universal SMTP Email (Hostinger, Gmail, Brevo, Custom)
+  smtp_enabled: '0',
+  smtp_provider: 'hostinger',
+  smtp_host: 'smtp.hostinger.com',
+  smtp_port: '465',
+  smtp_secure: '1',
+  smtp_user: '',
+  smtp_pass: '',
+  smtp_from_name: '',
+  smtp_from_email: '',
   // Stripe Connect Direct Charge Payment Split
   stripe_connect_enabled: '0',
   stripe_connect_account_id: '',
@@ -371,6 +381,15 @@ async function saveSiteSettings(input = {}) {
     }
     if (k === 'stripe_connect_account_id' && val && !val.startsWith('acct_')) {
       val = '';
+    }
+    if (k === 'smtp_provider' && !['hostinger', 'gmail', 'brevo', 'custom'].includes(val)) val = 'custom';
+    if (k === 'smtp_port') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 1 && n <= 65535 ? String(n) : '465';
+    }
+    if (k === 'smtp_pass' && (!val || val === '••••••••')) {
+      // Never wipe an already-saved SMTP password when saving other settings
+      continue;
     }
     updates[k] = val;
   }
