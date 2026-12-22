@@ -1,353 +1,289 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<% const layout = site?.theme_layout || 'royal'; %>
-<% const branchHours = (activeBranch && activeBranch.operating_hours) || site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM'; %>
-<% const heroImg = site?.hero_image_url || ''; %>
-<% const circleImg = site?.hero_circle_image_url || site?.hero_image_url || ''; %>
-<% const circleZoom = Math.min(180, Math.max(100, parseInt(site?.hero_circle_zoom || '100', 10) || 100)); %>
-<% const animOn = site?.hero_animations_enabled !== '0'; %>
-<% const showCommitment = site?.commitment_enabled !== '0'; %>
-<% const commitmentBoxes = [1, 2, 3, 4].map((n) => ({
-  icon: site?.[`commitment_box${n}_icon`] || '',
-  title: site?.[`commitment_box${n}_title`] || '',
-  desc: site?.[`commitment_box${n}_desc`] || '',
-})); %>
+<%
+  const brandTitle = (site && site.brand_name) || t('app_name');
+  const heroImg = site?.hero_image_url || '';
+  const heroEyebrow = site?.sf_hero_eyebrow || (activeBranch ? `Fresh Pickup · ${activeBranch.name}` : 'Fresh Pickup Daily');
+  const heroTitle = site?.sf_hero_title || t('hero.title');
+  const heroSub = site?.tagline || t('hero.subtitle');
+  const showHomeCats = site?.sf_home_show_categories !== '0';
+  const showHomeFeatured = site?.sf_home_show_featured !== '0';
+  const showPillars = site?.commitment_enabled !== '0';
+  const showLocation = site?.sf_home_show_location !== '0';
+  const showCatIcons = site?.sf_show_category_icons === '1';
 
-<main class="max-w-7xl mx-auto px-4 py-6 sm:py-8 w-full space-y-14 pb-24 md:pb-14">
+  const branchAddr = (activeBranch && typeof formatBranchAddress === 'function') ? formatBranchAddress(activeBranch) : '';
+  const displayAddress = branchAddr || site?.footer_address || '';
+  const displayPhone = activeBranch?.phone || site?.footer_phone || '';
+  const displayHours = activeBranch?.operating_hours || site?.footer_hours || 'Mon–Sun: 11:00 AM – 10:00 PM';
 
-  <% if (layout === 'modern_bold') { %>
-    <!-- #3 Chipotle / Cava Bold Modern -->
-    <section class="rounded-3xl overflow-hidden relative min-h-[380px] flex items-end bg-stone-900 text-white shadow-xl"
-      style="<%= heroImg ? `background-image: linear-gradient(to top, rgba(28,25,23,0.9), rgba(28,25,23,0.25)), url('${heroImg}'); background-size: cover; background-position: center;` : '' %>">
-      <% if (animOn) { %>
-        <div class="absolute top-[16%] right-[12%] floating-ingredient opacity-55 text-3xl">🌶️</div>
-        <div class="absolute bottom-[28%] right-[24%] floating-ingredient opacity-45 text-3xl" style="animation-delay: -1.5s">🌿</div>
-        <div class="absolute top-[22%] right-[36%] floating-ingredient opacity-40 text-2xl" style="animation-delay: -2.5s">✨</div>
-      <% } %>
-      <div class="p-8 sm:p-14 max-w-2xl space-y-4 relative z-10">
-        <span class="inline-block text-xs font-bold uppercase tracking-[0.2em] px-3 py-1 rounded bg-white/15">Pickup Ready Daily</span>
-        <h1 class="text-4xl sm:text-6xl font-black uppercase tracking-tight leading-none"><%= t('hero.title') %></h1>
-        <p class="text-stone-200 text-base sm:text-lg"><%= site?.tagline || t('hero.subtitle') %></p>
-        <div class="pt-2 flex flex-wrap items-center gap-4">
-          <a href="/menu" class="fk-btn-primary uppercase tracking-wider text-sm px-7 py-3.5">Start Pickup Order →</a>
-          <span class="inline-flex items-center gap-1.5 text-xs text-stone-200">
-            <span class="material-symbols-outlined text-base fk-text-primary">schedule</span>
-            <span><%= branchHours %></span>
-          </span>
-        </div>
-      </div>
-    </section>
+  const pillarBoxes = [1, 2, 3, 4].map((n) => ({
+    num: String(n).padStart(2, '0'),
+    icon: site?.[`commitment_box${n}_icon`] || '',
+    title: site?.[`commitment_box${n}_title`] || '',
+    desc: site?.[`commitment_box${n}_desc`] || '',
+  })).filter((b) => b.title || b.desc);
+%>
 
-  <% } else if (layout === 'royal') { %>
-    <!-- #4 Royal Vedantic Luxury Dark & Gold (mimicking jaiindian.com) -->
-    <section class="relative py-10 sm:py-16 px-2 sm:px-6 rounded-3xl overflow-hidden border"
-      style="border-color: rgba(212,175,55,0.22); background: linear-gradient(135deg, rgba(0,20,41,0.92) 0%, rgba(11,33,54,0.82) 60%, rgba(0,15,32,0.95) 100%);">
-      <% if (animOn) { %>
-        <div class="absolute top-[14%] left-[6%] floating-ingredient opacity-45 text-3xl sm:text-4xl">🌶️</div>
-        <div class="absolute bottom-[16%] left-[3%] floating-ingredient opacity-35 text-3xl sm:text-4xl" style="animation-delay: -1s">🌿</div>
-        <div class="absolute top-[12%] right-[44%] floating-ingredient opacity-45 text-2xl sm:text-3xl" style="animation-delay: -2s">✨</div>
-      <% } %>
+<main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8 w-full space-y-10 sm:space-y-12 pb-24 lg:pb-14">
 
-      <div class="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center px-4 sm:px-8">
-        <!-- Left Copy Column -->
-        <div class="max-w-xl text-left">
-          <span class="fk-text-primary font-semibold text-xs sm:text-sm uppercase tracking-[0.3em] mb-4 block">Welcome to <%= site?.brand_name || t('app_name') %></span>
-          <h1 class="fk-font-display text-4xl sm:text-5xl lg:text-6xl text-white font-bold leading-[1.12] mb-6">
-            Experience <span class="fk-text-primary italic font-normal">Authentic</span> Flavors
-          </h1>
-          <p class="text-slate-200 text-base sm:text-lg leading-relaxed mb-8 max-w-lg">
-            <%= site?.tagline || t('hero.subtitle') %>
-          </p>
-          <div class="flex flex-wrap gap-4 items-center">
-            <a href="/menu" class="fk-btn-primary px-9 py-3.5 text-xs uppercase tracking-widest">Order Online</a>
-            <a href="/menu" class="px-9 py-3.5 rounded-full border text-xs font-bold uppercase tracking-widest fk-text-primary hover:bg-white/5 transition" style="border-color: var(--fk-primary);">
-              View Menu
-            </a>
-          </div>
-          <div class="mt-9 flex items-center gap-2.5 text-slate-300 text-sm">
-            <span class="material-symbols-outlined fk-text-primary text-xl">schedule</span>
-            <span><%= branchHours %></span>
-          </div>
-        </div>
-
-        <!-- Right Circular Feature with Spinning Ring & Floating Dish Card -->
-        <div class="relative flex justify-center lg:justify-end">
-          <div class="relative w-[270px] h-[270px] sm:w-[360px] sm:h-[360px] lg:w-[400px] lg:h-[400px]">
-            <div class="absolute inset-[-22px] sm:inset-[-30px] border-2 border-dashed rounded-full <%= animOn ? 'fk-spin-slow' : '' %>" style="border-color: rgba(212,175,55,0.28);"></div>
-            <div class="relative w-full h-full rounded-full overflow-hidden border-8 shadow-[0_0_80px_rgba(0,0,0,0.55)] z-10 flex items-center justify-center" style="border-color: #0B2136; background: linear-gradient(135deg, #172B41 0%, #0B2136 100%);">
-              <% if (circleImg) { %>
-                <img src="<%= circleImg %>" alt="<%= site?.brand_name || t('app_name') %>" class="w-full h-full object-cover object-center" style="transform: scale(<%= (circleZoom / 100).toFixed(2) %>);" />
-              <% } else { %>
-                <span class="text-8xl sm:text-9xl select-none">🍛</span>
-              <% } %>
-            </div>
-
-            <% if (typeof heroDish !== 'undefined' && heroDish) { %>
-              <!-- Floating Glassmorphic Featured Dish Card (server-picked on every page refresh) -->
-              <button type="button" data-hero-dish-id="<%= heroDish.id %>" id="heroFloatCard" class="absolute -bottom-5 -left-2 sm:-left-6 glass-surface p-3.5 sm:p-4 rounded-2xl shadow-2xl z-20 flex items-center gap-3.5 hover:scale-105 transition-transform cursor-pointer <%= animOn ? 'fk-float-card' : '' %>">
-                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full overflow-hidden shrink-0 flex items-center justify-center border border-white/15" style="background: rgba(212,175,55,0.15);">
-                  <% if (heroDish.image_url) { %>
-                    <img src="<%= heroDish.image_url %>" alt="<%= heroDish.name %>" class="w-full h-full object-cover object-center" />
-                  <% } else { %>
-                    <span class="text-2xl">🍲</span>
-                  <% } %>
-                </div>
-                <div class="text-left min-w-[120px]">
-                  <h4 class="text-white font-bold text-xs sm:text-sm"><%= heroDish.name %></h4>
-                  <div class="fk-text-primary text-[10px] tracking-wider my-0.5">★★★★★</div>
-                  <span class="fk-text-primary font-bold text-xs sm:text-sm">$<%= Number(heroDish.price || 0).toFixed(2) %></span>
-                </div>
-              </button>
-            <% } %>
-
-            <% if (animOn) { %>
-              <div class="absolute top-12 -right-5 sm:-right-8 floating-ingredient text-3xl sm:text-4xl" style="animation-duration: 8s">🍅</div>
-              <div class="absolute -top-6 left-20 sm:left-28 floating-ingredient text-3xl sm:text-4xl" style="animation-duration: 7s">🧅</div>
-            <% } %>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  <% } else if (layout === 'bistro') { %>
-    <!-- #5 Warm Terracotta Bistro Split Editorial -->
-    <section class="grid gap-8 lg:grid-cols-2 items-center py-4 sm:py-8 relative">
-      <% if (animOn) { %>
-        <div class="hidden sm:block absolute top-2 left-[42%] floating-ingredient opacity-45 text-3xl">🌿</div>
-        <div class="hidden sm:block absolute bottom-4 left-[36%] floating-ingredient opacity-40 text-2xl" style="animation-delay: -1.5s">✨</div>
-      <% } %>
-      <div class="space-y-4">
-        <span class="text-xs font-bold uppercase tracking-[0.2em] fk-text-primary">Warm Kitchen · Fresh Pickup</span>
-        <h1 class="fk-font-display text-4xl sm:text-5xl font-bold leading-tight" style="color: var(--fk-heading)">
-          <%= t('hero.title') %>
-        </h1>
-        <p class="text-base sm:text-lg" style="color: var(--fk-paragraph)">
-          <%= site?.tagline || t('hero.subtitle') %>
-        </p>
-        <div class="flex flex-wrap gap-3 pt-2">
-          <a href="/menu" class="fk-btn-primary px-7 py-3"><%= t('hero.cta_menu') %> →</a>
-          <span class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-full border" style="border-color: var(--fk-border); color: var(--fk-paragraph);">
-            <span class="material-symbols-outlined text-base fk-text-primary">schedule</span>
-            <span><%= branchHours %></span>
-          </span>
-        </div>
-      </div>
-      <div class="relative flex justify-center">
-        <% if (animOn) { %>
-          <div class="hidden sm:block absolute inset-[-14px] max-w-md mx-auto rounded-full border-2 border-dashed opacity-30 fk-spin-slow" style="border-color: var(--fk-primary);"></div>
-        <% } %>
-        <div class="rounded-3xl overflow-hidden shadow-xl h-72 sm:h-96 w-full flex items-center justify-center relative z-10" style="background: linear-gradient(135deg, var(--fk-primary-light), var(--fk-primary));">
-          <% if (heroImg) { %>
-            <img src="<%= heroImg %>" alt="<%= site?.brand_name %>" class="w-full h-full object-cover" />
-          <% } else { %>
-            <span class="text-8xl">🍛</span>
-          <% } %>
-        </div>
-      </div>
-    </section>
-
-  <% } else { %>
-    <!-- #2 FoodKing Classic Promo Banner -->
-    <section class="rounded-3xl text-white p-8 sm:p-14 shadow-lg relative overflow-hidden"
-      style="background: <%= heroImg ? `linear-gradient(to right, rgba(0,0,0,0.72), rgba(0,0,0,0.28)), url('${heroImg}') center/cover` : 'linear-gradient(115deg, var(--fk-primary), var(--fk-primary-dark))' %>;">
-      <% if (animOn) { %>
-        <div class="absolute top-[16%] right-[28%] floating-ingredient opacity-60 text-3xl">🌶️</div>
-        <div class="absolute bottom-[18%] right-[36%] floating-ingredient opacity-50 text-3xl" style="animation-delay: -1.2s">🌿</div>
-        <div class="absolute top-[22%] right-[10%] floating-ingredient opacity-55 text-2xl" style="animation-delay: -2.2s">✨</div>
-      <% } %>
-      <div class="max-w-2xl relative z-10">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/20 backdrop-blur mb-4">
-          ● <%= t('hero.pickup_badge') %>
+  <!-- 1. Split Hero Card (Saffron & Slate) -->
+  <section class="sf-hero-card grid grid-cols-1 lg:grid-cols-12 min-h-[340px] sm:min-h-[390px]">
+    <div class="lg:col-span-6 p-7 sm:p-11 lg:p-12 flex flex-col justify-center">
+      <% if (heroEyebrow) { %>
+        <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full w-fit mb-4" style="background: var(--sf-hero-badge-bg); color: var(--sf-hero-badge-text);">
+          <%= heroEyebrow %>
         </span>
-        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight"><%= t('hero.title') %></h1>
-        <p class="mt-4 text-white/90 text-base sm:text-lg"><%= site?.tagline || t('hero.subtitle') %></p>
-        <div class="mt-7 flex flex-wrap gap-3 items-center">
-          <a href="/menu" class="inline-flex items-center gap-2 rounded-full bg-white font-bold px-6 py-3 shadow-lg transition fk-text-primary">
-            <%= t('hero.cta_menu') %> →
+      <% } %>
+      <h1 class="sf-serif text-3xl sm:text-5xl font-bold leading-[1.08] mb-4" style="color: var(--sf-text-hero);">
+        <%= heroTitle %>
+      </h1>
+      <p class="text-sm sm:text-base leading-relaxed mb-7 max-w-lg" style="color: var(--sf-text-hero-muted);">
+        <%= heroSub %>
+      </p>
+      <div class="flex flex-wrap items-center gap-3">
+        <a href="/menu" class="sf-btn-primary px-6 py-3.5 text-sm">Order Pickup Now &rarr;</a>
+        <% if (showLocation) { %>
+          <a href="#homeLocation" class="px-5 py-3.5 text-sm font-semibold border transition hover:bg-white/10" style="border-radius: var(--sf-radius-btn); border-color: rgba(255,255,255,0.28); color: var(--sf-text-hero);">
+            Hours &amp; Location
           </a>
-        </div>
+        <% } %>
       </div>
-      <% if (!heroImg) { %>
-        <div class="hidden lg:flex absolute right-12 top-1/2 -translate-y-1/2 w-56 h-56 items-center justify-center">
-          <% if (animOn) { %>
-            <div class="absolute inset-[-14px] border-2 border-dashed border-white/30 rounded-full fk-spin-slow"></div>
-          <% } %>
-          <div class="w-56 h-56 rounded-full bg-white/15 flex items-center justify-center text-8xl select-none <%= animOn ? 'fk-float-card' : '' %>">🍛</div>
+    </div>
+
+    <div class="lg:col-span-6 relative min-h-[220px] sm:min-h-[280px]" style="background: linear-gradient(135deg, rgba(234,88,12,0.22), rgba(24,24,27,0.85));">
+      <% if (heroImg) { %>
+        <img src="<%= heroImg %>" alt="<%= brandTitle %>" class="w-full h-full object-cover object-center absolute inset-0" />
+      <% } else if (typeof heroDish !== 'undefined' && heroDish && heroDish.image_url) { %>
+        <img src="<%= heroDish.image_url %>" alt="<%= heroDish.name %>" class="w-full h-full object-cover object-center absolute inset-0" />
+      <% } else { %>
+        <div class="w-full h-full flex flex-col items-center justify-center p-8 text-center" style="background: radial-gradient(circle at 60% 45%, rgba(234,88,12,0.28), rgba(0,0,0,0.4));">
+          <span class="material-symbols-outlined text-6xl mb-3" style="color: var(--sf-hero-badge-text);">restaurant_menu</span>
+          <div class="sf-serif text-xl font-semibold" style="color: var(--sf-text-hero);"><%= brandTitle %></div>
+          <div class="text-xs mt-1" style="color: var(--sf-text-hero-muted);">Upload a hero photo in Admin Settings</div>
         </div>
       <% } %>
+    </div>
+  </section>
+
+  <!-- 2. Browse by Category Grid (3-col Desktop / 2-col Mobile — Zero Horizontal Scroll) -->
+  <% if (showHomeCats) { %>
+    <section>
+      <div class="flex items-baseline justify-between gap-3 mb-4">
+        <h2 class="sf-serif text-2xl sm:text-3xl font-bold" style="color: var(--sf-text-heading);">Browse by Category</h2>
+        <a href="/menu" id="homeFullMenuLink" class="text-sm font-bold hover:underline" style="color: var(--sf-color-primary);">Full Menu &rarr;</a>
+      </div>
+      <div id="homeCategories" class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
+        <div class="text-sm" style="color: var(--sf-text-muted);">Loading categories...</div>
+      </div>
     </section>
   <% } %>
 
-  <!-- Horizontal Category Strip -->
-  <section>
-    <div class="flex items-center justify-between mb-6">
-      <h2 class="fk-font-display text-2xl sm:text-3xl font-bold" style="color: var(--fk-heading)">Our Menu</h2>
-      <a href="/menu" class="text-sm font-semibold fk-text-primary fk-bg-primary-light px-4 py-1.5 rounded-full hover:opacity-85 transition">View All</a>
-    </div>
-    <div id="homeCategories" class="flex gap-4 overflow-x-auto pb-2">
-      <div class="text-sm" style="color: var(--fk-paragraph)">Loading categories...</div>
-    </div>
-  </section>
-
-  <!-- Dynamic Sliders -->
+  <!-- Dynamic Sliders (if configured in Admin) -->
   <section id="slidersSection" class="hidden grid gap-4 sm:grid-cols-2"></section>
 
-  <!-- Featured Items -->
-  <section>
-    <div class="flex items-center justify-between mb-6">
-      <h2 class="fk-font-display text-2xl sm:text-3xl font-bold" style="color: var(--fk-heading)">Featured Items</h2>
-      <a href="/menu" class="text-sm font-semibold fk-text-primary hover:underline">Explore Full Menu →</a>
-    </div>
-    <div id="homeFeatured" class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-      <div class="text-sm" style="color: var(--fk-paragraph)">Loading featured dishes...</div>
-    </div>
+  <!-- 3. Customer Favorites (Featured Dishes — Same Clean Cards as Menu Page) -->
+  <% if (showHomeFeatured) { %>
+    <section>
+      <div class="flex items-baseline justify-between gap-3 mb-4">
+        <h2 class="sf-serif text-2xl sm:text-3xl font-bold" style="color: var(--sf-text-heading);">Customer Favorites</h2>
+        <a href="/menu" class="text-sm font-bold hover:underline" style="color: var(--sf-color-primary);">See All Dishes &rarr;</a>
+      </div>
+      <div id="homeFeatured" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div class="text-sm" style="color: var(--sf-text-muted);">Loading featured dishes...</div>
+      </div>
+    </section>
+  <% } %>
+
+  <!-- 4. Active Offers (if any) -->
+  <section id="offersSection" class="hidden">
+    <h2 class="sf-serif text-2xl sm:text-3xl font-bold mb-4" id="offers" style="color: var(--sf-text-heading);">Special Offers</h2>
+    <div id="offersGrid" class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"></div>
   </section>
 
-  <% if (showCommitment) { %>
-    <!-- Configurable 4-Box Commitment Section (mimicking "Our Commitment / The Jai Standard") -->
-    <section id="commitment" class="py-10 sm:py-14">
-      <div class="text-center mb-12">
-        <% if (site?.commitment_eyebrow) { %>
-          <span class="fk-text-primary font-semibold text-xs sm:text-sm uppercase tracking-[0.3em] mb-2 block"><%= site.commitment_eyebrow %></span>
-        <% } %>
-        <h2 class="fk-font-display text-3xl sm:text-4xl font-bold" style="color: var(--fk-heading)"><%= site?.commitment_title || 'The Jai Standard' %></h2>
-        <div class="lotus-divider max-w-xs mx-auto mt-6"></div>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <% commitmentBoxes.forEach(function(box) { %>
-          <% if (box.title || box.desc) { %>
-            <div class="glass-surface p-8 rounded-3xl text-center transition-all duration-300 hover:-translate-y-1.5 group">
-              <% if (box.icon) { %>
-                <span class="material-symbols-outlined fk-text-primary text-5xl mb-5 block group-hover:scale-110 transition-transform"><%= box.icon %></span>
-              <% } %>
-              <% if (box.title) { %>
-                <h4 class="fk-font-display text-xl font-bold mb-2.5" style="color: var(--fk-heading)"><%= box.title %></h4>
-              <% } %>
-              <% if (box.desc) { %>
-                <p class="text-sm leading-relaxed" style="color: var(--fk-paragraph)"><%= box.desc %></p>
-              <% } %>
-            </div>
+  <!-- 5. Optional Craft / Commitment Pillars -->
+  <% if (showPillars && pillarBoxes.length) { %>
+    <section class="sf-card p-6 sm:p-9">
+      <% if (site?.commitment_eyebrow || site?.commitment_title) { %>
+        <div class="mb-6">
+          <% if (site?.commitment_eyebrow) { %>
+            <div class="text-xs font-bold uppercase tracking-widest mb-1" style="color: var(--sf-color-primary);"><%= site.commitment_eyebrow %></div>
           <% } %>
+          <% if (site?.commitment_title) { %>
+            <h2 class="sf-serif text-2xl sm:text-3xl font-bold" style="color: var(--sf-text-heading);"><%= site.commitment_title %></h2>
+          <% } %>
+        </div>
+      <% } %>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-<%= Math.min(4, pillarBoxes.length) %> gap-6">
+        <% pillarBoxes.forEach(function(box) { %>
+          <div>
+            <div class="flex items-center gap-2 mb-2">
+              <% if (box.icon) { %>
+                <span class="material-symbols-outlined text-2xl" style="color: var(--sf-color-primary);"><%= box.icon %></span>
+              <% } %>
+              <span class="text-[11px] font-bold uppercase tracking-widest" style="color: var(--sf-color-primary);"><%= box.num %></span>
+            </div>
+            <h3 class="sf-serif text-lg font-bold mb-1" style="color: var(--sf-text-heading);"><%= box.title %></h3>
+            <p class="text-sm leading-relaxed" style="color: var(--sf-text-body);"><%= box.desc %></p>
+          </div>
         <% }) %>
       </div>
     </section>
   <% } %>
 
-  <!-- Active Offers -->
-  <section id="offersSection" class="hidden">
-    <h2 class="fk-font-display text-2xl sm:text-3xl font-bold mb-6" id="offers" style="color: var(--fk-heading)">Special Offers</h2>
-    <div id="offersGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
-  </section>
+  <!-- 6. Visit & Pickup (Auto-synced from Main / Active Branch) -->
+  <% if (showLocation) { %>
+    <section id="homeLocation" class="sf-hero-card p-7 sm:p-10 grid grid-cols-1 md:grid-cols-12 gap-6 sm:gap-8 items-center">
+      <div class="md:col-span-7 space-y-2.5">
+        <div class="text-xs font-bold uppercase tracking-widest" style="color: var(--sf-hero-badge-text);">Visit &amp; Pickup</div>
+        <h2 class="sf-serif text-2xl sm:text-3xl font-bold" style="color: var(--sf-text-hero);">
+          <%= brandTitle %><%= (Array.isArray(activeBranches) && activeBranches.length > 1 && activeBranch) ? ` — ${activeBranch.name}` : '' %>
+        </h2>
+        <% if (displayAddress) { %>
+          <p class="text-sm sm:text-base" style="color: var(--sf-text-hero-muted);"><%= displayAddress %></p>
+        <% } %>
+        <% if (displayPhone) { %>
+          <p class="text-sm sm:text-base font-semibold">
+            <a href="tel:<%= displayPhone.replace(/[^+\d]/g, '') %>" class="hover:underline" style="color: var(--sf-hero-badge-text);"><%= displayPhone %></a>
+          </p>
+        <% } %>
+      </div>
+      <div class="md:col-span-5 rounded-xl p-5 border" style="background: rgba(255,255,255,0.05); border-color: rgba(255,255,255,0.12);">
+        <div class="text-xs font-bold uppercase tracking-widest mb-2" style="color: var(--sf-hero-badge-text);">Operating Hours</div>
+        <p class="text-sm leading-relaxed whitespace-pre-line" style="color: var(--sf-text-hero);"><%= displayHours %></p>
+      </div>
+    </section>
+  <% } %>
+
 </main>
 
 <%- include('../partials/item-modal') %>
+<%- include('../partials/bag-drawer') %>
 <script src="/js/food-icons.js"></script>
 <script src="/js/item-modal.js"></script>
 <script>
-  const fmt = (n) => '$' + Number(n || 0).toFixed(2);
-  const DEFAULT_BRANCH_ID = <%- JSON.stringify(activeBranch ? String(activeBranch.id) : '') %>;
-  const SHOW_HOME_IMAGES = window.FOODAPP_MENU_CONFIG ? window.FOODAPP_MENU_CONFIG.showImages : true;
-  let allHomeItems = [];
+  (function () {
+    const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+    const DEFAULT_BRANCH_ID = <%- JSON.stringify(activeBranch ? String(activeBranch.id) : '') %>;
+    const SHOW_HOME_IMAGES = window.FOODAPP_MENU_CONFIG ? window.FOODAPP_MENU_CONFIG.showImages : true;
+    const SHOW_CAT_ICONS = <%- JSON.stringify(showCatIcons) %>;
+    let allHomeItems = [];
 
-  function openHomeItem(id) {
-    const item = allHomeItems.find(x => Number(x.id) === Number(id));
-    if (item && window.FoodAppItemModal) {
-      window.FoodAppItemModal.open(item, { branchId: DEFAULT_BRANCH_ID });
-    }
-  }
-
-  document.getElementById('heroFloatCard')?.addEventListener('click', () => {
-    const id = Number(document.getElementById('heroFloatCard').dataset.heroDishId);
-    if (id) openHomeItem(id);
-  });
-
-  fetch(`/api/menu?lang=${encodeURIComponent(<%- JSON.stringify(lang) %>)}&branch_id=${encodeURIComponent(DEFAULT_BRANCH_ID)}`).then(r => r.json()).then(d => {
-    const cats = d.categories || [];
-    const items = d.items || [];
-    allHomeItems = items;
-    const foodIcons = window.FOODAPP_FOOD_ICONS;
-    document.getElementById('homeCategories').innerHTML = cats.map(c => {
-      const catMedia = c.image_url || (foodIcons ? foodIcons.getDefaultCategoryIcon(c.name || c.slug) : '');
-      const frame = foodIcons
-        ? foodIcons.renderRoundFrame(catMedia, c.name, { sizeClass: 'w-16 h-16 sm:w-20 sm:h-20', iconPad: 'p-2.5' })
-        : '';
-      return `
-      <a href="/menu?cat=${c.id}" class="fk-card shrink-0 w-36 sm:w-44 p-4 flex flex-col items-center text-center gap-3 transition hover:opacity-95 hover:-translate-y-0.5">
-        ${frame}
-        <span class="text-sm sm:text-base font-bold leading-snug" style="color: var(--fk-heading)">${c.name}</span>
-      </a>`;
-    }).join('') || '<p class="text-sm" style="color: var(--fk-paragraph)">No categories yet.</p>';
-
-    const featured = items.filter(i => i.is_featured).slice(0, 8);
-    const list = featured.length ? featured : items.slice(0, 8);
-    const badge = (t) => window.FoodAppItemModal ? window.FoodAppItemModal.dietaryBadge(t) : '';
-
-    document.getElementById('homeFeatured').innerHTML = list.map(i => {
-      const itemMedia = i.image_url || (foodIcons ? foodIcons.getDefaultItemIcon(i) : '');
-      const itemFrame = (SHOW_HOME_IMAGES && foodIcons)
-        ? foodIcons.renderRoundFrame(itemMedia, i.name, { sizeClass: 'w-28 h-28 sm:w-32 sm:h-32', iconPad: 'p-3', extraClass: 'mx-auto group-hover:scale-105 transition' })
-        : '';
-      return `
-      <div data-home-item="${i.id}" role="button" tabindex="0" class="fk-card overflow-hidden flex flex-col cursor-pointer transition group hover:opacity-95 relative p-5 gap-3">
-        ${SHOW_HOME_IMAGES ? `
-          <div class="relative flex items-center justify-center pt-1 pb-2">
-            ${itemFrame}
-            <div class="absolute -top-1 -right-1">${badge(i.dietary_type)}</div>
-          </div>
-        ` : ''}
-        <div class="flex-1 flex flex-col justify-between gap-3">
-          <div>
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="font-bold text-base sm:text-lg leading-snug" style="color: var(--fk-heading)">${i.name}</h3>
-              ${!SHOW_HOME_IMAGES ? `<span class="shrink-0">${badge(i.dietary_type)}</span>` : ''}
-            </div>
-            ${i.description ? `<p class="text-sm leading-relaxed mt-1.5 line-clamp-2" style="color: var(--fk-paragraph)">${i.description}</p>` : ''}
-          </div>
-          <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--fk-border)">
-            <span class="font-extrabold text-base sm:text-lg" style="color: var(--fk-heading)">${fmt(i.price)}</span>
-            <button type="button" data-home-item="${i.id}" class="text-sm font-bold fk-text-primary fk-bg-primary-light px-4 py-1.5 rounded-full hover:opacity-85 transition">+ Add</button>
-          </div>
-        </div>
-      </div>`;
-    }).join('') || '<p class="text-sm" style="color: var(--fk-paragraph)">No dishes yet.</p>';
-
-    document.getElementById('homeFeatured').querySelectorAll('[data-home-item]').forEach(el => {
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openHomeItem(Number(el.dataset.homeItem));
-      });
-      if (el.getAttribute('role') === 'button') {
-        el.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHomeItem(Number(el.dataset.homeItem)); }
+    function openHomeItem(id) {
+      const item = allHomeItems.find((x) => Number(x.id) === Number(id));
+      if (item && !item.sold_out_today && window.FoodAppItemModal) {
+        window.FoodAppItemModal.open(item, {
+          branchId: DEFAULT_BRANCH_ID,
+          onAdded: () => {
+            if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+            if (typeof window.refreshFoodAppBagDrawer === 'function') window.refreshFoodAppBagDrawer();
+          },
         });
       }
-    });
-  }).catch(() => {});
+    }
 
-  fetch('/api/sliders').then(r => r.json()).then(d => {
-    const list = d.sliders || [];
-    if (!list.length) return;
-    const sec = document.getElementById('slidersSection'); sec.classList.remove('hidden');
-    sec.innerHTML = list.map(s => `
-      <a href="${s.link_url || '/menu'}" class="fk-card p-6 block">
-        <div class="font-bold text-lg fk-text-primary">${s.title}</div>
-        ${s.subtitle ? `<p class="text-sm mt-1" style="color: var(--fk-paragraph)">${s.subtitle}</p>` : ''}
-      </a>`).join('');
-  }).catch(() => {});
+    fetch(`/api/menu?lang=${encodeURIComponent(<%- JSON.stringify(lang) %>)}&branch_id=${encodeURIComponent(DEFAULT_BRANCH_ID)}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const cats = d.categories || [];
+        const items = d.items || [];
+        allHomeItems = items;
+        const foodIcons = window.FOODAPP_FOOD_ICONS;
 
-  fetch('/api/offers').then(r => r.json()).then(d => {
-    const list = d.offers || [];
-    if (!list.length) return;
-    document.getElementById('offersSection').classList.remove('hidden');
-    document.getElementById('offersGrid').innerHTML = list.map(o => `
-      <a href="/menu" class="fk-card p-5 flex items-center justify-between gap-3">
-        <div>
-          <div class="font-bold" style="color: var(--fk-heading)">${o.name}</div>
-          <div class="text-xs mt-0.5" style="color: var(--fk-paragraph)">Pickup Special</div>
-        </div>
-        <div class="fk-bg-primary text-white font-extrabold text-sm px-3.5 py-1.5 rounded-full">${Number(o.discount_percent)}% OFF</div>
-      </a>`).join('');
-  }).catch(() => {});
+        const fullLink = document.getElementById('homeFullMenuLink');
+        if (fullLink && items.length) fullLink.innerHTML = `Full Menu (${items.length} items) &rarr;`;
+
+        const catBox = document.getElementById('homeCategories');
+        if (catBox) {
+          const countMap = new Map();
+          items.forEach((i) => countMap.set(Number(i.category_id), (countMap.get(Number(i.category_id)) || 0) + 1));
+          catBox.innerHTML = cats.map((c) => {
+            const cnt = countMap.get(Number(c.id)) || 0;
+            const iconSrc = SHOW_CAT_ICONS ? (c.image_url || (foodIcons ? foodIcons.getDefaultCategoryIcon(c.name || c.slug) : '')) : '';
+            return `
+              <a href="/menu?cat=${c.id}" class="sf-card sf-card-interactive p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  ${iconSrc ? `<img src="${iconSrc}" alt="" class="w-9 h-9 rounded-lg object-contain shrink-0" />` : ''}
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm sm:text-base truncate" style="color: var(--sf-text-heading);">${c.name}</div>
+                    <div class="text-xs mt-0.5" style="color: var(--sf-text-muted);">${cnt} ${cnt === 1 ? 'dish' : 'dishes'}</div>
+                  </div>
+                </div>
+                <span class="font-bold text-base shrink-0" style="color: var(--sf-color-primary);">&rarr;</span>
+              </a>`;
+          }).join('') || '<p class="text-sm" style="color: var(--sf-text-muted);">No categories yet.</p>';
+        }
+
+        const featBox = document.getElementById('homeFeatured');
+        if (featBox) {
+          const featured = items.filter((i) => i.is_featured && !i.sold_out_today).slice(0, 6);
+          const list = featured.length ? featured : items.filter((i) => !i.sold_out_today).slice(0, 6);
+          featBox.innerHTML = list.map((i) => {
+            const hasPhoto = SHOW_HOME_IMAGES && i.image_url && !(foodIcons && foodIcons.isIconUrl(i.image_url));
+            const isVeg = i.dietary_type === 'veg' || i.dietary_type === 'vegan';
+            return `
+              <div data-home-item="${i.id}" role="button" tabindex="0" class="sf-card sf-card-interactive p-3.5 sm:p-4 flex items-center justify-between gap-3.5 cursor-pointer">
+                <div class="min-w-0 flex-1">
+                  <div class="font-bold text-[15px] leading-snug mb-1" style="color: var(--sf-text-heading);">${i.name}</div>
+                  ${i.description ? `<p class="sf-dish-desc text-xs sm:text-[13px] leading-relaxed mb-2.5" style="color: var(--sf-text-body);">${i.description}</p>` : ''}
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-sm" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
+                    ${isVeg ? `<span class="sf-badge-veg text-[10.5px] font-bold px-2 py-0.5 rounded-md">${i.dietary_type === 'vegan' ? 'Vegan' : 'Veg'}</span>` : ''}
+                    ${i.is_featured ? '<span class="sf-badge-pop text-[10.5px] font-bold px-2 py-0.5 rounded-md">Popular</span>' : ''}
+                  </div>
+                </div>
+                ${hasPhoto ? `
+                  <div class="relative w-[86px] h-[86px] shrink-0 rounded-xl overflow-hidden" style="background: var(--sf-bg-page);">
+                    <img src="${i.image_url}" alt="${i.name}" loading="lazy" class="w-full h-full object-cover" />
+                    <button type="button" data-home-item="${i.id}" aria-label="Add ${i.name}" class="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-white text-stone-900 font-bold text-base shadow-md flex items-center justify-center">+</button>
+                  </div>
+                ` : `
+                  <button type="button" data-home-item="${i.id}" class="sf-text-add-btn shrink-0 px-3.5 py-2 text-xs font-bold">+ Add</button>
+                `}
+              </div>`;
+          }).join('') || '<p class="text-sm" style="color: var(--sf-text-muted);">No dishes yet.</p>';
+
+          featBox.querySelectorAll('[data-home-item]').forEach((el) => {
+            el.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openHomeItem(Number(el.dataset.homeItem));
+            });
+            if (el.getAttribute('role') === 'button') {
+              el.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openHomeItem(Number(el.dataset.homeItem)); }
+              });
+            }
+          });
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/sliders').then((r) => r.json()).then((d) => {
+      const list = d.sliders || [];
+      if (!list.length) return;
+      const sec = document.getElementById('slidersSection');
+      sec.classList.remove('hidden');
+      sec.innerHTML = list.map((s) => `
+        <a href="${s.link_url || '/menu'}" class="sf-card sf-card-interactive p-5 block">
+          <div class="font-bold text-base" style="color: var(--sf-color-primary);">${s.title}</div>
+          ${s.subtitle ? `<p class="text-sm mt-1" style="color: var(--sf-text-body);">${s.subtitle}</p>` : ''}
+        </a>`).join('');
+    }).catch(() => {});
+
+    fetch('/api/offers').then((r) => r.json()).then((d) => {
+      const list = d.offers || [];
+      if (!list.length) return;
+      document.getElementById('offersSection').classList.remove('hidden');
+      document.getElementById('offersGrid').innerHTML = list.map((o) => `
+        <a href="/menu" class="sf-card sf-card-interactive p-4 flex items-center justify-between gap-3">
+          <div>
+            <div class="font-bold text-sm" style="color: var(--sf-text-heading);">${o.name}</div>
+            <div class="text-xs mt-0.5" style="color: var(--sf-text-muted);">Pickup Special</div>
+          </div>
+          <div class="sf-btn-primary text-xs px-3 py-1.5">${Number(o.discount_percent)}% OFF</div>
+        </a>`).join('');
+    }).catch(() => {});
+  })();
 </script>
 <%- include('../partials/footer') %>

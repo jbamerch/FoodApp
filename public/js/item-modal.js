@@ -78,17 +78,16 @@
     state.branchId = options.branchId || '';
     state.onAdded = typeof options.onAdded === 'function' ? options.onAdded : null;
 
-    // Round photo or transparent food icon header
+    // Show photo header ONLY when dish has a real uploaded photo (no generic placeholder icons)
     const imgWrap = document.getElementById('modalImgWrap');
     const imgEl = document.getElementById('modalImg');
     const closeNoImg = document.getElementById('modalCloseNoImg');
     const foodIcons = window.FOODAPP_FOOD_ICONS;
-    const displaySrc = item.image_url || (foodIcons ? foodIcons.getDefaultItemIcon(item) : '');
-    if (cfg.showImages && displaySrc) {
-      imgEl.src = displaySrc;
+    const hasRealPhoto = Boolean(item.image_url) && !(foodIcons && foodIcons.isIconUrl(item.image_url));
+    if (cfg.showImages && hasRealPhoto) {
+      imgEl.src = item.image_url;
       imgEl.alt = item.name || '';
-      const isIcon = foodIcons ? foodIcons.isIconUrl(displaySrc) : false;
-      imgEl.className = isIcon ? 'w-full h-full object-contain p-3' : 'w-full h-full object-cover object-center';
+      imgEl.className = 'w-full h-full object-cover object-center';
       imgWrap.classList.remove('hidden');
       closeNoImg.classList.add('hidden');
     } else {
@@ -225,6 +224,8 @@
     });
 
     localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
+    if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+    if (typeof window.refreshFoodAppBagDrawer === 'function') window.refreshFoodAppBagDrawer();
     const navTot = document.getElementById('navCartTotal');
     if (navTot) navTot.textContent = fmt(cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0));
 

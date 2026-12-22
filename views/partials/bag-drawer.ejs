@@ -1,0 +1,162 @@
+<!-- Sticky Mobile Bottom Pickup Bag Bar (only visible on mobile when cart has items) -->
+<div id="sfMobBagBar" class="lg:hidden fixed bottom-0 inset-x-0 z-40 px-4 pb-3 pt-2 hidden" style="background: linear-gradient(to top, var(--sf-bg-page) 78%, transparent);">
+  <button type="button" id="sfMobBagBtn" class="sf-btn-primary w-full py-3.5 px-5 justify-between text-sm shadow-xl cursor-pointer">
+    <span>View Pickup Bag (<span id="sfMobBagCount">0</span>)</span>
+    <span id="sfMobBagTotal">$0.00</span>
+  </button>
+</div>
+
+<!-- Slide-Over Pickup Bag Drawer -->
+<div id="sfBagOverlay" class="fixed inset-0 bg-black/55 backdrop-blur-sm hidden justify-end z-50">
+  <div class="w-full max-w-md h-full flex flex-col p-5 sm:p-6 shadow-2xl border-l" style="background: var(--sf-bg-card); border-color: var(--sf-border-card); color: var(--sf-text-heading);">
+    <div class="flex items-center justify-between pb-4 border-b" style="border-color: var(--sf-border-card);">
+      <div>
+        <h2 class="sf-serif text-xl font-bold" style="color: var(--sf-text-heading);">Pickup Bag</h2>
+        <div class="text-xs mt-0.5" style="color: var(--sf-text-muted);">
+          <%= activeBranch ? `${activeBranch.name} · ` : '' %>Ready in ~<%= (activeBranch && activeBranch.prep_time_minutes) || 20 %> min
+        </div>
+      </div>
+      <button type="button" id="sfCloseBagBtn" class="w-8 h-8 rounded-full text-xl leading-none flex items-center justify-center border" style="background: var(--sf-bg-page); border-color: var(--sf-border-card); color: var(--sf-text-body);">&times;</button>
+    </div>
+
+    <div id="sfBagItemsList" class="flex-1 overflow-y-auto py-3 space-y-3"></div>
+    <div id="sfBagUpsells" class="hidden py-3 border-t space-y-2" style="border-color: var(--sf-border-card);"></div>
+
+    <div class="border-t pt-4 space-y-3" style="border-color: var(--sf-border-card);">
+      <div class="flex items-center justify-between text-base font-bold">
+        <span style="color: var(--sf-text-body);">Subtotal</span>
+        <span id="sfBagSubtotal" style="color: var(--sf-text-price);">$0.00</span>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" id="sfClearBagBtn" class="px-4 py-3 text-xs font-semibold border rounded-xl" style="border-color: var(--sf-border-card); color: var(--sf-text-body);">Clear</button>
+        <a href="/checkout" class="sf-btn-primary flex-1 py-3 text-sm text-center">Proceed to Checkout</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const overlay = document.getElementById('sfBagOverlay');
+    const listEl = document.getElementById('sfBagItemsList');
+    const upsellEl = document.getElementById('sfBagUpsells');
+    const subEl = document.getElementById('sfBagSubtotal');
+    const mobBar = document.getElementById('sfMobBagBar');
+    const mobCnt = document.getElementById('sfMobBagCount');
+    const mobTot = document.getElementById('sfMobBagTotal');
+    const branchId = <%- JSON.stringify(activeBranch ? String(activeBranch.id) : '') %>;
+    const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+
+    function getCart() {
+      try { return JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]'); } catch { return []; }
+    }
+    function setCart(cart) {
+      localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
+      if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+      renderBag();
+    }
+
+    function renderBag() {
+      const cart = getCart();
+      const qty = cart.reduce((s, x) => s + Number(x.qty || 0), 0);
+      const total = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+      if (subEl) subEl.textContent = fmt(total);
+      if (mobCnt) mobCnt.textContent = String(qty);
+      if (mobTot) mobTot.textContent = fmt(total);
+      if (mobBar) mobBar.classList.toggle('hidden', qty === 0);
+
+      if (!listEl) return;
+      if (!cart.length) {
+        listEl.innerHTML = '<div class="text-center py-12 text-sm" style="color: var(--sf-text-muted);">Your pickup bag is empty.<br/>Tap any dish to customize &amp; add.</div>';
+        if (upsellEl) upsellEl.classList.add('hidden');
+        return;
+      }
+
+      listEl.innerHTML = cart.map((c, idx) => {
+        const unit = c.qty > 0 ? Number(c.lineTotal || 0) / Number(c.qty) : Number(c.lineTotal || 0);
+        return `
+          <div class="rounded-xl border p-3 flex items-start justify-between gap-3 text-sm" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+            <div class="min-w-0 flex-1">
+              <div class="font-bold leading-snug" style="color: var(--sf-text-heading);">${c.name}</div>
+              ${c.variation ? `<div class="text-xs mt-0.5" style="color: var(--sf-text-muted);">${c.variation}</div>` : ''}
+              ${(c.extras || []).length ? `<div class="text-xs" style="color: var(--sf-text-muted);">+ ${c.extras.join(', ')}</div>` : ''}
+              ${c.notes ? `<div class="text-xs italic mt-0.5" style="color: var(--sf-color-primary);">${c.notes}</div>` : ''}
+              <div class="inline-flex items-center border rounded-lg mt-2 overflow-hidden" style="border-color: var(--sf-border-card); background: var(--sf-bg-card);">
+                <button type="button" data-bag-dec="${idx}" class="w-7 h-6 font-bold text-xs">−</button>
+                <span class="px-2.5 text-xs font-bold">${c.qty}</span>
+                <button type="button" data-bag-inc="${idx}" class="w-7 h-6 font-bold text-xs">+</button>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-bold" style="color: var(--sf-text-price);">${fmt(unit * c.qty)}</div>
+              <button type="button" data-bag-rm="${idx}" class="text-[11px] text-rose-500 hover:underline mt-1">Remove</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('[data-bag-dec]').forEach((b) => b.addEventListener('click', () => {
+        const c = getCart(); const i = Number(b.dataset.bagDec);
+        if (!c[i]) return;
+        const unit = Number(c[i].lineTotal || 0) / Number(c[i].qty || 1);
+        c[i].qty -= 1;
+        if (c[i].qty <= 0) c.splice(i, 1);
+        else c[i].lineTotal = unit * c[i].qty;
+        setCart(c);
+      }));
+      listEl.querySelectorAll('[data-bag-inc]').forEach((b) => b.addEventListener('click', () => {
+        const c = getCart(); const i = Number(b.dataset.bagInc);
+        if (!c[i]) return;
+        const unit = Number(c[i].lineTotal || 0) / Number(c[i].qty || 1);
+        c[i].qty += 1;
+        c[i].lineTotal = unit * c[i].qty;
+        setCart(c);
+      }));
+      listEl.querySelectorAll('[data-bag-rm]').forEach((b) => b.addEventListener('click', () => {
+        const c = getCart(); c.splice(Number(b.dataset.bagRm), 1); setCart(c);
+      }));
+    }
+
+    async function loadUpsells() {
+      const cart = getCart();
+      if (!cart.length || !upsellEl) return;
+      try {
+        const ids = cart.map((c) => c.item_id).join(',');
+        const { upsells = [] } = await (await fetch(`/api/upsells?item_ids=${encodeURIComponent(ids)}&branch_id=${encodeURIComponent(branchId)}`)).json();
+        if (!upsells.length) { upsellEl.classList.add('hidden'); return; }
+        upsellEl.classList.remove('hidden');
+        upsellEl.innerHTML = `<div class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--sf-color-primary);">Goes Well With</div>` +
+          upsells.slice(0, 2).map((u) => `
+            <div class="flex items-center justify-between gap-2 text-xs rounded-xl border p-2.5" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+              <span class="font-bold truncate" style="color: var(--sf-text-heading);">${u.name} <span style="color: var(--sf-color-primary);">${fmt(u.price)}</span></span>
+              <button type="button" data-upsell-id="${u.id}" class="px-2.5 py-1 rounded-lg font-bold shrink-0" style="background: var(--sf-cat-active-bg); color: var(--sf-cat-active-text);">+ Add</button>
+            </div>`).join('');
+        upsellEl.querySelectorAll('[data-upsell-id]').forEach((btn) => btn.addEventListener('click', () => {
+          const u = upsells.find((x) => Number(x.id) === Number(btn.dataset.upsellId));
+          if (!u) return;
+          const c = getCart();
+          c.push({ branch_id: branchId, item_id: u.id, name: u.name, qty: 1, variation_id: null, variation_ids: [], extra_ids: [], notes: '', lineTotal: Number(u.price) });
+          setCart(c);
+        }));
+      } catch {}
+    }
+
+    window.refreshFoodAppBagDrawer = renderBag;
+    window.openFoodAppBagDrawer = function () {
+      renderBag();
+      loadUpsells();
+      overlay?.classList.remove('hidden');
+      overlay?.classList.add('flex');
+    };
+    function closeBag() {
+      overlay?.classList.add('hidden');
+      overlay?.classList.remove('flex');
+    }
+
+    document.getElementById('sfCloseBagBtn')?.addEventListener('click', closeBag);
+    document.getElementById('sfMobBagBtn')?.addEventListener('click', window.openFoodAppBagDrawer);
+    document.getElementById('sfClearBagBtn')?.addEventListener('click', () => setCart([]));
+    overlay?.addEventListener('click', (e) => { if (e.target === overlay) closeBag(); });
+
+    renderBag();
+  })();
+</script>

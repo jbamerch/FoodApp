@@ -1,4 +1,5 @@
 <%
+  const brandTitle = (site && site.brand_name) || t('app_name');
   const footerBranchAddr = (activeBranch && typeof formatBranchAddress === 'function') ? formatBranchAddress(activeBranch) : '';
   const displayAddress = footerBranchAddr || site?.footer_address || '';
   const displayPhone = activeBranch?.phone || site?.footer_phone || '';
@@ -7,22 +8,22 @@
   const showBranchNameInFooter = Array.isArray(activeBranches) && activeBranches.length > 1 && activeBranch;
 %>
 <footer class="site-footer mt-auto">
-  <div class="max-w-7xl mx-auto px-4 py-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
     <div class="space-y-3">
       <div class="flex items-center gap-2.5">
         <% if (site && site.logo_url) { %>
-          <img src="<%= site.logo_url %>" alt="<%= site.brand_name %>" class="h-9 w-auto rounded bg-white/90 p-0.5 object-contain" />
+          <img src="<%= site.logo_url %>" alt="<%= brandTitle %>" class="h-8 w-auto rounded bg-white/90 p-0.5 object-contain" />
         <% } else { %>
-          <span class="w-9 h-9 rounded-full bg-white/20 text-white font-extrabold flex items-center justify-center">
-            <%= (site?.brand_name || 'J').charAt(0).toUpperCase() %>
+          <span class="w-8 h-8 rounded-full bg-white/15 text-white font-extrabold flex items-center justify-center text-sm">
+            <%= brandTitle.charAt(0).toUpperCase() %>
           </span>
         <% } %>
-        <span class="fk-font-display font-bold text-xl tracking-tight text-white"><%= site?.brand_name || t('app_name') %></span>
+        <span class="fk-font-display font-bold text-lg tracking-tight text-white"><%= brandTitle %></span>
       </div>
       <% if (site?.tagline) { %>
-        <p class="text-sm text-white/80"><%= site.tagline %></p>
+        <p class="text-sm opacity-80"><%= site.tagline %></p>
       <% } %>
-      <% if (site?.footer_show_newsletter !== '0') { %>
+      <% if (site?.footer_show_newsletter === '1') { %>
         <form id="footerSubForm" class="flex bg-white rounded-full p-1 mt-2">
           <input type="email" name="email" required placeholder="Your email address" class="flex-1 bg-transparent px-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none" />
           <button class="rounded-full fk-bg-primary text-white text-xs font-semibold px-4 py-2 transition">Join</button>
@@ -32,18 +33,18 @@
     </div>
 
     <div>
-      <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Visit & Contact</h4>
-      <ul class="space-y-2 text-sm text-white/85">
+      <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Visit &amp; Contact</h4>
+      <ul class="space-y-1.5 text-sm opacity-85">
         <% if (showBranchNameInFooter) { %><li class="font-semibold text-white"><%= activeBranch.name %></li><% } %>
-        <% if (displayAddress) { %><li>📍 <%= displayAddress %></li><% } %>
-        <% if (displayPhone) { %><li>📞 <%= displayPhone %></li><% } %>
-        <% if (displayEmail) { %><li>✉️ <%= displayEmail %></li><% } %>
+        <% if (displayAddress) { %><li><%= displayAddress %></li><% } %>
+        <% if (displayPhone) { %><li><a href="tel:<%= displayPhone.replace(/[^+\d]/g, '') %>" class="hover:underline"><%= displayPhone %></a></li><% } %>
+        <% if (displayEmail) { %><li><%= displayEmail %></li><% } %>
       </ul>
     </div>
 
     <div>
       <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Operating Hours</h4>
-      <p class="text-sm text-white/85 whitespace-pre-line"><%= displayHours %></p>
+      <p class="text-sm opacity-85 whitespace-pre-line"><%= displayHours %></p>
       <% if (site?.social_instagram || site?.social_facebook) { %>
         <div class="flex gap-3 mt-3 text-xs">
           <% if (site?.social_instagram) { %><a href="<%= site.social_instagram %>" target="_blank" class="underline text-white/90">Instagram</a><% } %>
@@ -54,31 +55,18 @@
 
     <div>
       <h4 class="font-bold text-xs uppercase tracking-wider mb-3 text-white/90">Quick Links</h4>
-      <ul class="space-y-2 text-sm text-white/85">
+      <ul class="space-y-1.5 text-sm opacity-85">
         <li><a href="/menu" class="hover:underline">Order Pickup Menu</a></li>
-        <li><a href="/account" class="hover:underline">My Orders & Wallet</a></li>
+        <li><a href="/account" class="hover:underline">My Orders &amp; Wallet</a></li>
         <li><a href="/login" class="hover:underline">Sign In / Register</a></li>
         <li><a href="/admin" class="hover:underline">Restaurant Portal</a></li>
       </ul>
     </div>
   </div>
-  <div class="border-t border-white/15 py-4 text-center text-xs text-white/80">
-    <%= site?.footer_copyright || `© ${new Date().getFullYear()} ${site?.brand_name || t('app_name')}. All rights reserved.` %>
+  <div class="border-t border-white/10 py-4 text-center text-xs opacity-75">
+    <%= site?.footer_copyright || `© ${new Date().getFullYear()} ${brandTitle}. All rights reserved.` %>
   </div>
 </footer>
-
-<% if (typeof activeNav === 'undefined') { %>
-<!-- Mobile Bottom Navigation (Storefront only) -->
-<nav class="md:hidden fixed bottom-0 inset-x-0 z-30 site-header h-16 flex items-center justify-around text-[11px] font-medium shadow-lg" style="color: var(--fk-paragraph);">
-  <a href="/" class="flex flex-col items-center gap-0.5"><span class="text-base">🏠</span><span>Home</span></a>
-  <a href="/menu" class="flex flex-col items-center gap-0.5"><span class="text-base">🍽️</span><span>Menu</span></a>
-  <a href="/checkout" class="flex flex-col items-center gap-0.5 -mt-5">
-    <span class="w-12 h-12 rounded-full fk-bg-primary text-white shadow-lg flex items-center justify-center text-lg">🛍</span>
-  </a>
-  <a href="/#offers" class="flex flex-col items-center gap-0.5"><span class="text-base">🏷️</span><span>Offers</span></a>
-  <a href="<%= user ? (user.role_name === 'customer' ? '/account' : '/admin') : '/login' %>" class="flex flex-col items-center gap-0.5"><span class="text-base">👤</span><span>Account</span></a>
-</nav>
-<% } %>
 
 <script>
   document.getElementById('footerSubForm')?.addEventListener('submit', async (e) => {

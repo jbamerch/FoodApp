@@ -37,41 +37,25 @@
       </div>
     </div>
 
-    <!-- TAB 1: BRANDING & LAYOUT -->
+    <!-- TAB 1: BRANDING & COLORS -->
     <div data-tab-panel="branding" class="space-y-6">
-    <!-- 1. Layout Picker (#2, #3, #4, #5) -->
-    <div>
-      <label class="block text-xs font-bold uppercase tracking-wider text-paragraph mb-2">Choose Layout</label>
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" id="layoutPicker">
-        <% const layouts = [
-          { key: 'foodking', num: '#2', name: 'FoodKing Classic', desc: 'Vibrant promo hero & icons', color: '#FF006B' },
-          { key: 'modern_bold', num: '#3', name: 'Bold Modern', desc: 'Chipotle/Cava full hero', color: '#A16207' },
-          { key: 'royal', num: '#4', name: 'Royal Vedantic', desc: 'Luxury navy & gold', color: '#D4AF37' },
-          { key: 'bistro', num: '#5', name: 'Warm Bistro', desc: 'Cream & terracotta split', color: '#B84A39' },
-        ]; %>
-        <% layouts.forEach(function(l) { %>
-          <label class="cursor-pointer rounded-xl border-2 border-slate-200 p-3.5 hover:border-slate-400 transition has-[:checked]:border-primary has-[:checked]:bg-primary-light/30">
-            <input type="radio" name="theme_layout" value="<%= l.key %>" class="hidden" />
-            <div class="flex items-center justify-between mb-1">
-              <span class="text-xs font-extrabold px-2 py-0.5 rounded-full text-white" style="background:<%= l.color %>"><%= l.num %></span>
-              <span class="w-4 h-4 rounded-full border border-black/15" style="background:<%= l.color %>"></span>
-            </div>
-            <div class="font-bold text-sm text-heading"><%= l.name %></div>
-            <div class="text-xs text-paragraph"><%= l.desc %></div>
-          </label>
-        <% }) %>
-      </div>
-    </div>
-
-    <!-- 2. Brand Name, Tagline, Logo & Header Image -->
+    <!-- 1. Brand Name, Hero Copy, Logo & Hero Photo -->
     <div class="grid gap-4 md:grid-cols-2">
       <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Restaurant / Brand Name</label>
-        <input name="brand_name" class="fk-input" placeholder="Jai Indian Restaurant" />
+        <label class="block text-xs font-semibold text-heading mb-1">Restaurant / Brand Name (also sets browser tab title)</label>
+        <input name="brand_name" class="fk-input" placeholder="e.g. Saffron House" />
       </div>
       <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Tagline</label>
-        <input name="tagline" class="fk-input" placeholder="Authentic flavors, freshly prepared for pickup." />
+        <label class="block text-xs font-semibold text-heading mb-1">Hero Eyebrow Badge</label>
+        <input name="sf_hero_eyebrow" class="fk-input" placeholder="Fresh Pickup Daily" />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-heading mb-1">Hero Headline</label>
+        <input name="sf_hero_title" class="fk-input" placeholder="Order Fresh. Pick Up Hot." />
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-heading mb-1">Tagline / Hero Subtitle</label>
+        <input name="tagline" class="fk-input" placeholder="Freshly prepared dishes crafted to order for fast pickup." />
       </div>
 
       <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2">
@@ -88,55 +72,171 @@
       </div>
 
       <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2">
-        <label class="block text-xs font-semibold text-heading">Header / Hero Banner Image</label>
+        <label class="block text-xs font-semibold text-heading">Home Hero Photo (Split Card Right Side)</label>
         <input type="hidden" name="hero_image_url" />
         <div class="flex items-center gap-3">
           <img id="heroPreview" src="" alt="" class="h-14 w-24 object-cover rounded-lg bg-white border border-borderline hidden" />
           <input type="file" id="heroFileInput" accept="image/jpeg,image/png,image/webp" class="text-xs text-paragraph" />
         </div>
-        <button type="button" id="clearHeroBtn" class="text-[11px] text-rose-500 hover:underline">Clear banner image</button>
-      </div>
-
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3 md:col-span-2">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <label class="block text-xs font-semibold text-heading">Hero Round Circle Dish Photo (#4 Royal Layout)</label>
-            <p class="text-[11px] text-paragraph">Automatically centered & cut into a circle. Use the zoom slider to adjust framing.</p>
-          </div>
-          <button type="button" id="clearCircleBtn" class="text-[11px] text-rose-500 hover:underline">Clear circle photo</button>
-        </div>
-        <input type="hidden" name="hero_circle_image_url" />
-        <div class="flex flex-wrap items-center gap-5">
-          <div class="w-24 h-24 rounded-full overflow-hidden border-4 shrink-0 flex items-center justify-center shadow" style="border-color: var(--fk-primary); background: #0B2136;">
-            <img id="circlePreview" src="" alt="" class="w-full h-full object-cover object-center hidden" />
-            <span id="circlePlaceholder" class="text-3xl select-none">🍛</span>
-          </div>
-          <div class="space-y-2 flex-1 min-w-[200px]">
-            <input type="file" id="circleFileInput" accept="image/jpeg,image/png,image/webp" class="text-xs text-paragraph" />
-            <label class="flex items-center gap-3 text-xs text-heading">
-              <span class="whitespace-nowrap">Zoom / Crop Fit:</span>
-              <input type="range" name="hero_circle_zoom" id="circleZoomSlider" min="100" max="180" step="1" value="100" class="flex-1 accent-[#D4AF37]" />
-              <span id="circleZoomReadout" class="font-mono w-10 text-right">100%</span>
-            </label>
-          </div>
-        </div>
+        <button type="button" id="clearHeroBtn" class="text-[11px] text-rose-500 hover:underline">Clear hero photo</button>
       </div>
     </div>
 
-    <!-- 3. Primary Brand Color -->
-    <div class="flex flex-wrap items-center gap-4 rounded-xl bg-canvas border border-borderline p-4">
+    <!-- 2. Typography & Corner Style -->
+    <div class="grid gap-4 md:grid-cols-2 rounded-xl bg-canvas border border-borderline p-4">
       <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Primary Brand Color</label>
-        <div class="flex items-center gap-2">
-          <input type="color" id="colorPicker" class="h-10 w-12 rounded cursor-pointer border border-borderline" value="#D4AF37" />
-          <input name="color_primary" id="colorHex" class="fk-input w-32 font-mono" value="#D4AF37" />
-        </div>
+        <label class="block text-xs font-semibold text-heading mb-1">Font Pairing</label>
+        <select name="sf_font_pairing" class="fk-input text-sm">
+          <option value="fraunces_jakarta">Fraunces + Plus Jakarta Sans (Warm Modern Default)</option>
+          <option value="dmserif_inter">DM Serif Display + Inter (Editorial Clean)</option>
+          <option value="space_dm">Space Grotesk + DM Sans (Bold Modern / Pizza)</option>
+          <option value="cormorant_inter">Cormorant Garamond + Inter (Fine Dining)</option>
+        </select>
       </div>
-      <div class="text-xs text-paragraph max-w-md">
-        Darker hover & light tint shades are generated automatically from your chosen color — or pick any swatch extracted from your logo above.
+      <div>
+        <label class="block text-xs font-semibold text-heading mb-1">Card &amp; Button Corner Style</label>
+        <select name="sf_radius_style" class="fk-input text-sm">
+          <option value="modern">Modern Rounded (Default — 15px)</option>
+          <option value="sharp">Crisp Editorial (6px)</option>
+          <option value="soft">Soft Pill (22px)</option>
+        </select>
       </div>
     </div>
-    </div><!-- /TAB 1: BRANDING & LAYOUT -->
+
+    <!-- 3. 1-Click Color Presets + Live Mini-Preview -->
+    <div class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-heading">1-Click Starter Color Palettes</label>
+          <p class="text-xs text-paragraph">Apply a complete palette in one click, then fine-tune any individual color below.</p>
+        </div>
+        <button type="button" id="resetSfColorsBtn" class="fk-btn-outline text-xs py-1.5">↺ Reset to Default Palette</button>
+      </div>
+      <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5" id="sfPresetGrid">
+        <% Object.entries(sfPalettes || {}).forEach(function([pKey, p]) { %>
+          <button type="button" data-apply-palette="<%= pKey %>" class="rounded-xl border border-borderline bg-canvas p-3 text-left hover:border-primary transition cursor-pointer">
+            <div class="flex items-center gap-1.5 mb-2">
+              <span class="w-4 h-4 rounded-full border border-black/15" style="background:<%= p.colors.sf_bg_page %>"></span>
+              <span class="w-4 h-4 rounded-full border border-black/15" style="background:<%= p.colors.sf_bg_hero %>"></span>
+              <span class="w-4 h-4 rounded-full border border-black/15" style="background:<%= p.colors.sf_color_primary %>"></span>
+            </div>
+            <div class="font-bold text-xs text-heading"><%= p.name %></div>
+            <div class="text-[11px] text-paragraph leading-snug mt-0.5"><%= p.desc %></div>
+          </button>
+        <% }) %>
+      </div>
+
+      <!-- Live Mini-Preview of Storefront Colors -->
+      <div id="sfLivePreview" class="rounded-2xl border p-4 space-y-3 transition" style="background:#FAF7F2; border-color:#EAE4DA;">
+        <div id="pvHeader" class="rounded-xl px-3.5 py-2 flex items-center justify-between border" style="background:#FFFFFF; border-color:#EAE4DA; color:#18181B;">
+          <span class="font-bold text-sm">Live Storefront Preview</span>
+          <span id="pvBag" class="text-[11px] font-bold px-3 py-1 rounded-full" style="background:#18181B; color:#FFFFFF;">Bag (2)</span>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-3 items-center">
+          <div id="pvCat" class="rounded-lg px-3 py-2 text-xs font-bold" style="background:#FFF7ED; color:#C2410C;">Active Category (26)</div>
+          <div id="pvCard" class="rounded-xl p-3 border flex items-center justify-between gap-2 sm:col-span-2" style="background:#FFFFFF; border-color:#EAE4DA;">
+            <div>
+              <div id="pvHeading" class="font-bold text-xs" style="color:#18181B;">Butter Chicken</div>
+              <div id="pvBody" class="text-[11px]" style="color:#57534E;">Velvety heirloom tomato &amp; fenugreek sauce</div>
+              <div class="flex items-center gap-1.5 mt-1">
+                <span id="pvPrice" class="font-bold text-xs" style="color:#18181B;">$16.99</span>
+                <span id="pvVeg" class="text-[10px] font-bold px-1.5 py-0.5 rounded" style="background:#DCFCE7; color:#15803D;">Veg</span>
+                <span id="pvPop" class="text-[10px] font-bold px-1.5 py-0.5 rounded" style="background:#FFEDD5; color:#C2410C;">Popular</span>
+              </div>
+            </div>
+            <span id="pvBtn" class="text-[11px] font-bold px-3 py-1.5 rounded-lg shrink-0" style="background:#EA580C; color:#FFFFFF;">+ Add</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Granular Color Pickers for Every Element on the Page -->
+    <%
+      const colorGroups = [
+        {
+          title: 'Page & Cards',
+          items: [
+            ['sf_bg_page', 'Page Background'],
+            ['sf_bg_card', 'Card / Sidebar Background'],
+            ['sf_border_card', 'Card Border Color'],
+            ['sf_border_card_hover', 'Card Hover Border'],
+          ],
+        },
+        {
+          title: 'Header & Hero',
+          items: [
+            ['sf_bg_header', 'Header Background'],
+            ['sf_text_header', 'Header Text'],
+            ['sf_border_header', 'Header Border'],
+            ['sf_bg_hero', 'Hero & Location Card Bg'],
+            ['sf_text_hero', 'Hero Heading Text'],
+            ['sf_text_hero_muted', 'Hero Subtitle Text'],
+            ['sf_hero_badge_bg', 'Hero Eyebrow Bg'],
+            ['sf_hero_badge_text', 'Hero Eyebrow Text'],
+          ],
+        },
+        {
+          title: 'Buttons & Brand Accents',
+          items: [
+            ['sf_color_primary', 'Primary Brand Accent'],
+            ['sf_btn_primary_bg', 'Primary Button Bg'],
+            ['sf_btn_primary_text', 'Primary Button Text'],
+            ['sf_btn_primary_hover', 'Primary Button Hover'],
+            ['sf_btn_bag_bg', 'Header Bag Button Bg'],
+            ['sf_btn_bag_text', 'Header Bag Button Text'],
+          ],
+        },
+        {
+          title: 'Typography & Prices',
+          items: [
+            ['sf_text_heading', 'Headings & Dish Titles'],
+            ['sf_text_body', 'Body & Descriptions'],
+            ['sf_text_muted', 'Muted / Item Counts'],
+            ['sf_text_price', 'Dish Price Color'],
+          ],
+        },
+        {
+          title: 'Categories, Badges & Footer',
+          items: [
+            ['sf_cat_active_bg', 'Active Category Bg'],
+            ['sf_cat_active_text', 'Active Category Text'],
+            ['sf_badge_veg_bg', 'Veg Badge Bg'],
+            ['sf_badge_veg_text', 'Veg Badge Text'],
+            ['sf_badge_pop_bg', 'Popular Badge Bg'],
+            ['sf_badge_pop_text', 'Popular Badge Text'],
+            ['sf_bg_footer', 'Footer Background'],
+            ['sf_text_footer', 'Footer Text'],
+          ],
+        },
+      ];
+    %>
+    <div class="space-y-4">
+      <div class="text-xs font-bold uppercase tracking-wider text-heading">Customize Individual Page Colors</div>
+      <% colorGroups.forEach(function(grp) { %>
+        <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
+          <div class="text-xs font-bold text-heading"><%= grp.title %></div>
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <% grp.items.forEach(function([key, label]) { %>
+              <div>
+                <label class="block text-[11px] font-semibold text-paragraph mb-1"><%= label %></label>
+                <div class="flex items-center gap-1.5">
+                  <input type="color" data-sf-picker="<%= key %>" class="h-9 w-10 rounded cursor-pointer border border-borderline shrink-0" value="#EA580C" />
+                  <input name="<%= key %>" data-sf-hex="<%= key %>" class="fk-input py-1.5 text-xs font-mono" value="#EA580C" />
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        </div>
+      <% }) %>
+    </div>
+
+    <!-- Hidden legacy fields kept for compatibility -->
+    <input type="hidden" name="theme_layout" value="saffron" />
+    <input type="hidden" name="color_primary" id="colorHex" value="#EA580C" />
+    <input type="hidden" name="hero_circle_image_url" />
+    <input type="hidden" name="hero_circle_zoom" value="100" />
+    <input type="hidden" name="hero_featured_item_ids" id="heroFeaturedIdsInput" />
+    </div><!-- /TAB 1: BRANDING & COLORS -->
 
     <!-- TAB 2: HEADER & FOOTER -->
     <div data-tab-panel="header-footer" class="hidden space-y-6">
@@ -149,6 +249,8 @@
         <label class="flex items-center gap-2"><input type="checkbox" name="nav_show_offers" /> Offers</label>
         <label class="flex items-center gap-2"><input type="checkbox" name="nav_show_kiosk" /> Kiosk</label>
         <label class="flex items-center gap-2"><input type="checkbox" name="nav_show_lang" /> Language Switcher</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="sf_show_brand_dot" /> Brand Accent Dot</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="sf_show_prep_pill" /> Live Prep-Time Pill</label>
       </div>
     </div>
 
@@ -226,23 +328,21 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-6 text-sm text-heading">
-        <label class="flex items-center gap-2">
-          <input type="checkbox" name="hero_animations_enabled" /> Enable Hero Animations (floating accents, spinning ring & dish card)
-        </label>
-        <label class="flex items-center gap-2">
-          <input type="checkbox" name="commitment_enabled" /> Show Commitment Section on Homepage
-        </label>
+      <div class="flex flex-wrap gap-5 text-sm text-heading">
+        <label class="flex items-center gap-2"><input type="checkbox" name="sf_home_show_categories" /> Show Category Jump Grid on Home</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="sf_home_show_featured" /> Show Customer Favorites on Home</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="commitment_enabled" /> Show Craft / Commitment Pillars</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="sf_home_show_location" /> Show Visit &amp; Hours Card</label>
       </div>
 
       <div class="grid gap-3 md:grid-cols-2">
         <div>
           <label class="block text-xs font-semibold text-heading mb-1">Eyebrow Label</label>
-          <input name="commitment_eyebrow" class="fk-input" placeholder="Our Commitment" />
+          <input name="commitment_eyebrow" class="fk-input" placeholder="Our Craft" />
         </div>
         <div>
           <label class="block text-xs font-semibold text-heading mb-1">Section Title</label>
-          <input name="commitment_title" class="fk-input" placeholder="The Jai Standard" />
+          <input name="commitment_title" class="fk-input" placeholder="Why Guests Love Us" />
         </div>
       </div>
 
@@ -276,27 +376,21 @@
       </div>
 
       <div class="border-t border-borderline pt-4 space-y-3">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Menu Item Display Options</div>
-        <div class="grid gap-3 md:grid-cols-2 items-center">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Menu Item &amp; Icon Display Options</div>
+        <div class="grid gap-3 md:grid-cols-3 items-center">
           <label class="flex items-center gap-2 text-sm text-heading">
-            <input type="checkbox" name="menu_show_images" /> Show Item Pictures on Menu & Home Cards
+            <input type="checkbox" name="menu_show_images" /> Show Dish Photos (when uploaded)
+          </label>
+          <label class="flex items-center gap-2 text-sm text-heading">
+            <input type="checkbox" name="sf_show_category_icons" /> Show Category Icons
           </label>
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Variation / Spice Scale Display Style</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Default Variation Style</label>
             <select name="menu_variation_style" class="fk-input text-sm">
               <option value="radio">Radio Buttons</option>
               <option value="dropdown">Dropdown Select</option>
             </select>
           </div>
-        </div>
-      </div>
-
-      <div class="border-t border-borderline pt-4 space-y-2">
-        <label class="block text-xs font-bold uppercase tracking-wider text-heading">Floating Hero Dish Card Picker (#4 Royal Layout)</label>
-        <p class="text-xs text-paragraph">Pick 1 item to always display it, or pick multiple items to rotate a random one on every page refresh (leave all unchecked to auto-pick from featured items).</p>
-        <input type="hidden" name="hero_featured_item_ids" id="heroFeaturedIdsInput" />
-        <div id="heroDishPickerGrid" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 max-h-64 overflow-y-auto pr-1">
-          <p class="text-xs text-paragraph">Loading menu items...</p>
         </div>
       </div>
     </div>
@@ -485,11 +579,29 @@
 
 <script>
   const sf = document.getElementById('siteForm');
-  const cp = document.getElementById('colorPicker');
-  const ch = document.getElementById('colorHex');
-  const BOOL_FIELDS = ['nav_show_home', 'nav_show_menu', 'nav_show_offers', 'nav_show_kiosk', 'nav_show_lang', 'footer_show_newsletter', 'require_phone_verify_on_signup', 'require_phone_verify_for_cash', 'hero_animations_enabled', 'menu_show_images', 'commitment_enabled', 'customer_sms_updates', 'tip_enabled', 'loyalty_enabled', 'z_report_enabled'];
+  const SF_PALETTES = <%- JSON.stringify(sfPalettes || {}) %>;
+  const SF_COLOR_KEYS = [
+    'sf_bg_page', 'sf_bg_card', 'sf_border_card', 'sf_border_card_hover',
+    'sf_bg_header', 'sf_text_header', 'sf_border_header',
+    'sf_bg_hero', 'sf_text_hero', 'sf_text_hero_muted', 'sf_hero_badge_bg', 'sf_hero_badge_text',
+    'sf_color_primary', 'sf_btn_primary_bg', 'sf_btn_primary_text', 'sf_btn_primary_hover',
+    'sf_btn_bag_bg', 'sf_btn_bag_text',
+    'sf_text_heading', 'sf_text_body', 'sf_text_muted', 'sf_text_price',
+    'sf_cat_active_bg', 'sf_cat_active_text',
+    'sf_badge_veg_bg', 'sf_badge_veg_text', 'sf_badge_pop_bg', 'sf_badge_pop_text',
+    'sf_bg_footer', 'sf_text_footer',
+  ];
+  const BOOL_FIELDS = [
+    'nav_show_home', 'nav_show_menu', 'nav_show_offers', 'nav_show_kiosk', 'nav_show_lang',
+    'sf_show_brand_dot', 'sf_show_prep_pill', 'sf_show_category_icons',
+    'sf_home_show_categories', 'sf_home_show_featured', 'sf_home_show_location',
+    'footer_show_newsletter', 'require_phone_verify_on_signup', 'require_phone_verify_for_cash',
+    'menu_show_images', 'commitment_enabled', 'customer_sms_updates', 'tip_enabled', 'loyalty_enabled', 'z_report_enabled',
+  ];
   const TEXT_FIELDS = [
-    'brand_name', 'tagline', 'logo_url', 'hero_image_url', 'hero_circle_image_url', 'hero_circle_zoom', 'hero_featured_item_ids', 'color_primary', 'menu_variation_style',
+    'brand_name', 'tagline', 'logo_url', 'hero_image_url', 'color_primary', 'menu_variation_style',
+    'sf_font_pairing', 'sf_radius_style', 'sf_hero_eyebrow', 'sf_hero_title',
+    ...SF_COLOR_KEYS,
     'footer_address', 'footer_phone', 'footer_email', 'footer_hours', 'footer_copyright',
     'social_instagram', 'social_facebook', 'cash_dollar_cap', 'max_open_cash_orders',
     'commitment_eyebrow', 'commitment_title',
@@ -502,8 +614,102 @@
     'z_report_hour',
   ];
 
-  cp.addEventListener('input', () => { ch.value = cp.value.toUpperCase(); });
-  ch.addEventListener('input', () => { if (/^#[0-9a-fA-F]{6}$/.test(ch.value)) cp.value = ch.value; });
+  function getHex(key, fallback) {
+    const v = sf[key]?.value || '';
+    return /^#[0-9a-fA-F]{6}$/.test(v) ? v : fallback;
+  }
+
+  function setColorField(key, hex) {
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+    const upper = hex.toUpperCase();
+    const textEl = sf.querySelector(`[data-sf-hex="${key}"]`);
+    const pickEl = sf.querySelector(`[data-sf-picker="${key}"]`);
+    if (textEl) textEl.value = upper;
+    if (pickEl) pickEl.value = upper;
+    if (key === 'sf_color_primary') {
+      const ch = document.getElementById('colorHex');
+      if (ch) ch.value = upper;
+    }
+  }
+
+  function updateLivePreview() {
+    const pv = document.getElementById('sfLivePreview');
+    if (!pv) return;
+    pv.style.background = getHex('sf_bg_page', '#FAF7F2');
+    pv.style.borderColor = getHex('sf_border_card', '#EAE4DA');
+    const hdr = document.getElementById('pvHeader');
+    if (hdr) {
+      hdr.style.background = getHex('sf_bg_header', '#FFFFFF');
+      hdr.style.borderColor = getHex('sf_border_header', '#EAE4DA');
+      hdr.style.color = getHex('sf_text_header', '#18181B');
+    }
+    const bag = document.getElementById('pvBag');
+    if (bag) {
+      bag.style.background = getHex('sf_btn_bag_bg', '#18181B');
+      bag.style.color = getHex('sf_btn_bag_text', '#FFFFFF');
+    }
+    const cat = document.getElementById('pvCat');
+    if (cat) {
+      cat.style.background = getHex('sf_cat_active_bg', '#FFF7ED');
+      cat.style.color = getHex('sf_cat_active_text', '#C2410C');
+    }
+    const card = document.getElementById('pvCard');
+    if (card) {
+      card.style.background = getHex('sf_bg_card', '#FFFFFF');
+      card.style.borderColor = getHex('sf_border_card', '#EAE4DA');
+    }
+    const h = document.getElementById('pvHeading');
+    if (h) h.style.color = getHex('sf_text_heading', '#18181B');
+    const b = document.getElementById('pvBody');
+    if (b) b.style.color = getHex('sf_text_body', '#57534E');
+    const pr = document.getElementById('pvPrice');
+    if (pr) pr.style.color = getHex('sf_text_price', '#18181B');
+    const btn = document.getElementById('pvBtn');
+    if (btn) {
+      btn.style.background = getHex('sf_btn_primary_bg', '#EA580C');
+      btn.style.color = getHex('sf_btn_primary_text', '#FFFFFF');
+    }
+    const veg = document.getElementById('pvVeg');
+    if (veg) {
+      veg.style.background = getHex('sf_badge_veg_bg', '#DCFCE7');
+      veg.style.color = getHex('sf_badge_veg_text', '#15803D');
+    }
+    const pop = document.getElementById('pvPop');
+    if (pop) {
+      pop.style.background = getHex('sf_badge_pop_bg', '#FFEDD5');
+      pop.style.color = getHex('sf_badge_pop_text', '#C2410C');
+    }
+  }
+
+  // Bind all 26 color pickers <-> hex text inputs
+  sf.querySelectorAll('[data-sf-picker]').forEach((picker) => {
+    const key = picker.dataset.sfPicker;
+    picker.addEventListener('input', () => {
+      setColorField(key, picker.value);
+      updateLivePreview();
+    });
+  });
+  sf.querySelectorAll('[data-sf-hex]').forEach((inp) => {
+    const key = inp.dataset.sfHex;
+    inp.addEventListener('input', () => {
+      if (/^#[0-9a-fA-F]{6}$/.test(inp.value.trim())) {
+        setColorField(key, inp.value.trim());
+        updateLivePreview();
+      }
+    });
+  });
+
+  function applyPalette(paletteKey) {
+    const p = SF_PALETTES[paletteKey];
+    if (!p || !p.colors) return;
+    Object.entries(p.colors).forEach(([k, hex]) => setColorField(k, hex));
+    updateLivePreview();
+  }
+
+  document.querySelectorAll('[data-apply-palette]').forEach((btn) => {
+    btn.addEventListener('click', () => applyPalette(btn.dataset.applyPalette));
+  });
+  document.getElementById('resetSfColorsBtn')?.addEventListener('click', () => applyPalette('saffron'));
 
   // Upload helper
   async function uploadAsset(fileInput, hiddenName, previewId) {
@@ -528,71 +734,6 @@
     document.getElementById('heroPreview').classList.add('hidden');
   });
 
-  const circleZoomSlider = document.getElementById('circleZoomSlider');
-  const circleZoomReadout = document.getElementById('circleZoomReadout');
-  const circlePreview = document.getElementById('circlePreview');
-  const circlePlaceholder = document.getElementById('circlePlaceholder');
-  function applyCircleZoom() {
-    const z = Math.min(180, Math.max(100, parseInt(circleZoomSlider.value || '100', 10) || 100));
-    circleZoomReadout.textContent = z + '%';
-    circlePreview.style.transform = `scale(${(z / 100).toFixed(2)})`;
-  }
-  circleZoomSlider.addEventListener('input', applyCircleZoom);
-  document.getElementById('circleFileInput').addEventListener('change', async (e) => {
-    await uploadAsset(e.target, 'hero_circle_image_url', 'circlePreview');
-    if (sf.hero_circle_image_url.value) {
-      circlePlaceholder.classList.add('hidden');
-      applyCircleZoom();
-    }
-  });
-  document.getElementById('clearCircleBtn').addEventListener('click', () => {
-    sf.hero_circle_image_url.value = '';
-    circlePreview.src = '';
-    circlePreview.classList.add('hidden');
-    circlePlaceholder.classList.remove('hidden');
-  });
-
-  let heroPickerSelected = new Set();
-  async function loadHeroDishPicker() {
-    const grid = document.getElementById('heroDishPickerGrid');
-    let items = [];
-    try {
-      let res = await fetch('/api/admin/items');
-      if (res.status === 403) res = await fetch('/api/menu');
-      const data = await res.json();
-      items = data.items || [];
-    } catch {
-      items = [];
-    }
-    if (!items.length) {
-      grid.innerHTML = '<p class="text-xs text-paragraph">No menu items found yet.</p>';
-      return;
-    }
-    grid.innerHTML = items.map(i => {
-      const name = i.translations?.en?.name || i.name || i.slug;
-      const checked = heroPickerSelected.has(Number(i.id)) ? 'checked' : '';
-      return `
-        <label class="flex items-center gap-2.5 rounded-xl bg-canvas border border-borderline px-3 py-2 text-xs cursor-pointer hover:border-primary">
-          <input type="checkbox" data-hero-item="${i.id}" ${checked} class="shrink-0" />
-          <div class="w-8 h-8 rounded-full overflow-hidden shrink-0 flex items-center justify-center bg-white border border-borderline">
-            ${i.image_url ? `<img src="${i.image_url}" alt="${name}" class="w-full h-full object-cover object-center" />` : '<span>🍲</span>'}
-          </div>
-          <div class="min-w-0 flex-1">
-            <div class="font-semibold text-heading truncate">${name}</div>
-            <div class="text-[11px] text-paragraph">$${Number(i.price || 0).toFixed(2)}</div>
-          </div>
-        </label>`;
-    }).join('');
-    grid.querySelectorAll('[data-hero-item]').forEach(cb => {
-      cb.addEventListener('change', () => {
-        const id = Number(cb.dataset.heroItem);
-        if (cb.checked) heroPickerSelected.add(id);
-        else heroPickerSelected.delete(id);
-        document.getElementById('heroFeaturedIdsInput').value = [...heroPickerSelected].join(',');
-      });
-    });
-  }
-
   // Extract dominant color swatches directly from the uploaded logo image via <canvas>
   document.getElementById('extractColorsBtn').addEventListener('click', () => {
     const img = document.getElementById('logoPreview');
@@ -611,7 +752,6 @@
       const a = data[i + 3];
       if (a < 180) continue;
       const r = data[i], g = data[i + 1], b = data[i + 2];
-      // Skip near-white and near-black pixels
       const brightness = (r + g + b) / 3;
       if (brightness > 240 || brightness < 18) continue;
       const qr = Math.round(r / 24) * 24;
@@ -627,12 +767,16 @@
       return;
     }
     box.innerHTML = top.map(hex =>
-      `<button type="button" data-hex="${hex}" title="${hex}" class="w-7 h-7 rounded-full border-2 border-white shadow hover:scale-110 transition" style="background:${hex}"></button>`
+      `<button type="button" data-hex="${hex}" title="Apply ${hex} as brand accent" class="w-7 h-7 rounded-full border-2 border-white shadow hover:scale-110 transition" style="background:${hex}"></button>`
     ).join('');
     box.querySelectorAll('button').forEach(btn => {
       btn.addEventListener('click', () => {
-        ch.value = btn.dataset.hex;
-        cp.value = btn.dataset.hex;
+        const hex = btn.dataset.hex;
+        setColorField('sf_color_primary', hex);
+        setColorField('sf_btn_primary_bg', hex);
+        setColorField('sf_border_card_hover', hex);
+        setColorField('sf_cat_active_text', hex);
+        updateLivePreview();
       });
     });
   });
@@ -640,23 +784,13 @@
   async function loadSiteSettings() {
     const { site } = await (await fetch('/api/admin/site-settings')).json();
     if (!site) return;
-    const layoutRadio = sf.querySelector(`input[name="theme_layout"][value="${site.theme_layout}"]`);
-    if (layoutRadio) layoutRadio.checked = true;
     TEXT_FIELDS.forEach(k => { if (sf[k]) sf[k].value = site[k] || ''; });
+    SF_COLOR_KEYS.forEach(k => { if (site[k]) setColorField(k, site[k]); });
     BOOL_FIELDS.forEach(k => { if (sf[k]) sf[k].checked = site[k] !== '0'; });
-    if (site.color_primary && /^#[0-9a-fA-F]{6}$/.test(site.color_primary)) cp.value = site.color_primary;
     if (site.logo_url) { const lp = document.getElementById('logoPreview'); lp.src = site.logo_url; lp.classList.remove('hidden'); }
     if (site.hero_image_url) { const hp = document.getElementById('heroPreview'); hp.src = site.hero_image_url; hp.classList.remove('hidden'); }
-    if (site.hero_circle_image_url) {
-      circlePreview.src = site.hero_circle_image_url;
-      circlePreview.classList.remove('hidden');
-      circlePlaceholder.classList.add('hidden');
-    }
-    circleZoomSlider.value = site.hero_circle_zoom || '100';
-    applyCircleZoom();
     [1, 2, 3, 4].forEach(n => syncCommitmentIcon(n));
-    heroPickerSelected = new Set(String(site.hero_featured_item_ids || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0));
-    await loadHeroDishPicker();
+    updateLivePreview();
   }
 
   const ICON_LIBRARY = [
@@ -775,8 +909,7 @@
 
   sf.addEventListener('submit', async (e) => {
     e.preventDefault();
-    document.getElementById('heroFeaturedIdsInput').value = [...heroPickerSelected].join(',');
-    const payload = { theme_layout: sf.querySelector('input[name="theme_layout"]:checked')?.value || 'royal' };
+    const payload = { theme_layout: 'saffron' };
     TEXT_FIELDS.forEach(k => { payload[k] = sf[k]?.value || ''; });
     BOOL_FIELDS.forEach(k => { payload[k] = sf[k]?.checked ? '1' : '0'; });
     const res = await fetch('/api/admin/site-settings', {

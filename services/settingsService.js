@@ -1,52 +1,218 @@
 const db = require('../config/db');
 
+const SF_COLOR_DEFAULTS = {
+  sf_bg_page: '#FAF7F2',
+  sf_bg_card: '#FFFFFF',
+  sf_border_card: '#EAE4DA',
+  sf_border_card_hover: '#EA580C',
+  sf_bg_header: '#FFFFFF',
+  sf_text_header: '#18181B',
+  sf_border_header: '#EAE4DA',
+  sf_bg_hero: '#1C1917',
+  sf_text_hero: '#FFFFFF',
+  sf_text_hero_muted: '#D6D3D1',
+  sf_hero_badge_bg: '#3B2314',
+  sf_hero_badge_text: '#FDBA74',
+  sf_color_primary: '#EA580C',
+  sf_btn_primary_bg: '#EA580C',
+  sf_btn_primary_text: '#FFFFFF',
+  sf_btn_primary_hover: '#C2410C',
+  sf_btn_bag_bg: '#18181B',
+  sf_btn_bag_text: '#FFFFFF',
+  sf_text_heading: '#18181B',
+  sf_text_body: '#57534E',
+  sf_text_muted: '#78716C',
+  sf_text_price: '#18181B',
+  sf_cat_active_bg: '#FFF7ED',
+  sf_cat_active_text: '#C2410C',
+  sf_badge_veg_bg: '#DCFCE7',
+  sf_badge_veg_text: '#15803D',
+  sf_badge_pop_bg: '#FFEDD5',
+  sf_badge_pop_text: '#C2410C',
+  sf_bg_footer: '#18181B',
+  sf_text_footer: '#D6D3D1',
+};
+
+const SF_COLOR_KEYS = new Set(Object.keys(SF_COLOR_DEFAULTS));
+
+const SF_PALETTES = {
+  saffron: {
+    name: 'Saffron & Slate',
+    desc: 'Warm cream canvas, charcoal hero & saffron orange accents',
+    colors: { ...SF_COLOR_DEFAULTS },
+  },
+  napoli: {
+    name: 'Napoli Crimson',
+    desc: 'Crisp off-white, jet-black contrast & wood-fired crimson',
+    colors: {
+      ...SF_COLOR_DEFAULTS,
+      sf_bg_page: '#FFFDF9',
+      sf_border_card: '#E5E2DC',
+      sf_border_card_hover: '#C8232C',
+      sf_bg_hero: '#141414',
+      sf_hero_badge_bg: '#3B1517',
+      sf_hero_badge_text: '#FCA5A5',
+      sf_color_primary: '#C8232C',
+      sf_btn_primary_bg: '#C8232C',
+      sf_btn_primary_hover: '#A31B23',
+      sf_cat_active_bg: '#FEF2F2',
+      sf_cat_active_text: '#B91C1C',
+      sf_badge_pop_bg: '#FEE2E2',
+      sf_badge_pop_text: '#B91C1C',
+    },
+  },
+  bistro: {
+    name: 'Forest Bistro',
+    desc: 'Linen cream, deep emerald green & warm brass accents',
+    colors: {
+      ...SF_COLOR_DEFAULTS,
+      sf_bg_page: '#F6F1E7',
+      sf_bg_card: '#FFFFFF',
+      sf_border_card: '#E2D9C8',
+      sf_border_card_hover: '#1B3B2B',
+      sf_bg_header: '#F6F1E7',
+      sf_text_header: '#1B3B2B',
+      sf_border_header: '#E2D9C8',
+      sf_bg_hero: '#1B3B2B',
+      sf_hero_badge_bg: '#2A523E',
+      sf_hero_badge_text: '#F3D899',
+      sf_color_primary: '#1B3B2B',
+      sf_btn_primary_bg: '#1B3B2B',
+      sf_btn_primary_hover: '#132A1F',
+      sf_btn_bag_bg: '#1B3B2B',
+      sf_text_heading: '#1B2A22',
+      sf_text_body: '#47584F',
+      sf_text_price: '#9A7228',
+      sf_cat_active_bg: '#E8F0EC',
+      sf_cat_active_text: '#1B3B2B',
+      sf_bg_footer: '#1B3B2B',
+    },
+  },
+  midnight: {
+    name: 'Midnight Gold',
+    desc: 'Warm espresso dark luxury with champagne gold accents',
+    colors: {
+      ...SF_COLOR_DEFAULTS,
+      sf_bg_page: '#14110F',
+      sf_bg_card: '#1D1815',
+      sf_border_card: '#332B25',
+      sf_border_card_hover: '#E2B96F',
+      sf_bg_header: '#14110F',
+      sf_text_header: '#F7F3EC',
+      sf_border_header: '#2D2520',
+      sf_bg_hero: '#1D1815',
+      sf_text_hero: '#F7F3EC',
+      sf_text_hero_muted: '#BDB3A5',
+      sf_hero_badge_bg: '#2E251A',
+      sf_hero_badge_text: '#E2B96F',
+      sf_color_primary: '#E2B96F',
+      sf_btn_primary_bg: '#E2B96F',
+      sf_btn_primary_text: '#14110F',
+      sf_btn_primary_hover: '#CFA355',
+      sf_btn_bag_bg: '#E2B96F',
+      sf_btn_bag_text: '#14110F',
+      sf_text_heading: '#F7F3EC',
+      sf_text_body: '#BDB3A5',
+      sf_text_muted: '#8C8275',
+      sf_text_price: '#E2B96F',
+      sf_cat_active_bg: '#2B231B',
+      sf_cat_active_text: '#E2B96F',
+      sf_badge_veg_bg: '#143322',
+      sf_badge_veg_text: '#6EE7B7',
+      sf_badge_pop_bg: '#332512',
+      sf_badge_pop_text: '#FCD34D',
+      sf_bg_footer: '#0D0B0A',
+      sf_text_footer: '#A89F91',
+    },
+  },
+  minimal: {
+    name: 'Pure Minimal',
+    desc: 'Crisp pure white canvas with sharp ink-black buttons',
+    colors: {
+      ...SF_COLOR_DEFAULTS,
+      sf_bg_page: '#FFFFFF',
+      sf_bg_card: '#F9FAFB',
+      sf_border_card: '#E5E7EB',
+      sf_border_card_hover: '#111827',
+      sf_bg_header: '#FFFFFF',
+      sf_text_header: '#111827',
+      sf_border_header: '#F3F4F6',
+      sf_bg_hero: '#111827',
+      sf_hero_badge_bg: '#1F2937',
+      sf_hero_badge_text: '#E5E7EB',
+      sf_color_primary: '#111827',
+      sf_btn_primary_bg: '#111827',
+      sf_btn_primary_hover: '#374151',
+      sf_btn_bag_bg: '#111827',
+      sf_text_heading: '#111827',
+      sf_text_body: '#4B5563',
+      sf_text_muted: '#6B7280',
+      sf_text_price: '#111827',
+      sf_cat_active_bg: '#111827',
+      sf_cat_active_text: '#FFFFFF',
+      sf_bg_footer: '#111827',
+    },
+  },
+};
+
 const DEFAULTS = {
-  theme_layout: 'royal', // 'royal' (#4, default) | 'foodking' (#2) | 'modern_bold' (#3) | 'bistro' (#5)
-  brand_name: 'Jai Indian Restaurant',
-  tagline: 'Authentic flavors, freshly prepared for pickup.',
+  theme_layout: 'saffron',
+  brand_name: 'Our Kitchen',
+  tagline: 'Freshly prepared dishes crafted to order for fast pickup.',
   logo_url: '',
   hero_image_url: '',
   hero_circle_image_url: '',
   hero_circle_zoom: '100',
   hero_featured_item_ids: '',
-  color_primary: '#D4AF37',
-  color_primary_dark: '#B08D1F',
-  color_primary_light: '#2A2512',
+  color_primary: '#EA580C',
+  color_primary_dark: '#C2410C',
+  color_primary_light: '#FFF7ED',
+  ...SF_COLOR_DEFAULTS,
+  sf_font_pairing: 'fraunces_jakarta', // fraunces_jakarta | dmserif_inter | space_dm | cormorant_inter
+  sf_radius_style: 'modern', // sharp | modern | soft
+  sf_hero_eyebrow: 'Fresh Pickup Daily',
+  sf_hero_title: 'Order Fresh. Pick Up Hot.',
+  sf_show_brand_dot: '1',
+  sf_show_prep_pill: '1',
+  sf_show_category_icons: '0',
+  sf_home_show_categories: '1',
+  sf_home_show_featured: '1',
+  sf_home_show_location: '1',
   nav_show_home: '1',
   nav_show_menu: '1',
-  nav_show_offers: '1',
-  nav_show_kiosk: '1',
+  nav_show_offers: '0',
+  nav_show_kiosk: '0',
   nav_show_lang: '1',
   footer_address: '123 Main Street',
   footer_phone: '(555) 123-4567',
   footer_email: 'hello@restaurant.com',
   footer_hours: 'Mon–Sun: 11:00 AM – 10:00 PM',
   footer_copyright: '',
-  footer_show_newsletter: '1',
+  footer_show_newsletter: '0',
   social_instagram: '',
   social_facebook: '',
   require_phone_verify_on_signup: '1',
   require_phone_verify_for_cash: '1',
   cash_dollar_cap: '60',
   max_open_cash_orders: '1',
-  hero_animations_enabled: '1',
+  hero_animations_enabled: '0',
   menu_show_images: '1',
   menu_variation_style: 'radio', // 'radio' | 'dropdown'
   commitment_enabled: '1',
-  commitment_eyebrow: 'Our Commitment',
-  commitment_title: 'The Jai Standard',
+  commitment_eyebrow: 'Our Craft',
+  commitment_title: 'Why Guests Love Us',
   commitment_box1_icon: 'restaurant_menu',
   commitment_box1_title: 'Authentic Recipes',
-  commitment_box1_desc: 'Time-honored preparation methods passed through generations.',
+  commitment_box1_desc: 'Time-honored preparation methods made fresh from scratch.',
   commitment_box2_icon: 'eco',
-  commitment_box2_title: 'Fresh Spices',
-  commitment_box2_desc: 'Premium spices imported directly from the Indian subcontinent.',
-  commitment_box3_icon: 'outdoor_grill',
-  commitment_box3_title: 'Clay Tandoor',
-  commitment_box3_desc: 'Traditional oven cooking for that authentic smoky signature flavor.',
+  commitment_box2_title: 'Fresh Ingredients',
+  commitment_box2_desc: 'Quality produce and hand-roasted spices in every dish.',
+  commitment_box3_icon: 'timer',
+  commitment_box3_title: 'Fast Pickup',
+  commitment_box3_desc: 'Order online, customize your meal, and pick up hot with zero wait.',
   commitment_box4_icon: 'volunteer_activism',
-  commitment_box4_title: 'Warm Service',
-  commitment_box4_desc: 'Experience "Atithi Devo Bhava" - Guest is God in our tradition.',
+  commitment_box4_title: 'Warm Hospitality',
+  commitment_box4_desc: 'Friendly service and careful attention to every special request.',
   // Phase 1: Reliability, Alerts & Customer SMS
   owner_alert_phone: '',
   owner_alert_email: '',
@@ -66,6 +232,7 @@ const DEFAULTS = {
 };
 
 const LAYOUT_DEFAULTS = {
+  saffron: { primary: '#EA580C', dark: '#C2410C', light: '#FFF7ED' },
   foodking: { primary: '#FF006B', dark: '#D9005B', light: '#FFE6F0' },
   modern_bold: { primary: '#A16207', dark: '#854D0E', light: '#FEF3C7' },
   royal: { primary: '#D4AF37', dark: '#B08D1F', light: '#2A2512' },
@@ -78,7 +245,7 @@ let cacheTime = 0;
 
 function hexToRgb(hex) {
   const clean = String(hex || '').replace('#', '');
-  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return { r: 255, g: 0, b: 107 };
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return { r: 234, g: 88, b: 12 };
   return {
     r: parseInt(clean.slice(0, 2), 16),
     g: parseInt(clean.slice(2, 4), 16),
@@ -117,15 +284,19 @@ async function getSiteSettings(forceRefresh = false) {
 }
 
 async function saveSiteSettings(input = {}) {
-  const validLayouts = new Set(['foodking', 'modern_bold', 'royal', 'bistro']);
+  const validLayouts = new Set(['saffron', 'foodking', 'modern_bold', 'royal', 'bistro']);
+  const validFonts = new Set(['fraunces_jakarta', 'dmserif_inter', 'space_dm', 'cormorant_inter']);
+  const validRadii = new Set(['sharp', 'modern', 'soft']);
   const updates = {};
 
   for (const [k, v] of Object.entries(input)) {
     if (!ALLOWED_KEYS.has(k)) continue;
     let val = String(v ?? '').trim();
-    if (k === 'theme_layout' && !validLayouts.has(val)) val = 'royal';
+    if (k === 'theme_layout' && !validLayouts.has(val)) val = 'saffron';
+    if (k === 'sf_font_pairing' && !validFonts.has(val)) val = 'fraunces_jakarta';
+    if (k === 'sf_radius_style' && !validRadii.has(val)) val = 'modern';
     if (k === 'menu_variation_style' && !['radio', 'dropdown'].includes(val)) val = 'radio';
-    if (k === 'color_primary' && !/^#[0-9a-fA-F]{6}$/.test(val)) continue;
+    if ((k === 'color_primary' || SF_COLOR_KEYS.has(k)) && !/^#[0-9a-fA-F]{6}$/.test(val)) continue;
     if (k === 'cash_dollar_cap') {
       const n = Number(val);
       val = Number.isFinite(n) && n >= 0 ? String(n) : '0';
@@ -165,14 +336,13 @@ async function saveSiteSettings(input = {}) {
     updates[k] = val;
   }
 
-  // Auto-derive dark/light shades from primary if not explicitly provided
-  if (updates.color_primary) {
-    if (!updates.color_primary_dark) updates.color_primary_dark = darkenHex(updates.color_primary, 0.16);
-    if (!updates.color_primary_light) {
-      updates.color_primary_light = (updates.theme_layout === 'royal')
-        ? darkenHex(updates.color_primary, 0.72)
-        : lightenHex(updates.color_primary, 0.88);
-    }
+  // Keep legacy color_primary synced with sf_color_primary
+  const primaryHex = updates.sf_color_primary || updates.color_primary;
+  if (primaryHex) {
+    updates.color_primary = primaryHex;
+    updates.sf_color_primary = primaryHex;
+    if (!updates.color_primary_dark) updates.color_primary_dark = darkenHex(primaryHex, 0.16);
+    if (!updates.color_primary_light) updates.color_primary_light = lightenHex(primaryHex, 0.88);
   }
 
   for (const [k, val] of Object.entries(updates)) {
@@ -191,11 +361,14 @@ async function saveSiteSettings(input = {}) {
 async function siteSettingsMiddleware(_req, res, next) {
   res.locals.site = await getSiteSettings();
   res.locals.layoutDefaults = LAYOUT_DEFAULTS;
+  res.locals.sfPalettes = SF_PALETTES;
   next();
 }
 
 module.exports = {
   DEFAULTS,
+  SF_COLOR_DEFAULTS,
+  SF_PALETTES,
   LAYOUT_DEFAULTS,
   getSiteSettings,
   saveSiteSettings,

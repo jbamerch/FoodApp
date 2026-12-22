@@ -1,15 +1,51 @@
-<% const isAdminPage = typeof activeNav !== 'undefined'; %>
+<%
+  const isAdminPage = typeof activeNav !== 'undefined';
+  const safeHex = (v, fb) => /^#[0-9a-fA-F]{6}$/.test(String(v || '').trim()) ? String(v).trim() : fb;
+  const fontMap = {
+    fraunces_jakarta: {
+      url: 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+      display: "'Fraunces', Georgia, serif",
+      body: "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif",
+    },
+    dmserif_inter: {
+      url: 'https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap',
+      display: "'DM Serif Display', Georgia, serif",
+      body: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    },
+    space_dm: {
+      url: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap',
+      display: "'Space Grotesk', -apple-system, sans-serif",
+      body: "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif",
+    },
+    cormorant_inter: {
+      url: 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Inter:wght@400;500;600;700&display=swap',
+      display: "'Cormorant Garamond', Georgia, serif",
+      body: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    },
+  };
+  const chosenFont = fontMap[site?.sf_font_pairing] || fontMap.fraunces_jakarta;
+  const radiusMap = {
+    sharp: { card: '6px', lg: '10px', btn: '6px' },
+    modern: { card: '15px', lg: '22px', btn: '12px' },
+    soft: { card: '22px', lg: '28px', btn: '999px' },
+  };
+  const chosenRadius = radiusMap[site?.sf_radius_style] || radiusMap.modern;
+%>
 <!DOCTYPE html>
 <html lang="<%= lang %>" dir="ltr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title><%= typeof pageTitle !== 'undefined' ? pageTitle : (site && site.brand_name ? site.brand_name : t('app_name')) %></title>
-  <meta name="theme-color" content="<%= isAdminPage ? '#2563EB' : (site?.color_primary || '#D4AF37') %>" />
+  <meta name="theme-color" content="<%= isAdminPage ? '#2563EB' : safeHex(site?.sf_color_primary || site?.color_primary, '#EA580C') %>" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <% if (isAdminPage) { %>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <% } else { %>
+    <link href="<%= chosenFont.url %>" rel="stylesheet" />
+  <% } %>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
   <% if (isAdminPage) { %>
     <script>
@@ -27,9 +63,53 @@
   <% if (!isAdminPage) { %>
     <style>
       :root {
-        --fk-primary: <%= site?.color_primary || '#D4AF37' %>;
-        --fk-primary-dark: <%= site?.color_primary_dark || '#B08D1F' %>;
-        --fk-primary-light: <%= site?.color_primary_light || '#2A2512' %>;
+        --sf-bg-page: <%= safeHex(site?.sf_bg_page, '#FAF7F2') %>;
+        --sf-bg-card: <%= safeHex(site?.sf_bg_card, '#FFFFFF') %>;
+        --sf-border-card: <%= safeHex(site?.sf_border_card, '#EAE4DA') %>;
+        --sf-border-card-hover: <%= safeHex(site?.sf_border_card_hover, '#EA580C') %>;
+        --sf-bg-header: <%= safeHex(site?.sf_bg_header, '#FFFFFF') %>;
+        --sf-text-header: <%= safeHex(site?.sf_text_header, '#18181B') %>;
+        --sf-border-header: <%= safeHex(site?.sf_border_header, '#EAE4DA') %>;
+        --sf-bg-hero: <%= safeHex(site?.sf_bg_hero, '#1C1917') %>;
+        --sf-text-hero: <%= safeHex(site?.sf_text_hero, '#FFFFFF') %>;
+        --sf-text-hero-muted: <%= safeHex(site?.sf_text_hero_muted, '#D6D3D1') %>;
+        --sf-hero-badge-bg: <%= safeHex(site?.sf_hero_badge_bg, '#3B2314') %>;
+        --sf-hero-badge-text: <%= safeHex(site?.sf_hero_badge_text, '#FDBA74') %>;
+        --sf-color-primary: <%= safeHex(site?.sf_color_primary || site?.color_primary, '#EA580C') %>;
+        --sf-btn-primary-bg: <%= safeHex(site?.sf_btn_primary_bg || site?.sf_color_primary, '#EA580C') %>;
+        --sf-btn-primary-text: <%= safeHex(site?.sf_btn_primary_text, '#FFFFFF') %>;
+        --sf-btn-primary-hover: <%= safeHex(site?.sf_btn_primary_hover, '#C2410C') %>;
+        --sf-btn-bag-bg: <%= safeHex(site?.sf_btn_bag_bg, '#18181B') %>;
+        --sf-btn-bag-text: <%= safeHex(site?.sf_btn_bag_text, '#FFFFFF') %>;
+        --sf-text-heading: <%= safeHex(site?.sf_text_heading, '#18181B') %>;
+        --sf-text-body: <%= safeHex(site?.sf_text_body, '#57534E') %>;
+        --sf-text-muted: <%= safeHex(site?.sf_text_muted, '#78716C') %>;
+        --sf-text-price: <%= safeHex(site?.sf_text_price, '#18181B') %>;
+        --sf-cat-active-bg: <%= safeHex(site?.sf_cat_active_bg, '#FFF7ED') %>;
+        --sf-cat-active-text: <%= safeHex(site?.sf_cat_active_text, '#C2410C') %>;
+        --sf-badge-veg-bg: <%= safeHex(site?.sf_badge_veg_bg, '#DCFCE7') %>;
+        --sf-badge-veg-text: <%= safeHex(site?.sf_badge_veg_text, '#15803D') %>;
+        --sf-badge-pop-bg: <%= safeHex(site?.sf_badge_pop_bg, '#FFEDD5') %>;
+        --sf-badge-pop-text: <%= safeHex(site?.sf_badge_pop_text, '#C2410C') %>;
+        --sf-bg-footer: <%= safeHex(site?.sf_bg_footer, '#18181B') %>;
+        --sf-text-footer: <%= safeHex(site?.sf_text_footer, '#D6D3D1') %>;
+        --sf-font-display: <%- chosenFont.display %>;
+        --sf-font-body: <%- chosenFont.body %>;
+        --sf-radius-card: <%= chosenRadius.card %>;
+        --sf-radius-lg: <%= chosenRadius.lg %>;
+        --sf-radius-btn: <%= chosenRadius.btn %>;
+        --sf-header-h: 66px;
+
+        /* Map shared legacy aliases so checkout, account, login & modals inherit custom colors */
+        --fk-primary: var(--sf-color-primary);
+        --fk-primary-dark: var(--sf-btn-primary-hover);
+        --fk-primary-light: var(--sf-cat-active-bg);
+        --fk-bg: var(--sf-bg-page);
+        --fk-surface: var(--sf-bg-card);
+        --fk-heading: var(--sf-text-heading);
+        --fk-paragraph: var(--sf-text-body);
+        --fk-border: var(--sf-border-card);
+        --fk-font-display: var(--sf-font-display);
       }
     </style>
   <% } %>
@@ -37,5 +117,5 @@
 <% if (isAdminPage) { %>
 <body class="min-h-screen flex flex-col is-admin<%= activeNav === 'oss' ? ' is-admin-oss' : '' %>">
 <% } else { %>
-<body data-layout="<%= site?.theme_layout || 'royal' %>" class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col sf-storefront">
 <% } %>

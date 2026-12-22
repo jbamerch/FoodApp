@@ -2,36 +2,273 @@
   const params = new URLSearchParams(window.location.search);
   const state = {
     branchId: document.getElementById('branchSelect')?.value || '',
-    categoryId: params.get('cat') || 'all',
+    categoryId: params.get('cat') || '',
     search: params.get('q') || '',
+    dietFilter: 'all', // all | veg | popular
     categories: [],
     items: [],
-    cart: JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]'),
   };
 
   const els = {
     branchSelect: document.getElementById('branchSelect'),
     search: document.getElementById('menuSearch'),
-    pills: document.getElementById('categoryPills'),
+    filterChips: document.getElementById('menuFilterChips'),
+    desktopRail: document.getElementById('desktopCategoryRail'),
+    mobCatTrigger: document.getElementById('sfMobCatTrigger'),
+    mobCatLabel: document.getElementById('sfMobCatLabel'),
+    catSheetOverlay: document.getElementById('sfCatSheetOverlay'),
+    catSheetGrid: document.getElementById('sfCatSheetGrid'),
+    closeCatSheet: document.getElementById('sfCloseCatSheet'),
+    heading: document.getElementById('activeCategoryHeading'),
+    count: document.getElementById('activeCategoryCount'),
     grid: document.getElementById('menuGrid'),
-    cartBar: document.getElementById('cartBar'),
-    cartCount: document.getElementById('cartCount'),
-    cartTotal: document.getElementById('cartTotal'),
-    cartDrawerTotal: document.getElementById('cartDrawerTotal'),
-    cartItemsList: document.getElementById('cartItemsList'),
-    cartModal: document.getElementById('cartModal'),
   };
+
   if (els.search && state.search) els.search.value = state.search;
 
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
   const showImages = () => (window.FOODAPP_MENU_CONFIG ? window.FOODAPP_MENU_CONFIG.showImages : true);
-  const badge = (type) => (window.FoodAppItemModal ? window.FoodAppItemModal.dietaryBadge(type) : '');
+  const showCatIcons = () => Boolean(window.FOODAPP_SHOW_CAT_ICONS);
 
-  const saveCart = () => {
-    localStorage.setItem('foodapp_pickup_cart', JSON.stringify(state.cart));
-    const navTot = document.getElementById('navCartTotal');
-    if (navTot) navTot.textContent = fmt(state.cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0));
-  };
+  function countByCategory() {
+    const map = new Map();
+    state.items.forEach((i) => {
+      const k = String(i.category_id);
+      map.set(k, (map.get(k) || 0) + 1);
+    });
+    return map;
+  }
+
+  function syncFilterChips() {
+    if (!els.filterChips) return;
+    els.filterChips.querySelectorAll('[data-diet-filter]').forEach((btn) => {
+      const active = btn.dataset.dietFilter === state.dietFilter;
+      btn.style.background = active ? 'var(--sf-btn-bag-bg)' : 'var(--sf-bg-card)';
+      btn.style.color = active ? 'var(--sf-btn-bag-text)' : 'var(--sf-text-body)';
+      btn.style.borderColor = active ? 'var(--sf-btn-bag-bg)' : 'var(--sf-border-card)';
+    });
+  }
+
+  function renderCategoryNav() {
+    const counts = countByCategory();
+    const foodIcons = window.FOODAPP_FOOD_ICONS;
+    const allOption = { id: 'all', name: 'All Categories', count: state.items.length, image_url: '' };
+    const entries = [
+      allOption,
+      ...state.categories.map((c) => ({
+        id: String(c.id),
+        name: c.name,
+        count: counts.get(String(c.id)) || 0,
+        image_url: c.image_url || (foodIcons ? foodIcons.getDefaultCategoryIcon(c.name || c.slug) : ''),
+      })),
+    ];
+
+    const isSearching = Boolean(state.search.trim());
+    const activeEntry = entries.find((e) => e.id === String(state.categoryId)) || entries[0];
+
+    // Desktop Left Sticky Rail
+    if (els.desktopRail) {
+      els.desktopRail.innerHTML = entries.map((c) => {
+        const active = !isSearching && String(state.categoryId) === c.id;
+        return `
+          <button type="button" data-pick-cat="${c.id}" class="sf-rail-btn ${active ? 'active' : ''}">
+            <span class="flex items-center gap-2 min-w-0">
+              ${showCatIcons() && c.image_url ? `<img src="${c.image_url}" alt="" class="w-5 h-5 object-contain shrink-0" />` : ''}
+              <span class="truncate">${c.name}</span>
+            </span>
+            <span class="text-[11px] px-2 py-0.5 rounded-full shrink-0" style="background: ${active ? 'var(--sf-bg-card)' : 'var(--sf-bg-page)'}; color: ${active ? 'var(--sf-cat-active-text)' : 'var(--sf-text-muted)'};">${c.count}</span>
+          </button>`;
+      }).join('');
+
+      els.desktopRail.querySelectorAll('[data-pick-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => selectCategory(btn.dataset.pickCat));
+      });
+    }
+
+    // Mobile Pinned Bar Label
+    if (els.mobCatLabel) {
+      els.mobCatLabel.textContent = isSearching
+        ? `Search: "${state.search.trim()}"`
+        : `${activeEntry.name} (${activeEntry.count})`;
+    }
+
+    // Mobile 2-Column Category Sheet Grid
+    if (els.catSheetGrid) {
+      els.catSheetGrid.innerHTML = entries.map((c) => {
+        const active = !isSearching && String(state.categoryId) === c.id;
+        return `
+          <button type="button" data-sheet-cat="${c.id}" class="p-3 rounded-xl border text-left transition cursor-pointer" style="background: ${active ? 'var(--sf-cat-active-bg)' : 'var(--sf-bg-page)'}; border-color: ${active ? 'var(--sf-color-primary)' : 'var(--sf-border-card)'}; color: ${active ? 'var(--sf-cat-active-text)' : 'var(--sf-text-heading)'};">
+            <div class="flex items-center gap-2">
+              ${showCatIcons() && c.image_url ? `<img src="${c.image_url}" alt="" class="w-5 h-5 object-contain shrink-0" />` : ''}
+              <span class="font-bold text-xs sm:text-sm leading-snug line-clamp-2">${c.name}</span>
+            </div>
+            <div class="text-[11px] opacity-75 mt-1">${c.count} ${c.count === 1 ? 'item' : 'items'}</div>
+          </button>`;
+      }).join('');
+
+      els.catSheetGrid.querySelectorAll('[data-sheet-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectCategory(btn.dataset.sheetCat);
+          closeCatSheet();
+        });
+      });
+    }
+  }
+
+  function selectCategory(catId) {
+    state.categoryId = String(catId);
+    state.search = '';
+    if (els.search) els.search.value = '';
+    renderCategoryNav();
+    renderItems();
+    // Smooth scroll back to top of dishes when switching categories
+    const topTarget = els.heading || els.grid;
+    if (topTarget) {
+      const y = topTarget.getBoundingClientRect().top + window.scrollY - 140;
+      if (window.scrollY > y) window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    }
+  }
+
+  function openCatSheet() {
+    renderCategoryNav();
+    els.catSheetOverlay?.classList.remove('hidden');
+    els.catSheetOverlay?.classList.add('flex');
+  }
+  function closeCatSheet() {
+    els.catSheetOverlay?.classList.add('hidden');
+    els.catSheetOverlay?.classList.remove('flex');
+  }
+
+  function quickAddSimpleItem(item) {
+    const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
+    const existing = cart.find((c) => Number(c.item_id) === Number(item.id) && !c.variation_id && !(c.extra_ids || []).length && !c.notes);
+    if (existing) {
+      existing.qty += 1;
+      existing.lineTotal = Number(item.price) * existing.qty;
+    } else {
+      cart.push({
+        branch_id: state.branchId,
+        item_id: item.id,
+        name: item.name,
+        qty: 1,
+        variation_id: null,
+        variation_ids: [],
+        variation: null,
+        extra_ids: [],
+        extras: [],
+        notes: '',
+        lineTotal: Number(item.price),
+      });
+    }
+    localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
+    if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+    if (typeof window.refreshFoodAppBagDrawer === 'function') window.refreshFoodAppBagDrawer();
+    const toast = document.getElementById('itemAddedToast');
+    const txt = document.getElementById('itemAddedToastText');
+    if (toast && txt) {
+      txt.textContent = `Added ${item.name} to bag`;
+      toast.classList.remove('hidden');
+      clearTimeout(quickAddSimpleItem._t);
+      quickAddSimpleItem._t = setTimeout(() => toast.classList.add('hidden'), 2400);
+    }
+  }
+
+  function openItem(id, quickAdd = false) {
+    const item = state.items.find((x) => Number(x.id) === Number(id));
+    if (!item || item.sold_out_today) return;
+    const hasOptions = (Array.isArray(item.variations) && item.variations.length > 0) || (Array.isArray(item.extras) && item.extras.length > 0);
+    if (quickAdd && !hasOptions) {
+      quickAddSimpleItem(item);
+      return;
+    }
+    if (!window.FoodAppItemModal) return;
+    window.FoodAppItemModal.open(item, {
+      branchId: state.branchId,
+      onAdded: () => {
+        if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+        if (typeof window.refreshFoodAppBagDrawer === 'function') window.refreshFoodAppBagDrawer();
+      },
+    });
+  }
+
+  function renderItems() {
+    const q = state.search.trim().toLowerCase();
+    const filtered = state.items.filter((i) => {
+      if (!q && state.categoryId !== 'all' && String(i.category_id) !== String(state.categoryId)) return false;
+      if (q && !(`${i.name || ''} ${i.description || ''}`.toLowerCase().includes(q))) return false;
+      if (state.dietFilter === 'veg' && i.dietary_type !== 'veg' && i.dietary_type !== 'vegan') return false;
+      if (state.dietFilter === 'popular' && !i.is_featured) return false;
+      return true;
+    });
+
+    const activeCat = state.categories.find((c) => String(c.id) === String(state.categoryId));
+    if (els.heading) {
+      els.heading.textContent = q
+        ? `Search: "${state.search.trim()}"`
+        : (activeCat ? activeCat.name : 'All Menu Items');
+    }
+    if (els.count) els.count.textContent = `${filtered.length} ${filtered.length === 1 ? 'dish' : 'dishes'}`;
+
+    if (!filtered.length) {
+      els.grid.innerHTML = `
+        <div class="col-span-full sf-card p-10 text-center space-y-2">
+          <p class="text-sm font-medium" style="color: var(--sf-text-muted);">No dishes matched your filter.</p>
+          <button type="button" id="sfResetMenuFilters" class="text-sm font-bold hover:underline" style="color: var(--sf-color-primary);">Clear search &amp; filters</button>
+        </div>`;
+      document.getElementById('sfResetMenuFilters')?.addEventListener('click', () => {
+        state.search = '';
+        state.dietFilter = 'all';
+        if (els.search) els.search.value = '';
+        syncFilterChips();
+        renderCategoryNav();
+        renderItems();
+      });
+      return;
+    }
+
+    const withImages = showImages();
+    const foodIcons = window.FOODAPP_FOOD_ICONS;
+
+    els.grid.innerHTML = filtered.map((i) => {
+      const soldOut = Boolean(i.sold_out_today);
+      const hasPhoto = withImages && i.image_url && !(foodIcons && foodIcons.isIconUrl(i.image_url));
+      const isVeg = i.dietary_type === 'veg' || i.dietary_type === 'vegan';
+      return `
+        <div ${soldOut ? '' : `data-open-item="${i.id}" role="button" tabindex="0"`} class="sf-card ${soldOut ? 'opacity-55 cursor-not-allowed' : 'sf-card-interactive cursor-pointer'} p-3.5 sm:p-4 flex items-center justify-between gap-3.5">
+          <div class="min-w-0 flex-1">
+            <div class="font-bold text-[15px] leading-snug mb-1" style="color: var(--sf-text-heading);">${i.name}</div>
+            ${i.description ? `<p class="sf-dish-desc text-xs sm:text-[13px] leading-relaxed mb-2.5" style="color: var(--sf-text-body);">${i.description}</p>` : ''}
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-sm" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
+              ${soldOut ? '<span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700">Sold Out</span>' : ''}
+              ${!soldOut && isVeg ? `<span class="sf-badge-veg text-[10.5px] font-bold px-2 py-0.5 rounded-md">${i.dietary_type === 'vegan' ? 'Vegan' : 'Veg'}</span>` : ''}
+              ${!soldOut && i.is_featured ? '<span class="sf-badge-pop text-[10.5px] font-bold px-2 py-0.5 rounded-md">Popular</span>' : ''}
+            </div>
+          </div>
+          ${hasPhoto ? `
+            <div class="relative w-[86px] h-[86px] shrink-0 rounded-xl overflow-hidden" style="background: var(--sf-bg-page);">
+              <img src="${i.image_url}" alt="${i.name}" loading="lazy" class="w-full h-full object-cover ${soldOut ? 'grayscale' : ''}" />
+              ${soldOut ? '' : `<button type="button" data-quick-add="${i.id}" aria-label="Add ${i.name}" class="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-white text-stone-900 font-bold text-base shadow-md flex items-center justify-center hover:scale-105 transition">+</button>`}
+            </div>
+          ` : (soldOut ? '' : `
+            <button type="button" data-quick-add="${i.id}" class="sf-text-add-btn shrink-0 px-3.5 py-2 text-xs font-bold">+ Add</button>
+          `)}
+        </div>`;
+    }).join('');
+
+    els.grid.querySelectorAll('[data-open-item]').forEach((el) => {
+      el.addEventListener('click', () => openItem(Number(el.dataset.openItem), false));
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openItem(Number(el.dataset.openItem), false); }
+      });
+    });
+    els.grid.querySelectorAll('[data-quick-add]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openItem(Number(btn.dataset.quickAdd), true);
+      });
+    });
+  }
 
   async function loadMenu() {
     const lang = window.FOODAPP_LANG || 'en';
@@ -39,175 +276,33 @@
     const data = await (await fetch(url)).json();
     state.categories = data.categories || [];
     state.items = data.items || [];
-    renderPills();
+
+    if (!state.categoryId || (state.categoryId !== 'all' && !state.categories.some((c) => String(c.id) === String(state.categoryId)))) {
+      state.categoryId = state.categories.length ? String(state.categories[0].id) : 'all';
+    }
+    if (els.search && state.items.length) {
+      els.search.placeholder = `Search ${state.items.length} dishes...`;
+    }
+
+    syncFilterChips();
+    renderCategoryNav();
     renderItems();
   }
 
-  function renderPills() {
-    const pills = [{ id: 'all', name: 'All Items' }, ...state.categories];
-    els.pills.innerHTML = pills.map((c) => {
-      const active = String(state.categoryId) === String(c.id);
-      return `<button data-cat="${c.id}" class="px-4 py-2 rounded-full text-sm sm:text-base font-semibold whitespace-nowrap border transition ${
-        active ? 'fk-bg-primary text-white fk-border-primary shadow' : ''
-      }" style="${active ? '' : 'background: var(--fk-surface); color: var(--fk-paragraph); border-color: var(--fk-border);'}">${c.name}</button>`;
-    }).join('');
-    els.pills.querySelectorAll('button').forEach((btn) => {
-      btn.addEventListener('click', () => { state.categoryId = btn.dataset.cat; renderPills(); renderItems(); });
-    });
-  }
-
-  function openItem(id) {
-    const item = state.items.find((x) => Number(x.id) === Number(id));
-    if (!item || item.sold_out_today || !window.FoodAppItemModal) return;
-    window.FoodAppItemModal.open(item, {
-      branchId: state.branchId,
-      onAdded: (updatedCart) => {
-        state.cart = updatedCart;
-        renderCart();
-      },
-    });
-  }
-
-  function renderItems() {
-    const q = state.search.toLowerCase();
-    const filtered = state.items.filter((i) => {
-      if (state.categoryId !== 'all' && String(i.category_id) !== String(state.categoryId)) return false;
-      if (q && !(`${i.name} ${i.description}`.toLowerCase().includes(q))) return false;
-      return true;
-    });
-    if (!filtered.length) {
-      els.grid.innerHTML = '<div class="col-span-full fk-card p-8 text-center text-sm" style="color: var(--fk-paragraph);">No dishes match your filter.</div>';
-      return;
-    }
-
-    const withImages = showImages();
-    const foodIcons = window.FOODAPP_FOOD_ICONS;
-    els.grid.innerHTML = filtered.map((i) => {
-      const soldOut = Boolean(i.sold_out_today);
-      const itemMedia = i.image_url || (foodIcons ? foodIcons.getDefaultItemIcon(i) : '');
-      const itemFrame = (withImages && foodIcons)
-        ? foodIcons.renderRoundFrame(itemMedia, i.name, { sizeClass: 'w-28 h-28 sm:w-32 sm:h-32', iconPad: 'p-3', extraClass: soldOut ? 'mx-auto opacity-50 grayscale' : 'mx-auto group-hover:scale-105 transition' })
-        : '';
-      return `
-      <div ${soldOut ? '' : `data-open-item="${i.id}" role="button" tabindex="0"`} class="fk-card overflow-hidden flex flex-col ${soldOut ? 'opacity-65 cursor-not-allowed' : 'cursor-pointer hover:opacity-95'} transition group p-5 gap-3">
-        ${withImages ? `
-          <div class="relative flex items-center justify-center pt-1 pb-2">
-            ${itemFrame}
-            <div class="absolute -top-1 -right-1">${soldOut ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">SOLD OUT</span>' : badge(i.dietary_type)}</div>
-          </div>
-        ` : ''}
-        <div class="flex-1 flex flex-col justify-between gap-3">
-          <div>
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="font-bold text-base sm:text-lg leading-snug" style="color: var(--fk-heading);">${i.name}</h3>
-              ${!withImages ? `<span class="shrink-0">${soldOut ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">SOLD OUT</span>' : badge(i.dietary_type)}</span>` : ''}
-            </div>
-            ${i.description ? `<p class="text-sm leading-relaxed mt-1.5 line-clamp-2" style="color: var(--fk-paragraph);">${i.description}</p>` : ''}
-          </div>
-          <div class="flex items-center justify-between pt-3 border-t" style="border-color: var(--fk-border);">
-            <span class="font-extrabold text-base sm:text-lg" style="color: var(--fk-heading);">${fmt(i.price)}</span>
-            ${soldOut
-              ? '<span class="text-xs font-bold px-3 py-1.5 rounded-full bg-slate-200 text-slate-600">Sold Out Today</span>'
-              : `<button type="button" data-open-item="${i.id}" class="inline-flex items-center gap-1 rounded-full fk-bg-primary-light fk-text-primary text-sm font-bold px-4 py-1.5 transition hover:opacity-85">+ Add</button>`}
-          </div>
-        </div>
-      </div>`;
-    }).join('');
-
-    els.grid.querySelectorAll('[data-open-item]').forEach((el) => {
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        openItem(Number(el.dataset.openItem));
-      });
-      if (el.getAttribute('role') === 'button') {
-        el.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openItem(Number(el.dataset.openItem)); }
-        });
-      }
-    });
-  }
-
-  function renderCart() {
-    const count = state.cart.reduce((s, x) => s + x.qty, 0);
-    const total = state.cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
-    els.cartCount.textContent = count;
-    els.cartTotal.textContent = fmt(total);
-    els.cartDrawerTotal.textContent = fmt(total);
-    els.cartBar.classList.toggle('hidden', count === 0);
-
-    if (!state.cart.length) {
-      els.cartItemsList.innerHTML = '<p class="text-sm" style="color: var(--fk-paragraph);">Your pickup cart is empty.</p>';
-      return;
-    }
-    els.cartItemsList.innerHTML = state.cart.map((c, idx) => `
-      <div class="rounded-xl border p-3 flex items-start justify-between gap-2 text-sm" style="background: var(--fk-bg); border-color: var(--fk-border);">
-        <div>
-          <div class="font-bold" style="color: var(--fk-heading);">${c.qty}× ${c.name}</div>
-          ${c.variation ? `<div class="text-xs" style="color: var(--fk-paragraph);">Option: ${c.variation}</div>` : ''}
-          ${(c.extras || []).length ? `<div class="text-xs" style="color: var(--fk-paragraph);">Extras: ${c.extras.join(', ')}</div>` : ''}
-          ${c.notes ? `<div class="text-xs fk-text-primary italic">${c.notes}</div>` : ''}
-        </div>
-        <div class="text-right">
-          <div class="font-bold" style="color: var(--fk-heading);">${fmt(c.lineTotal)}</div>
-          <button data-rm="${idx}" class="text-xs text-rose-500 hover:underline mt-1">Remove</button>
-        </div>
-      </div>`).join('');
-    els.cartItemsList.querySelectorAll('[data-rm]').forEach((btn) => {
-      btn.addEventListener('click', () => { state.cart.splice(Number(btn.dataset.rm), 1); saveCart(); renderCart(); loadCartUpsells(); });
-    });
-  }
-
-  async function loadCartUpsells() {
-    if (!state.cart.length) return;
-    let upsellBox = document.getElementById('cartUpsellsBox');
-    if (!upsellBox && els.cartItemsList?.parentNode) {
-      upsellBox = document.createElement('div');
-      upsellBox.id = 'cartUpsellsBox';
-      upsellBox.className = 'space-y-2 pt-2 border-t';
-      upsellBox.style.borderColor = 'var(--fk-border)';
-      els.cartItemsList.after(upsellBox);
-    }
-    if (!upsellBox) return;
-    try {
-      const ids = state.cart.map((c) => c.item_id).join(',');
-      const { upsells = [] } = await (await fetch(`/api/upsells?item_ids=${encodeURIComponent(ids)}&branch_id=${encodeURIComponent(state.branchId)}`)).json();
-      if (!upsells.length) { upsellBox.classList.add('hidden'); return; }
-      upsellBox.classList.remove('hidden');
-      upsellBox.innerHTML = `<div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Goes Well With</div>` +
-        upsells.slice(0, 2).map((u) => `
-          <div class="flex items-center justify-between gap-2 text-xs rounded-xl border p-2.5" style="background: var(--fk-bg); border-color: var(--fk-border);">
-            <span class="font-bold truncate" style="color: var(--fk-heading);">${u.name} <span class="fk-text-primary">${fmt(u.price)}</span></span>
-            <button type="button" data-cart-upsell="${u.id}" class="px-2.5 py-1 rounded-full fk-bg-primary-light fk-text-primary font-bold shrink-0">+ Add</button>
-          </div>`).join('');
-      upsellBox.querySelectorAll('[data-cart-upsell]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const u = upsells.find((x) => Number(x.id) === Number(btn.dataset.cartUpsell));
-          if (!u) return;
-          state.cart.push({
-            branch_id: state.branchId,
-            item_id: u.id,
-            name: u.name,
-            qty: 1,
-            variation_id: null,
-            variation_ids: [],
-            extra_ids: [],
-            notes: '',
-            lineTotal: Number(u.price),
-          });
-          saveCart();
-          renderCart();
-          loadCartUpsells();
-        });
-      });
-    } catch {}
-  }
-
   els.branchSelect?.addEventListener('change', (e) => { state.branchId = e.target.value; loadMenu(); });
-  els.search?.addEventListener('input', (e) => { state.search = e.target.value; renderItems(); });
-  document.getElementById('openCartBtn').addEventListener('click', () => { renderCart(); loadCartUpsells(); els.cartModal.classList.remove('hidden'); els.cartModal.classList.add('flex'); });
-  document.getElementById('closeCartBtn').addEventListener('click', () => { els.cartModal.classList.add('hidden'); els.cartModal.classList.remove('flex'); });
-  document.getElementById('clearCartBtn').addEventListener('click', () => { state.cart = []; saveCart(); renderCart(); });
+  els.search?.addEventListener('input', (e) => { state.search = e.target.value; renderCategoryNav(); renderItems(); });
+  els.filterChips?.querySelectorAll('[data-diet-filter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.dietFilter = btn.dataset.dietFilter;
+      syncFilterChips();
+      renderItems();
+    });
+  });
 
-  renderCart();
+  els.mobCatTrigger?.addEventListener('click', openCatSheet);
+  els.closeCatSheet?.addEventListener('click', closeCatSheet);
+  els.catSheetOverlay?.addEventListener('click', (e) => { if (e.target === els.catSheetOverlay) closeCatSheet(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCatSheet(); });
+
   loadMenu();
 })();

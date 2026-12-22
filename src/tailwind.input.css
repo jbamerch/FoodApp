@@ -476,55 +476,161 @@ body[data-layout="royal"] .glass-surface {
   box-shadow: 0px 12px 32px rgba(0, 0, 0, 0.35);
 }
 
-/* Lotus divider matching jaiindian.com */
+/* Subtle accent divider */
 .lotus-divider {
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--fk-primary), transparent);
   position: relative;
 }
-.lotus-divider::after {
-  content: '🌸';
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 1.15rem;
-  background: var(--fk-bg);
-  padding: 0 14px;
+
+/* =====================================================================
+   SAFFRON & SLATE STOREFRONT DESIGN SYSTEM (Customizable via --sf-*)
+   ===================================================================== */
+body.sf-storefront {
+  background-color: var(--sf-bg-page);
+  color: var(--sf-text-heading);
+  font-family: var(--sf-font-body);
+  /* overflow-x: clip preserves position: sticky on header, sidebar & mobile bar */
+  overflow-x: clip;
 }
 
-/* Hero animations from jaiindian.com */
-@keyframes fk-float {
-  0% { transform: translateY(0px) rotate(0deg); }
-  50% { transform: translateY(-16px) rotate(5deg); }
-  100% { transform: translateY(0px) rotate(0deg); }
-}
-@keyframes fk-spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-@keyframes fk-bob {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
+body.sf-storefront .fk-font-display,
+.sf-serif {
+  font-family: var(--sf-font-display);
 }
 
-.floating-ingredient {
-  animation: fk-float 6s ease-in-out infinite;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.22));
-  pointer-events: none;
-  user-select: none;
-}
-.fk-spin-slow {
-  animation: fk-spin-slow 60s linear infinite;
-}
-.fk-float-card {
-  animation: fk-bob 4s ease-in-out infinite;
+body.sf-storefront .site-header {
+  background-color: var(--sf-bg-header);
+  color: var(--sf-text-header);
+  border-bottom: 1px solid var(--sf-border-header);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .floating-ingredient,
-  .fk-spin-slow,
-  .fk-float-card {
-    animation: none !important;
-  }
+body.sf-storefront .site-footer {
+  background-color: var(--sf-bg-footer);
+  color: var(--sf-text-footer);
+}
+
+.sf-card {
+  background-color: var(--sf-bg-card);
+  border: 1px solid var(--sf-border-card);
+  border-radius: var(--sf-radius-card);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.sf-card-interactive:hover {
+  border-color: var(--sf-border-card-hover);
+  box-shadow: 0 8px 22px rgba(24, 24, 27, 0.07);
+}
+
+.sf-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--sf-btn-primary-bg);
+  color: var(--sf-btn-primary-text);
+  border-radius: var(--sf-radius-btn);
+  font-weight: 700;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.sf-btn-primary:hover {
+  background-color: var(--sf-btn-primary-hover);
+}
+
+.sf-btn-bag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  background-color: var(--sf-btn-bag-bg);
+  color: var(--sf-btn-bag-text);
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+.sf-btn-bag:hover {
+  opacity: 0.92;
+}
+
+.sf-hero-card {
+  background-color: var(--sf-bg-hero);
+  color: var(--sf-text-hero);
+  border-radius: var(--sf-radius-lg);
+  overflow: hidden;
+  box-shadow: 0 20px 44px rgba(24, 24, 27, 0.12);
+}
+
+/* Desktop Sticky Category Sidebar — locks beneath header while only dishes scroll */
+.sf-cat-sidebar {
+  position: sticky;
+  top: calc(var(--sf-header-h, 66px) + 16px);
+  max-height: calc(100vh - var(--sf-header-h, 66px) - 32px);
+  overflow-y: auto;
+  background-color: var(--sf-bg-card);
+  border: 1px solid var(--sf-border-card);
+  border-radius: var(--sf-radius-card);
+}
+
+.sf-rail-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.62rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--sf-text-body);
+  text-align: left;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.sf-rail-btn:hover {
+  background-color: var(--sf-bg-page);
+  color: var(--sf-text-heading);
+}
+.sf-rail-btn.active {
+  background-color: var(--sf-cat-active-bg);
+  color: var(--sf-cat-active-text);
+  font-weight: 700;
+}
+
+/* Mobile Pinned Category Bar — NEVER scrolls away */
+.sf-mob-cat-sticky {
+  position: sticky;
+  top: var(--sf-header-h, 66px);
+  z-index: 35;
+  background-color: var(--sf-bg-page);
+  border-bottom: 1px solid var(--sf-border-card);
+  box-shadow: 0 4px 12px rgba(24, 24, 27, 0.06);
+}
+
+.sf-dish-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.sf-badge-veg {
+  background-color: var(--sf-badge-veg-bg);
+  color: var(--sf-badge-veg-text);
+}
+
+.sf-badge-pop {
+  background-color: var(--sf-badge-pop-bg);
+  color: var(--sf-badge-pop-text);
+}
+
+.sf-text-add-btn {
+  background-color: var(--sf-bg-page);
+  border: 1.5px solid var(--sf-border-card);
+  color: var(--sf-text-heading);
+  border-radius: var(--sf-radius-btn);
+  transition: all 0.14s ease;
+}
+.sf-card-interactive:hover .sf-text-add-btn {
+  background-color: var(--sf-btn-primary-bg);
+  border-color: var(--sf-btn-primary-bg);
+  color: var(--sf-btn-primary-text);
 }

@@ -1,10 +1,10 @@
 {
-  "name": "Jai Indian Restaurant",
-  "short_name": "FoodApp",
+  "name": "Restaurant Pickup Ordering",
+  "short_name": "Order Pickup",
   "description": "Multi-branch pickup ordering and restaurant portal",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#001429",
-  "theme_color": "#001429",
+  "background_color": "#FAF7F2",
+  "theme_color": "#EA580C",
   "icons": []
 }

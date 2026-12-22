@@ -53,7 +53,8 @@ router.get('/', async (req, res, next) => {
       heroDish = null;
     }
 
-    res.render('storefront/home', { branches, heroDish, pageTitle: res.locals.t('app_name') });
+    const brandName = (res.locals.site && res.locals.site.brand_name) || res.locals.t('app_name');
+    res.render('storefront/home', { branches, heroDish, pageTitle: brandName });
   } catch (err) {
     next(err);
   }
@@ -63,8 +64,9 @@ router.get('/menu', async (_req, res, next) => {
   try {
     const branches = res.locals.activeBranches || [];
     const selectedBranchId = res.locals.activeBranch?.id || null;
+    const brandName = (res.locals.site && res.locals.site.brand_name) || res.locals.t('app_name');
     res.render('storefront/menu', {
-      pageTitle: `${res.locals.t('nav.menu')} - ${res.locals.t('app_name')}`,
+      pageTitle: `${res.locals.t('nav.menu')} - ${brandName}`,
       branches,
       selectedBranchId,
     });

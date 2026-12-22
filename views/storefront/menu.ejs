@@ -1,63 +1,76 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<main class="max-w-7xl mx-auto px-4 py-6 sm:py-8 w-full pb-28">
-  <!-- Header: Branch Selector & Search -->
-  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-    <div>
-      <span class="inline-block px-3 py-0.5 rounded-full text-xs font-semibold fk-bg-primary-light fk-text-primary mb-1.5">
-        <%= t('hero.pickup_badge') %>
-      </span>
-      <h1 class="fk-font-display text-2xl sm:text-3xl font-extrabold" style="color: var(--fk-heading);"><%= t('nav.menu') %></h1>
-    </div>
+<input type="hidden" id="branchSelect" value="<%= selectedBranchId || '' %>" />
 
-    <div class="flex flex-col sm:flex-row gap-2.5 sm:items-center">
-      <input type="hidden" id="branchSelect" value="<%= selectedBranchId || '' %>" />
-      <input id="menuSearch" type="search" placeholder="Search dishes..." class="fk-input sm:w-56" />
+<!-- 1. Compact Search & Quick Filter Bar (No giant hero on Menu Page) -->
+<div class="border-b py-3.5" style="background: var(--sf-bg-card); border-color: var(--sf-border-card);">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="relative flex-1 min-w-[210px]">
+      <span class="material-symbols-outlined text-lg absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--sf-text-muted);">search</span>
+      <input id="menuSearch" type="search" placeholder="Search dishes..." class="w-full pl-10 pr-4 py-2.5 text-sm border rounded-xl focus:outline-none" style="background: var(--sf-bg-page); border-color: var(--sf-border-card); color: var(--sf-text-heading);" />
+    </div>
+    <div id="menuFilterChips" class="flex items-center gap-1.5 flex-wrap">
+      <button type="button" data-diet-filter="all" class="px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer">All</button>
+      <button type="button" data-diet-filter="veg" class="px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer">Veg Only</button>
+      <button type="button" data-diet-filter="popular" class="px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer">Popular</button>
     </div>
   </div>
+</div>
 
-  <!-- Category Pills -->
-  <div id="categoryPills" class="flex gap-2 overflow-x-auto pb-3 mb-6"></div>
-
-  <!-- Menu Items Grid -->
-  <div id="menuGrid" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-    <p class="text-sm" style="color: var(--fk-paragraph);"><%= t('common.loading') %></p>
-  </div>
-</main>
-
-<!-- Floating Pickup Cart Bar -->
-<div id="cartBar" class="fixed bottom-20 md:bottom-5 inset-x-4 max-w-md mx-auto hidden z-40">
-  <button id="openCartBtn" class="w-full rounded-full fk-bg-primary text-white font-bold px-6 py-3.5 shadow-xl flex items-center justify-between transition">
-    <span>🛍 <span id="cartCount">0</span> item(s) · View Cart</span>
-    <span id="cartTotal">$0.00</span>
+<!-- 2. Mobile Pinned Category Bar (NEVER scrolls away — zero sideways scrolling!) -->
+<div class="lg:hidden sf-mob-cat-sticky px-4 py-2.5">
+  <button type="button" id="sfMobCatTrigger" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm font-bold cursor-pointer" style="background: var(--sf-bg-card); border-color: var(--sf-border-card); color: var(--sf-text-heading);">
+    <span id="sfMobCatLabel" class="truncate">All Categories</span>
+    <span class="shrink-0 ml-2 text-xs font-bold" style="color: var(--sf-color-primary);">Categories &#9662;</span>
   </button>
 </div>
 
-<!-- Shared Item Detail & Customization Modal -->
-<%- include('../partials/item-modal') %>
+<!-- 3. Main Menu Shell: Desktop Sticky Left Category Rail + High-Volume 2-Col Dish Grid -->
+<main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 lg:py-7 w-full pb-28 lg:pb-14">
+  <div class="grid grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)] gap-7 items-start">
+    <!-- Desktop Sticky Category Sidebar -->
+    <aside class="hidden lg:block sf-cat-sidebar p-3.5">
+      <div class="text-[11px] font-bold uppercase tracking-widest px-3 pt-1 pb-2.5" style="color: var(--sf-text-muted);">Menu Categories</div>
+      <div id="desktopCategoryRail" class="space-y-0.5">
+        <div class="text-xs px-3 py-2" style="color: var(--sf-text-muted);">Loading...</div>
+      </div>
+    </aside>
 
-<!-- Cart Drawer Modal -->
-<div id="cartModal" class="fixed inset-0 bg-black/65 backdrop-blur-sm hidden items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-  <div class="rounded-t-3xl sm:rounded-3xl shadow-2xl p-6 w-full max-w-md max-h-[85vh] overflow-y-auto space-y-4 border" style="background: var(--fk-surface); border-color: var(--fk-border); color: var(--fk-heading);">
-    <div class="flex items-center justify-between">
-      <h2 class="fk-font-display text-xl font-bold" style="color: var(--fk-heading);">Your Pickup Cart</h2>
-      <button id="closeCartBtn" class="w-8 h-8 rounded-full text-xl leading-none flex items-center justify-center border" style="background: var(--fk-bg); border-color: var(--fk-border); color: var(--fk-paragraph);">&times;</button>
+    <!-- Right Dish Grid -->
+    <div class="min-w-0">
+      <div class="flex items-baseline justify-between gap-3 mb-4">
+        <h1 id="activeCategoryHeading" class="sf-serif text-2xl sm:text-3xl font-bold" style="color: var(--sf-text-heading);"><%= t('nav.menu') %></h1>
+        <span id="activeCategoryCount" class="text-xs sm:text-sm font-semibold" style="color: var(--sf-text-muted);"></span>
+      </div>
+      <div id="menuGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <p class="text-sm" style="color: var(--sf-text-muted);"><%= t('common.loading') %></p>
+      </div>
     </div>
-    <div id="cartItemsList" class="space-y-3"></div>
-    <div class="border-t pt-3 flex items-center justify-between text-base font-bold" style="border-color: var(--fk-border); color: var(--fk-heading);">
-      <span>Subtotal</span>
-      <span id="cartDrawerTotal" class="fk-text-primary">$0.00</span>
+  </div>
+</main>
+
+<!-- Mobile 2-Column Category Sheet Overlay -->
+<div id="sfCatSheetOverlay" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+  <div class="w-full max-w-md max-h-[82vh] overflow-y-auto rounded-2xl p-5 shadow-2xl border" style="background: var(--sf-bg-card); border-color: var(--sf-border-card); color: var(--sf-text-heading);">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <h2 class="text-lg font-bold" style="color: var(--sf-text-heading);">Jump to Category</h2>
+        <p class="text-xs" style="color: var(--sf-text-muted);">Tap any category to jump right in</p>
+      </div>
+      <button type="button" id="sfCloseCatSheet" class="w-8 h-8 rounded-full text-xl leading-none flex items-center justify-center border" style="background: var(--sf-bg-page); border-color: var(--sf-border-card); color: var(--sf-text-body);">&times;</button>
     </div>
-    <div class="flex gap-2">
-      <button id="clearCartBtn" class="fk-btn-outline text-sm">Clear</button>
-      <a href="/checkout" class="flex-1 fk-btn-primary text-sm">Proceed to Checkout</a>
-    </div>
+    <div id="sfCatSheetGrid" class="grid grid-cols-2 gap-2.5"></div>
   </div>
 </div>
 
+<!-- Shared Item Detail & Customization Modal + Slide-Over Pickup Bag -->
+<%- include('../partials/item-modal') %>
+<%- include('../partials/bag-drawer') %>
+
 <script>
   window.FOODAPP_LANG = <%- JSON.stringify(lang) %>;
+  window.FOODAPP_SHOW_CAT_ICONS = <%- JSON.stringify(site?.sf_show_category_icons === '1') %>;
 </script>
 <script src="/js/food-icons.js"></script>
 <script src="/js/item-modal.js"></script>
