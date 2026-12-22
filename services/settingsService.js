@@ -223,6 +223,9 @@ const DEFAULTS = {
   customer_sms_updates: '1',
   admin_global_alarm_enabled: '1',
   alarm_allow_silence: '1',
+  wifi_drop_alarm_enabled: '1',
+  wifi_drop_allow_silence: '1',
+  wifi_drop_silence_seconds: '60',
   // Customer Order Status Tracker Visibility
   status_show_pending: '1',
   status_show_accepted: '1',
@@ -334,6 +337,10 @@ async function saveSiteSettings(input = {}) {
     if (k === 'escalation_sms_seconds' || k === 'escalation_voice_seconds') {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 0 ? String(Math.min(3600, n)) : '0';
+    }
+    if (k === 'wifi_drop_silence_seconds') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 5 ? String(Math.min(3600, n)) : '60';
     }
     if (k === 'tip_presets') {
       const nums = [...new Set(val.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0 && n <= 100))];

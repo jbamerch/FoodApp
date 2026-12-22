@@ -113,6 +113,35 @@
     }
   }
 
+  function playWifiDropBeep() {
+    const ctx = getAudioCtx();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state === 'running') {
+      try {
+        const now = ctx.currentTime;
+        // Distinct urgent alternating low-high siren for Wi-Fi / connection drop
+        const tones = [[520, 0], [390, 0.22], [520, 0.44]];
+        tones.forEach(([freq, delay]) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, now + delay);
+          gain.gain.setValueAtTime(0.28, now + delay);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.19);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + delay);
+          osc.stop(now + delay + 0.2);
+        });
+        return;
+      } catch {}
+    }
+    const el = getFallbackAudio();
+    if (el) {
+      try { el.currentTime = 0; el.play().catch(() => {}); } catch {}
+    }
+  }
+
   // Silently unlock audio on the very first interaction anywhere on any admin screen
   ['pointerdown', 'click', 'touchstart', 'keydown'].forEach((evt) => {
     document.addEventListener(evt, () => {
@@ -126,6 +155,7 @@
   window.FoodAppAdminAlarm = {
     ensureAudioUnlocked,
     playBeep,
+    playWifiDropBeep,
     isUnlocked: () => Boolean(audioCtx && audioCtx.state === 'running'),
     snooze: (ms = 15000) => { snoozeUntil = Date.now() + ms; },
   };

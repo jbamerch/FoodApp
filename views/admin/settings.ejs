@@ -432,6 +432,22 @@
             <input type="checkbox" name="alarm_allow_silence" checked />
             Show "Silence 15s" button on incoming order alarm (uncheck to require Accept/Reject to stop alarm)
           </label>
+          <div class="border-t border-borderline pt-2.5 mt-2 space-y-2">
+            <label class="flex items-center gap-2 text-sm text-heading">
+              <input type="checkbox" name="wifi_drop_alarm_enabled" checked />
+              Ring repeating alarm on Order Receiver when Wi-Fi / connection drops
+            </label>
+            <div class="flex flex-wrap items-center gap-4">
+              <label class="flex items-center gap-2 text-sm text-heading">
+                <input type="checkbox" name="wifi_drop_allow_silence" checked />
+                Show Silence button on Wi-Fi Drop alarm
+              </label>
+              <label class="flex items-center gap-2 text-xs text-paragraph">
+                Silence duration (seconds):
+                <input name="wifi_drop_silence_seconds" type="number" min="5" max="3600" value="60" class="fk-input w-24 py-1.5" />
+              </label>
+            </div>
+          </div>
         </div>
         <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
           <div class="text-xs font-bold uppercase tracking-wider text-heading">Customer Order Tracker — Visible Status Steps</div>
@@ -692,6 +708,7 @@
     'sf_home_show_categories', 'sf_home_show_featured', 'sf_home_show_location',
     'footer_show_newsletter', 'require_phone_verify_on_signup', 'require_phone_verify_for_cash',
     'menu_show_images', 'commitment_enabled', 'customer_sms_updates', 'admin_global_alarm_enabled', 'alarm_allow_silence',
+    'wifi_drop_alarm_enabled', 'wifi_drop_allow_silence',
     'status_show_pending', 'status_show_accepted', 'status_show_preparing', 'status_show_ready', 'status_show_completed',
     'tip_enabled', 'loyalty_enabled', 'z_report_enabled',
     'stripe_connect_enabled', 'platform_keep_tips',
@@ -707,7 +724,7 @@
     'commitment_box2_icon', 'commitment_box2_title', 'commitment_box2_desc',
     'commitment_box3_icon', 'commitment_box3_title', 'commitment_box3_desc',
     'commitment_box4_icon', 'commitment_box4_title', 'commitment_box4_desc',
-    'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds',
+    'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds', 'wifi_drop_silence_seconds',
     'tip_presets', 'loyalty_points_per_dollar', 'loyalty_redeem_points_unit', 'loyalty_redeem_dollar_value',
     'z_report_hour',
     'stripe_connect_account_id', 'stripe_currency', 'platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis',
