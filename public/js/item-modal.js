@@ -6,6 +6,7 @@
     item: null,
     qty: 1,
     branchId: '',
+    editIndex: null,
     onAdded: null,
   };
 
@@ -73,10 +74,16 @@
   function open(item, options = {}) {
     if (!item) return;
     const cfg = getConfig();
+    const existing = options.existingEntry || null;
+    const isEdit = Number.isInteger(options.editIndex) && options.editIndex >= 0;
     state.item = item;
-    state.qty = 1;
-    state.branchId = options.branchId || '';
+    state.qty = isEdit && existing && Number(existing.qty) > 0 ? Number(existing.qty) : 1;
+    state.branchId = options.branchId || existing?.branch_id || '';
+    state.editIndex = isEdit ? options.editIndex : null;
     state.onAdded = typeof options.onAdded === 'function' ? options.onAdded : null;
+
+    const actionLbl = document.getElementById('modalActionLabel');
+    if (actionLbl) actionLbl.textContent = isEdit ? 'Update Item' : 'Add to Cart';
 
     // Show photo header ONLY when dish has a real uploaded photo (no generic placeholder icons)
     const imgWrap = document.getElementById('modalImgWrap');
@@ -100,8 +107,20 @@
     document.getElementById('modalBadge').innerHTML = dietaryBadge(item.dietary_type);
     document.getElementById('modalBasePrice').textContent = fmt(item.price);
     document.getElementById('modalDesc').textContent = item.description || '';
-    document.getElementById('modalQty').textContent = '1';
-    document.getElementById('modalNotes').value = '';
+    document.getElementById('modalQty').textContent = String(state.qty);
+    document.getElementById('modalNotes').value = isEdit && existing?.notes ? String(existing.notes) : '';
+
+    const preselectedVarIds = new Set(
+      (isEdit && existing
+        ? (Array.isArray(existing.variation_ids) && existing.variation_ids.length
+            ? existing.variation_ids
+            : (existing.variation_id ? [existing.variation_id] : []))
+        : []
+      ).map(Number)
+    );
+    const preselectedExtraIds = new Set(
+      (isEdit && existing && Array.isArray(existing.extra_ids) ? existing.extra_ids : []).map(Number)
+    );
 
     // Variations grouped by attribute (each group uses its own display_style: radio or dropdown)
     const varWrap = document.getElementById('modalVariations');
@@ -130,10 +149,12 @@
       varList.innerHTML = groups.map((group, gIdx) => {
         const gName = group.name;
         const list = group.items;
+        const groupHasPreselect = list.some((v) => preselectedVarIds.has(Number(v.id)));
         if (group.style === 'dropdown') {
           const opts = list.map((v, idx) => {
             const extra = Number(v.price) > 0 ? ` (+${fmt(v.price)})` : '';
-            return `<option value="${v.id}" data-name="${v.name}" data-price="${v.price}" ${idx === 0 ? 'selected' : ''}>${v.name}${extra}</option>`;
+            const sel = groupHasPreselect ? preselectedVarIds.has(Number(v.id)) : idx === 0;
+            return `<option value="${v.id}" data-name="${v.name}" data-price="${v.price}" ${sel ? 'selected' : ''}>${v.name}${extra}</option>`;
           }).join('');
           return `
             <div>
@@ -141,14 +162,17 @@
               <select data-var-group="${gIdx}" class="fk-input">${opts}</select>
             </div>`;
         }
-        const radios = list.map((v, idx) => `
+        const radios = list.map((v, idx) => {
+          const chk = groupHasPreselect ? preselectedVarIds.has(Number(v.id)) : idx === 0;
+          return `
           <label class="flex items-center justify-between text-sm rounded-xl px-3.5 py-2.5 border cursor-pointer" style="background: var(--fk-bg); border-color: var(--fk-border); color: var(--fk-heading);">
             <span class="flex items-center gap-2">
-              <input type="radio" data-var-radio="1" name="modal_var_${gIdx}" value="${v.id}" data-name="${v.name}" data-price="${v.price}" ${idx === 0 ? 'checked' : ''} style="accent-color: var(--fk-primary);" />
+              <input type="radio" data-var-radio="1" name="modal_var_${gIdx}" value="${v.id}" data-name="${v.name}" data-price="${v.price}" ${chk ? 'checked' : ''} style="accent-color: var(--fk-primary);" />
               <span>${v.name}</span>
             </span>
             <span class="fk-text-primary font-semibold text-xs">${Number(v.price) > 0 ? '+' + fmt(v.price) : 'Included'}</span>
-          </label>`).join('');
+          </label>`;
+        }).join('');
         return `
           <div class="space-y-1.5">
             <div class="text-xs font-bold uppercase tracking-wider" style="color: var(--fk-heading);">${gName}</div>
@@ -169,7 +193,7 @@
       extList.innerHTML = extras.map((e) => `
         <label class="flex items-center justify-between text-sm rounded-xl px-3.5 py-2.5 border cursor-pointer" style="background: var(--fk-bg); border-color: var(--fk-border); color: var(--fk-heading);">
           <span class="flex items-center gap-2">
-            <input type="checkbox" name="modal_extra" value="${e.id}" data-name="${e.name}" data-price="${e.price}" style="accent-color: var(--fk-primary);" />
+            <input type="checkbox" name="modal_extra" value="${e.id}" data-name="${e.name}" data-price="${e.price}" ${preselectedExtraIds.has(Number(e.id)) ? 'checked' : ''} style="accent-color: var(--fk-primary);" />
             <span>${e.name}</span>
           </span>
           <span class="fk-text-primary font-semibold text-xs">+${fmt(e.price)}</span>
@@ -209,7 +233,7 @@
     const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
     const lineTotal = calcTotal();
 
-    cart.push({
+    const entry = {
       branch_id: state.branchId,
       item_id: state.item.id,
       name: state.item.name,
@@ -221,7 +245,14 @@
       extras: checkedExtras.map((x) => x.dataset.name),
       notes: document.getElementById('modalNotes').value.trim(),
       lineTotal,
-    });
+    };
+
+    const wasEdit = Number.isInteger(state.editIndex) && state.editIndex >= 0 && state.editIndex < cart.length;
+    if (wasEdit) {
+      cart[state.editIndex] = entry;
+    } else {
+      cart.push(entry);
+    }
 
     localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
     if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
@@ -232,7 +263,7 @@
     const itemName = state.item.name;
     close();
     if (state.onAdded) state.onAdded(cart);
-    else showToast(`Added ${state.qty}× ${itemName} to cart!`);
+    else showToast(wasEdit ? `Updated ${itemName}` : `Added ${state.qty}× ${itemName} to cart!`);
   });
 
   window.FoodAppItemModal = { open, close, dietaryBadge };

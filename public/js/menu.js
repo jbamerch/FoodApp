@@ -276,6 +276,7 @@
     const data = await (await fetch(url)).json();
     state.categories = data.categories || [];
     state.items = data.items || [];
+    window.FOODAPP_MENU_ITEMS = state.items;
 
     if (!state.categoryId || (state.categoryId !== 'all' && !state.categories.some((c) => String(c.id) === String(state.categoryId)))) {
       state.categoryId = state.categories.length ? String(state.categories[0].id) : 'all';
