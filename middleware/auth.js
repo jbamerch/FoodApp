@@ -34,7 +34,17 @@ async function loadUserWithPermissions(userId) {
   return user;
 }
 
-async function optionalAuth(req, _res, next) {
+function userHasPermission(user, perm) {
+  if (!user) return false;
+  if (user.role_name === 'admin') return true;
+  const list = Array.isArray(user.permissions) ? user.permissions : [];
+  if (Array.isArray(perm)) {
+    return perm.some((p) => list.includes(p));
+  }
+  return list.includes(perm);
+}
+
+async function optionalAuth(req, res, next) {
   try {
     const token = extractToken(req);
     if (token) {
@@ -44,6 +54,7 @@ async function optionalAuth(req, _res, next) {
   } catch {
     req.user = null;
   }
+  res.locals.can = (perm) => userHasPermission(req.user, perm);
   next();
 }
 
@@ -63,6 +74,7 @@ async function requireAuth(req, res, next) {
         : res.redirect('/login');
     }
     req.user = user;
+    res.locals.can = (perm) => userHasPermission(req.user, perm);
     next();
   } catch {
     return isApiRequest(req)
@@ -78,11 +90,12 @@ function requirePermission(permission) {
         ? res.status(401).json({ error: 'Authentication required' })
         : res.redirect('/login');
     }
-    if (req.user.role_name === 'admin' || req.user.permissions.includes(permission)) {
+    if (userHasPermission(req.user, permission)) {
       return next();
     }
+    const label = Array.isArray(permission) ? permission.join(' or ') : permission;
     return isApiRequest(req)
-      ? res.status(403).json({ error: `Missing permission: ${permission}` })
+      ? res.status(403).json({ error: `Missing permission: ${label}` })
       : res.status(403).render('pages/error', { status: 403, message: 'Access denied' });
   };
 }
@@ -91,4 +104,4 @@ function isApiRequest(req) {
   return req.originalUrl.startsWith('/api/') || req.accepts(['html', 'json']) === 'json';
 }
 
-module.exports = { optionalAuth, requireAuth, requirePermission, extractToken };
+module.exports = { optionalAuth, requireAuth, requirePermission, userHasPermission, extractToken };

@@ -26,17 +26,19 @@
     </div>
   </div>
 
-  <!-- 4 Clean KPI Cards (Saffron & Slate) -->
+  <!-- 4 Clean KPI Cards (Total Revenue gated by dashboard.revenue component permission) -->
   <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-    <div class="fk-card p-5 flex items-center gap-4">
-      <span class="w-12 h-12 rounded-2xl fk-bg-primary-light fk-text-primary flex items-center justify-center shrink-0">
-        <span class="material-symbols-outlined text-2xl">payments</span>
-      </span>
-      <div class="min-w-0">
-        <div class="text-xs text-paragraph font-semibold">Total Revenue</div>
-        <div class="admin-serif text-2xl font-bold text-heading mt-0.5" id="statRevenue">--</div>
+    <% if (can('dashboard.revenue')) { %>
+      <div class="fk-card p-5 flex items-center gap-4">
+        <span class="w-12 h-12 rounded-2xl fk-bg-primary-light fk-text-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-2xl">payments</span>
+        </span>
+        <div class="min-w-0">
+          <div class="text-xs text-paragraph font-semibold">Total Revenue</div>
+          <div class="admin-serif text-2xl font-bold text-heading mt-0.5" id="statRevenue">--</div>
+        </div>
       </div>
-    </div>
+    <% } %>
 
     <div class="fk-card p-5 flex items-center gap-4">
       <span class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
@@ -147,7 +149,8 @@
     .then((r) => r.json())
     .then((d) => {
       if (d.orders_count !== undefined) document.getElementById('statOrders').textContent = d.orders_count;
-      if (d.revenue !== undefined) document.getElementById('statRevenue').textContent = '$' + Number(d.revenue).toFixed(2);
+      const revEl = document.getElementById('statRevenue');
+      if (revEl && d.revenue !== undefined) revEl.textContent = '$' + Number(d.revenue).toFixed(2);
       if (d.active_branches !== undefined) document.getElementById('statBranches').textContent = d.active_branches;
       if (d.active_items !== undefined) document.getElementById('statItems').textContent = d.active_items;
     })

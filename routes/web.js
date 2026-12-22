@@ -154,9 +154,24 @@ router.get('/login', (req, res) => {
   res.render('auth/login', { pageTitle: res.locals.t('auth.login_title') });
 });
 
-// --- Admin & Restaurant Operations Portal (Default-Deny) ---
-router.get('/admin', requireAuth, requirePermission('dashboard.view'), async (_req, res, next) => {
+// --- Admin & Restaurant Operations Portal (Default-Deny + Smart Landing) ---
+router.get('/admin', requireAuth, async (req, res, next) => {
   try {
+    if (!res.locals.can('dashboard.view')) {
+      const landingRoutes = [
+        [['tablet.use', 'kds.use'], '/admin/tablet'],
+        ['orders.view', '/admin/orders'],
+        ['pos.use', '/admin/pos'],
+        ['kds.use', '/admin/kds'],
+        ['menu.manage', '/admin/menu'],
+        ['reports.view', '/admin/reports'],
+        [['settings.manage', 'settings.branding', 'settings.payments', 'settings.alerts'], '/admin/settings'],
+      ];
+      for (const [perm, dest] of landingRoutes) {
+        if (res.locals.can(perm)) return res.redirect(dest);
+      }
+      return res.status(403).render('pages/error', { status: 403, message: 'Access denied' });
+    }
     const [branches] = await db.query('SELECT id, name, slug, pickup_enabled, is_active FROM branches ORDER BY is_main DESC, id ASC');
     res.render('admin/dashboard', { pageTitle: res.locals.t('admin.dashboard'), branches, activeNav: 'dashboard' });
   } catch (err) {
@@ -181,7 +196,7 @@ router.get('/admin/kds', requireAuth, requirePermission('kds.use'), (_req, res) 
   res.render('admin/kds', { pageTitle: 'Kitchen Display (KDS)', activeNav: 'kds' });
 });
 
-router.get('/admin/tablet', requireAuth, requirePermission('kds.use'), async (_req, res, next) => {
+router.get('/admin/tablet', requireAuth, requirePermission(['tablet.use', 'kds.use']), async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/tablet', { pageTitle: 'Order Receiver (Tablet)', activeNav: 'tablet', branches });
@@ -190,7 +205,7 @@ router.get('/admin/tablet', requireAuth, requirePermission('kds.use'), async (_r
   }
 });
 
-router.get('/admin/printers', requireAuth, requirePermission('settings.manage'), async (_req, res, next) => {
+router.get('/admin/printers', requireAuth, requirePermission(['printers.manage', 'settings.manage']), async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/printers', { pageTitle: 'Kitchen Printers', activeNav: 'printers', branches });
@@ -249,7 +264,7 @@ router.get('/admin/coupons', requireAuth, requirePermission('coupons.manage'), (
   res.render('admin/coupons', { pageTitle: 'Coupons', activeNav: 'coupons' });
 });
 
-router.get('/admin/staff', requireAuth, requirePermission('staff.manage'), async (_req, res, next) => {
+router.get('/admin/staff', requireAuth, requirePermission(['staff.manage', 'roles.manage']), async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/staff', { pageTitle: 'Staff & Users', activeNav: 'staff', branches });
@@ -271,7 +286,7 @@ router.get('/admin/extras', requireAuth, requirePermission('settings.manage'), a
   }
 });
 
-router.get('/admin/settings', requireAuth, requirePermission('settings.manage'), (_req, res) => {
+router.get('/admin/settings', requireAuth, requirePermission(['settings.manage', 'settings.branding', 'settings.payments', 'settings.alerts', 'pages.manage']), (_req, res) => {
   res.render('admin/settings', { pageTitle: 'Settings', activeNav: 'settings' });
 });
 

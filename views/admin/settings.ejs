@@ -8,17 +8,19 @@
     <p class="text-sm text-paragraph mt-1">Organize your storefront layout, header/footer, homepage boxes, anti-spam rules, payments, and CMS pages.</p>
   </div>
 
-  <!-- Horizontal Tab Navigation -->
+  <!-- Horizontal Tab Navigation (Component-level gated per role) -->
   <nav id="settingsTabs" class="flex gap-2 overflow-x-auto whitespace-nowrap pb-1 border-b border-borderline">
-    <% const settingsTabList = [
-      { key: 'branding', label: '🎨 Branding & Layout' },
-      { key: 'header-footer', label: '🧭 Header & Footer' },
-      { key: 'homepage', label: '✨ Homepage & Menu' },
-      { key: 'security', label: '🛡️ Cash & Anti-Spam' },
-      { key: 'alerts', label: '🔔 Alerts, Tips & Loyalty' },
-      { key: 'payments', label: '💳 Payments & Taxes' },
-      { key: 'pages', label: '📄 CMS Pages' },
-    ]; %>
+    <% const allSettingsTabs = [
+      { key: 'branding', label: '🎨 Branding & Colors', perm: ['settings.manage', 'settings.branding'] },
+      { key: 'header-footer', label: '🧭 Header & Footer', perm: ['settings.manage', 'settings.branding'] },
+      { key: 'homepage', label: '✨ Homepage & Menu', perm: ['settings.manage', 'settings.branding'] },
+      { key: 'security', label: '🛡️ Cash & Anti-Spam', perm: ['settings.manage', 'settings.payments'] },
+      { key: 'alerts', label: '🔔 Alerts, Tips & Loyalty', perm: ['settings.manage', 'settings.alerts'] },
+      { key: 'payments', label: '💳 Payments & Taxes', perm: ['settings.manage', 'settings.payments'] },
+      { key: 'pages', label: '📄 CMS Pages', perm: ['settings.manage', 'pages.manage'] },
+    ];
+    const settingsTabList = allSettingsTabs.filter((tab) => typeof can !== 'function' || can(tab.perm));
+    %>
     <% settingsTabList.forEach(function(tab) { %>
       <button type="button" data-tab-btn="<%= tab.key %>" onclick="switchSettingsTab('<%= tab.key %>')"
         class="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-borderline bg-white text-paragraph transition hover:border-primary">

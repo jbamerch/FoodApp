@@ -431,11 +431,125 @@ router.delete('/coupons/:id', requirePermission('coupons.manage'), async (req, r
   }
 });
 
-// --- Users & Roles ---
-router.get('/roles', requirePermission('staff.manage'), async (_req, res, next) => {
+// --- Users & Roles (Custom Roles & Granular Permissions CRUD) ---
+router.get('/roles', requirePermission(['staff.manage', 'roles.manage']), async (_req, res, next) => {
   try {
-    const [roles] = await db.query('SELECT id, name, label FROM roles ORDER BY id ASC');
-    res.json({ roles });
+    const { PERMISSION_CATALOG } = require('../config/permissions');
+    const [roles] = await db.query(
+      `SELECT r.id, r.name, r.label, COUNT(DISTINCT u.id) AS user_count
+       FROM roles r
+       LEFT JOIN users u ON u.role_id = r.id
+       GROUP BY r.id
+       ORDER BY r.id ASC`
+    );
+    const [rpRows] = await db.query(
+      `SELECT rp.role_id, p.name AS perm_name
+       FROM role_permissions rp
+       JOIN permissions p ON p.id = rp.permission_id`
+    );
+    const permMap = new Map();
+    for (const row of rpRows) {
+      if (!permMap.has(row.role_id)) permMap.set(row.role_id, []);
+      permMap.get(row.role_id).push(row.perm_name);
+    }
+    const enriched = roles.map((r) => ({
+      ...r,
+      user_count: Number(r.user_count || 0),
+      permissions: permMap.get(r.id) || [],
+    }));
+    res.json({ roles: enriched, catalog: PERMISSION_CATALOG });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/roles', requirePermission(['roles.manage', 'staff.manage']), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const { PERMISSIONS } = require('../config/permissions');
+    const label = String(req.body.label || '').trim();
+    if (!label) return res.status(400).json({ error: 'Role name is required' });
+    const slug = String(req.body.name || label)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 48);
+    if (!slug) return res.status(400).json({ error: 'Invalid role name' });
+
+    const allowedSet = new Set(PERMISSIONS);
+    const wantedPerms = [...new Set((Array.isArray(req.body.permissions) ? req.body.permissions : []).filter((p) => allowedSet.has(p)))];
+
+    await conn.beginTransaction();
+    const [r] = await conn.query('INSERT INTO roles (name, label) VALUES (?, ?)', [slug, label]);
+    const roleId = r.insertId;
+    for (const pName of wantedPerms) {
+      await conn.query('INSERT IGNORE INTO permissions (name) VALUES (?)', [pName]);
+      const [[pRow]] = await conn.query('SELECT id FROM permissions WHERE name = ? LIMIT 1', [pName]);
+      if (pRow) {
+        await conn.query('INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)', [roleId, pRow.id]);
+      }
+    }
+    await conn.commit();
+    res.status(201).json({ id: roleId, name: slug, label, permissions: wantedPerms });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'A role with this name already exists' });
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.put('/roles/:id', requirePermission(['roles.manage', 'staff.manage']), async (req, res, next) => {
+  const conn = await db.getConnection();
+  try {
+    const { PERMISSIONS } = require('../config/permissions');
+    const id = Number(req.params.id);
+    const [[role]] = await conn.query('SELECT * FROM roles WHERE id = ? LIMIT 1', [id]);
+    if (!role) return res.status(404).json({ error: 'Role not found' });
+    if (role.name === 'admin') {
+      return res.status(400).json({ error: 'Super Admin role always keeps full access and cannot be restricted.' });
+    }
+
+    const label = String(req.body.label || role.label).trim();
+    const allowedSet = new Set(PERMISSIONS);
+    const wantedPerms = [...new Set((Array.isArray(req.body.permissions) ? req.body.permissions : []).filter((p) => allowedSet.has(p)))];
+
+    await conn.beginTransaction();
+    if (label) await conn.query('UPDATE roles SET label = ? WHERE id = ?', [label, id]);
+    await conn.query('DELETE FROM role_permissions WHERE role_id = ?', [id]);
+    for (const pName of wantedPerms) {
+      await conn.query('INSERT IGNORE INTO permissions (name) VALUES (?)', [pName]);
+      const [[pRow]] = await conn.query('SELECT id FROM permissions WHERE name = ? LIMIT 1', [pName]);
+      if (pRow) {
+        await conn.query('INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)', [id, pRow.id]);
+      }
+    }
+    await conn.commit();
+    res.json({ ok: true, id, label, permissions: wantedPerms });
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    next(err);
+  } finally {
+    conn.release();
+  }
+});
+
+router.delete('/roles/:id', requirePermission(['roles.manage', 'staff.manage']), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[role]] = await db.query('SELECT * FROM roles WHERE id = ? LIMIT 1', [id]);
+    if (!role) return res.status(404).json({ error: 'Role not found' });
+    if (['admin', 'customer'].includes(role.name)) {
+      return res.status(400).json({ error: 'System roles (Admin / Customer) cannot be deleted.' });
+    }
+    const [[cnt]] = await db.query('SELECT COUNT(*) AS c FROM users WHERE role_id = ?', [id]);
+    if (Number(cnt?.c || 0) > 0) {
+      return res.status(400).json({ error: `Cannot delete role while ${cnt.c} user(s) are assigned to it. Reassign those users first.` });
+    }
+    await db.query('DELETE FROM role_permissions WHERE role_id = ?', [id]);
+    await db.query('DELETE FROM roles WHERE id = ?', [id]);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
@@ -444,7 +558,7 @@ router.get('/roles', requirePermission('staff.manage'), async (_req, res, next) 
 router.get('/users', requirePermission('staff.manage'), async (_req, res, next) => {
   try {
     const [users] = await db.query(
-      `SELECT u.id, u.name, u.email, u.phone, u.phone_verified_at, u.balance, u.cash_blocked, u.no_show_count,
+      `SELECT u.id, u.role_id, u.name, u.email, u.phone, u.phone_verified_at, u.balance, u.cash_blocked, u.no_show_count,
               u.branch_id, u.is_active, u.created_at,
               r.name AS role_name, r.label AS role_label, b.name AS branch_name
        FROM users u
@@ -453,6 +567,41 @@ router.get('/users', requirePermission('staff.manage'), async (_req, res, next) 
        ORDER BY u.id DESC LIMIT 200`
     );
     res.json({ users });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/users/:id', requirePermission('staff.manage'), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[existing]] = await db.query('SELECT id, role_id FROM users WHERE id = ? LIMIT 1', [id]);
+    if (!existing) return res.status(404).json({ error: 'User not found' });
+
+    const sets = [];
+    const params = [];
+    if (req.body.role_id !== undefined && Number(req.body.role_id) > 0) {
+      sets.push('role_id = ?');
+      params.push(Number(req.body.role_id));
+    }
+    if (req.body.branch_id !== undefined) {
+      sets.push('branch_id = ?');
+      params.push(req.body.branch_id ? Number(req.body.branch_id) : null);
+    }
+    if (req.body.is_active !== undefined) {
+      sets.push('is_active = ?');
+      params.push(req.body.is_active ? 1 : 0);
+    }
+    if (req.body.password && String(req.body.password).length >= 8) {
+      const hash = await bcrypt.hash(String(req.body.password), 12);
+      sets.push('password_hash = ?');
+      params.push(hash);
+    }
+    if (!sets.length) return res.status(400).json({ error: 'No changes provided' });
+
+    params.push(id);
+    await db.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, params);
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }
