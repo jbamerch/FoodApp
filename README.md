@@ -28,13 +28,14 @@ Multi-branch, multi-language restaurant pickup ordering & operations platform bu
 ## Build & Deploy (Linux Build Server → Unraid)
 ```bash
 # On Linux build server
+cd /path/to/FoodApp
 git pull
 docker build -t bindujohal/foodapp:test .
 docker push bindujohal/foodapp:test
 
-# On Unraid (with .env set)
+# On Unraid (Docker Compose Manager → Update Stack, or CLI below)
 docker compose -f Unraid_compose.yml pull
 docker compose -f Unraid_compose.yml up -d
 ```
 
-See `docs/` for the legacy FoodKing v3.5 audit report, full feature spec, database schema notes, and architecture plan.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full deployment process, environment variables, health checks, multi-restaurant setup, and troubleshooting. See `docs/` for the legacy FoodKing v3.5 audit report, full feature spec, database schema notes, and architecture plan.
