@@ -501,15 +501,16 @@
               <div class="text-[11px] text-paragraph">Lets staff temporarily mute the offline buzzer while fixing Wi-Fi.</div>
             </div>
           </label>
-          <div class="grid grid-cols-2 gap-2.5">
-            <div class="rounded-xl bg-white border border-borderline p-3">
-              <label class="block text-[11px] font-bold text-heading mb-1">Silence Duration (sec)</label>
-              <input name="wifi_drop_silence_seconds" type="number" min="5" max="3600" value="60" class="fk-input py-1.5 text-sm" />
+          <div class="grid sm:grid-cols-2 gap-3">
+            <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-1.5">
+              <label class="block text-xs font-bold text-heading">Alarm Snooze Duration (sec)</label>
+              <input name="wifi_drop_silence_seconds" type="number" min="5" max="3600" value="60" class="fk-input py-2 text-sm" />
+              <div class="text-[11px] text-paragraph">How long the alarm stays muted after tapping Silence.</div>
             </div>
-            <div class="rounded-xl bg-white border border-borderline p-3">
-              <label class="block text-[11px] font-bold text-heading mb-1">Wait Before Alarm (sec)</label>
-              <input name="wifi_drop_grace_seconds" type="number" min="0" max="600" value="0" class="fk-input py-1.5 text-sm" />
-              <div class="text-[10px] text-paragraph mt-0.5">0 = instant; e.g. 15s for patchy Wi-Fi</div>
+            <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-1.5">
+              <label class="block text-xs font-bold text-heading">Wait to Reconnect Before Alarm (sec)</label>
+              <input name="wifi_drop_grace_seconds" type="number" min="0" max="600" value="0" class="fk-input py-2 text-sm" />
+              <div class="text-[11px] text-paragraph">0 = instant; e.g. 15s ignores brief patchy Wi-Fi drops.</div>
             </div>
           </div>
         </div>
@@ -524,41 +525,41 @@
             <p class="text-[11px] text-paragraph">Notify the manager if an order sits unaccepted, and keep customers updated by text.</p>
           </div>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Manager Alert Phone</label>
+        <div class="grid gap-3.5 sm:grid-cols-2">
+          <div class="space-y-1">
+            <label class="block text-xs font-bold text-heading">Manager Alert Phone</label>
             <input name="owner_alert_phone" placeholder="+14165551234" class="fk-input" />
+            <p class="text-[11px] text-paragraph">Receives urgent SMS &amp; voice alerts for unaccepted orders.</p>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Manager Alert Email</label>
+          <div class="space-y-1">
+            <label class="block text-xs font-bold text-heading">Manager Alert Email</label>
             <input name="owner_alert_email" type="email" placeholder="owner@restaurant.com" class="fk-input" />
+            <p class="text-[11px] text-paragraph">Receives tablet offline alerts and daily menu reminders.</p>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Text Manager After (sec)</label>
+          <div class="space-y-1">
+            <label class="block text-xs font-bold text-heading">Text Manager if Unaccepted After (sec)</label>
             <input name="escalation_sms_seconds" type="number" min="0" value="60" class="fk-input" />
-            <p class="text-[10px] text-paragraph mt-0.5">0 = off</p>
+            <p class="text-[11px] text-paragraph">Set to 0 to disable SMS escalation.</p>
           </div>
-          <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Auto-Call Manager After (sec)</label>
+          <div class="space-y-1">
+            <label class="block text-xs font-bold text-heading">Auto-Call Manager if Unaccepted After (sec)</label>
             <input name="escalation_voice_seconds" type="number" min="0" value="120" class="fk-input" />
-            <p class="text-[10px] text-paragraph mt-0.5">0 = off</p>
+            <p class="text-[11px] text-paragraph">Set to 0 to disable voice call escalation.</p>
           </div>
         </div>
-        <div class="grid gap-3 md:grid-cols-2 items-center pt-1">
-          <label class="flex items-start gap-3 rounded-xl bg-white border border-borderline p-3 cursor-pointer">
+        <div class="grid gap-3.5 sm:grid-cols-2 pt-2 border-t border-borderline">
+          <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-1.5">
+            <label class="block text-xs font-bold text-heading">Unavailable Menu Reminder Hour (0–23)</label>
+            <input name="unavailable_daily_reminder_hour" type="number" min="0" max="23" value="9" class="fk-input w-28 py-2 text-sm" />
+            <p class="text-[11px] text-paragraph">Sends a daily reminder email at this hour if any dish or category is still marked Unavailable.</p>
+          </div>
+          <label class="flex items-start gap-3 rounded-xl bg-white border border-borderline p-3.5 cursor-pointer">
             <input type="checkbox" name="customer_sms_updates" checked class="mt-0.5 shrink-0" />
-            <div>
+            <div class="space-y-1">
               <div class="text-xs font-bold text-heading">Send Customer SMS Updates</div>
-              <div class="text-[11px] text-paragraph">Text customers when their order is Accepted (with ETA), Ready, or Rejected.</div>
+              <div class="text-[11px] text-paragraph">Automatically text customers when their order is Accepted (with ETA), Ready for Pickup, or Rejected.</div>
             </div>
           </label>
-          <div class="rounded-xl bg-white border border-borderline p-3 flex items-center justify-between gap-3">
-            <div>
-              <div class="text-xs font-bold text-heading">Unavailable Menu Reminder Hour</div>
-              <div class="text-[11px] text-paragraph">Daily email reminder (0–23) if any dish/category is still marked Unavailable.</div>
-            </div>
-            <input name="unavailable_daily_reminder_hour" type="number" min="0" max="23" value="9" class="fk-input w-20 py-1.5 text-sm shrink-0" />
-          </div>
         </div>
       </div>
 
