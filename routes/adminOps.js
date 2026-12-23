@@ -234,14 +234,57 @@ router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) 
   try {
     const branchId = scopedBranchId(req);
     const params = [];
-    let sql = `SELECT id, order_number, token, status, customer_name, order_type, updated_at
+    let sql = `SELECT id, order_number, token, status, customer_name, order_type, prep_minutes, estimated_ready_at, created_at, updated_at
                FROM orders WHERE status IN ('accepted', 'preparing', 'ready')`;
     if (branchId) { sql += ' AND branch_id = ?'; params.push(branchId); }
     sql += ' ORDER BY updated_at DESC LIMIT 60';
     const [orders] = await db.query(sql, params);
+
+    const orderIds = orders.map((o) => o.id);
+    const byOrder = {};
+    if (orderIds.length) {
+      const [items] = await db.query(
+        'SELECT id, order_id, item_name, quantity, variations_json, extras_json, instructions FROM order_items WHERE order_id IN (?) ORDER BY id ASC',
+        [orderIds]
+      );
+      for (const it of items) {
+        (byOrder[it.order_id] = byOrder[it.order_id] || []).push(it);
+      }
+    }
+
+    const enriched = orders.map((o) => {
+      const list = byOrder[o.id] || [];
+      const totalItems = list.reduce((sum, it) => sum + Math.max(1, Number(it.quantity || 1)), 0);
+      return { ...o, items: list, total_items: totalItems };
+    });
+
+    let branch = null;
+    if (branchId) {
+      [[branch]] = await db.query(
+        'SELECT id, name, ordering_paused, paused_until, pause_reason FROM branches WHERE id = ? LIMIT 1',
+        [branchId]
+      );
+    } else {
+      [[branch]] = await db.query(
+        'SELECT id, name, ordering_paused, paused_until, pause_reason FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC LIMIT 1'
+      );
+    }
+
+    let isPaused = Boolean(branch && Number(branch.ordering_paused));
+    if (isPaused && branch.paused_until && new Date(branch.paused_until).getTime() <= Date.now()) {
+      isPaused = false;
+    }
+
     res.json({
-      preparing: orders.filter((o) => o.status === 'accepted' || o.status === 'preparing'),
-      ready: orders.filter((o) => o.status === 'ready'),
+      branch: branch ? {
+        id: branch.id,
+        name: branch.name,
+        ordering_paused: isPaused,
+        paused_until: isPaused ? branch.paused_until : null,
+        pause_reason: isPaused ? (branch.pause_reason || '') : '',
+      } : null,
+      preparing: enriched.filter((o) => o.status === 'accepted' || o.status === 'preparing'),
+      ready: enriched.filter((o) => o.status === 'ready'),
     });
   } catch (err) {
     next(err);
