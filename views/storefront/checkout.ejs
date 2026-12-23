@@ -41,8 +41,12 @@
       </div>
       <div>
         <label class="block text-xs font-semibold mb-1" style="color: var(--fk-paragraph)">Order Notes</label>
-        <textarea name="notes" rows="2" placeholder="Curbside note, cutlery preference..." class="fk-input"></textarea>
+        <textarea name="notes" rows="2" placeholder="Curbside note, allergies, extra sauce..." class="fk-input"></textarea>
       </div>
+      <label class="flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-semibold cursor-pointer" style="border-color: var(--fk-border); background: var(--fk-bg); color: var(--fk-heading);">
+        <input type="checkbox" name="include_utensils" id="includeUtensilsCb" checked />
+        <span>🍴 Include utensils &amp; napkins with my pickup order</span>
+      </label>
 
       <div class="pt-2 space-y-2.5">
         <div class="text-xs font-bold uppercase tracking-wider fk-text-primary">Payment Method</div>
@@ -207,15 +211,24 @@
         if (btn) btn.disabled = true;
       } else if (!availability.is_open_now) {
         banner.classList.remove('hidden');
-        banner.textContent = `We are currently closed.${availability.next_open_label ? ' Next opening: ' + availability.next_open_label + '.' : ''} Choose a scheduled pickup time below.`;
-        const schedRadio = document.querySelector('input[name="pickup_mode"][value="scheduled"]');
-        if (schedRadio && availability.pickup_slots?.length) {
-          schedRadio.checked = true;
-          slotSel?.classList.remove('hidden');
+        if (availability.allow_preorder_when_closed && availability.allow_order_ahead && availability.pickup_slots?.length) {
+          banner.textContent = `We are currently closed${availability.today_special_label ? ` (${availability.today_special_label})` : ''}.${availability.next_open_label ? ' Next pickup starts ' + availability.next_open_label + '.' : ''} You can pre-order below for our next shift!`;
+          const schedRadio = document.querySelector('input[name="pickup_mode"][value="scheduled"]');
+          if (schedRadio) {
+            schedRadio.checked = true;
+            slotSel?.classList.remove('hidden');
+          }
+          if (btn) btn.disabled = false;
+        } else {
+          banner.textContent = `We are currently closed${availability.today_special_label ? ` (${availability.today_special_label})` : ''}.${availability.next_open_label ? ' Next opening: ' + availability.next_open_label + '.' : ''}`;
+          if (btn) btn.disabled = true;
         }
       } else {
         banner.classList.add('hidden');
+        if (btn) btn.disabled = false;
       }
+      const schedLabel = document.querySelector('input[name="pickup_mode"][value="scheduled"]')?.closest('label');
+      if (schedLabel) schedLabel.classList.toggle('hidden', availability.allow_order_ahead === false);
     } catch {}
   }
 
@@ -488,6 +501,7 @@
       customer_phone: f.get('customer_phone'),
       customer_email: f.get('customer_email'),
       notes: f.get('notes'),
+      include_utensils: document.getElementById('includeUtensilsCb')?.checked !== false,
       payment_method: paymentMethod,
       phone_verify_token: f.get('phone_verify_token') || '',
       coupon_code: appliedCoupon,

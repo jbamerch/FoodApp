@@ -1,37 +1,79 @@
 /**
- * Branch open/closed hours evaluator, pause/busy state calculator,
- * tablet heartbeat status, and 15-minute scheduled pickup slot generator.
+ * Branch open/closed hours evaluator (with Split Shifts, Holiday/Special Hours Overrides,
+ * First-Order Shift Buffers, Pre-Order While Closed, and 15-minute Scheduled Pickup Slots).
  */
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 const DAY_LABELS = { sun: 'Sun', mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
 
 const DEFAULT_WEEKLY_HOURS = {
-  sun: { open: '11:00', close: '22:00', closed: false },
-  mon: { open: '11:00', close: '22:00', closed: false },
-  tue: { open: '11:00', close: '22:00', closed: false },
-  wed: { open: '11:00', close: '22:00', closed: false },
-  thu: { open: '11:00', close: '22:00', closed: false },
-  fri: { open: '11:00', close: '23:00', closed: false },
-  sat: { open: '11:00', close: '23:00', closed: false },
+  sun: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+  mon: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+  tue: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+  wed: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+  thu: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+  fri: { closed: false, shifts: [{ open: '11:00', close: '23:00' }] },
+  sat: { closed: false, shifts: [{ open: '11:00', close: '23:00' }] },
 };
 
+const TIME_RE = /^\d{2}:\d{2}$/;
+
+function normalizeDayEntry(entry, fallback) {
+  if (!entry || typeof entry !== 'object') return { closed: false, shifts: [...fallback.shifts] };
+  const closed = Boolean(entry.closed);
+  let shifts = [];
+  if (Array.isArray(entry.shifts) && entry.shifts.length) {
+    shifts = entry.shifts
+      .filter((s) => s && TIME_RE.test(s.open || '') && TIME_RE.test(s.close || ''))
+      .map((s) => ({ open: s.open, close: s.close }));
+  } else if (TIME_RE.test(entry.open || '') && TIME_RE.test(entry.close || '')) {
+    shifts = [{ open: entry.open, close: entry.close }];
+    if (TIME_RE.test(entry.open2 || '') && TIME_RE.test(entry.close2 || '')) {
+      shifts.push({ open: entry.open2, close: entry.close2 });
+    }
+  }
+  if (!shifts.length) shifts = [...fallback.shifts];
+  shifts.sort((a, b) => toMinutes(a.open) - toMinutes(b.open));
+  return {
+    closed,
+    shifts,
+    // Keep open/close for legacy UI/consumers
+    open: shifts[0].open,
+    close: shifts[shifts.length - 1].close,
+  };
+}
+
 function parseWeeklyHours(raw) {
-  if (!raw) return { ...DEFAULT_WEEKLY_HOURS };
+  if (!raw) return JSON.parse(JSON.stringify(DEFAULT_WEEKLY_HOURS));
   try {
     const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
     const out = {};
     for (const k of DAY_KEYS) {
-      const entry = parsed?.[k] || DEFAULT_WEEKLY_HOURS[k];
-      out[k] = {
-        open: /^\d{2}:\d{2}$/.test(entry.open || '') ? entry.open : DEFAULT_WEEKLY_HOURS[k].open,
-        close: /^\d{2}:\d{2}$/.test(entry.close || '') ? entry.close : DEFAULT_WEEKLY_HOURS[k].close,
-        closed: Boolean(entry.closed),
-      };
+      out[k] = normalizeDayEntry(parsed?.[k], DEFAULT_WEEKLY_HOURS[k]);
     }
     return out;
   } catch {
-    return { ...DEFAULT_WEEKLY_HOURS };
+    return JSON.parse(JSON.stringify(DEFAULT_WEEKLY_HOURS));
+  }
+}
+
+function parseSpecialHours(raw) {
+  if (!raw) return [];
+  try {
+    const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(String(x.date || '')))
+      .map((x) => ({
+        date: String(x.date),
+        label: String(x.label || '').trim().slice(0, 80),
+        closed: Boolean(x.closed),
+        shifts: Array.isArray(x.shifts) && x.shifts.length
+          ? x.shifts.filter((s) => s && TIME_RE.test(s.open || '') && TIME_RE.test(s.close || ''))
+          : (TIME_RE.test(x.open || '') && TIME_RE.test(x.close || '') ? [{ open: x.open, close: x.close }] : []),
+      }));
+  } catch {
+    return [];
   }
 }
 
@@ -93,51 +135,76 @@ function addDays(dateStr, days) {
   return dt.toISOString().slice(0, 10);
 }
 
+function getEffectiveDayConfig(dateStr, dayKey, hours, specialMap) {
+  if (specialMap.has(dateStr)) {
+    const sp = specialMap.get(dateStr);
+    return { closed: Boolean(sp.closed || !sp.shifts.length), shifts: sp.shifts || [], specialLabel: sp.label || '' };
+  }
+  const regular = hours[dayKey];
+  return {
+    closed: !regular || Boolean(regular.closed) || !regular.shifts?.length,
+    shifts: regular?.shifts || [],
+    specialLabel: '',
+  };
+}
+
 function evaluateOpenStatus(branch, now = new Date()) {
   const hours = parseWeeklyHours(branch?.weekly_hours_json);
+  const specials = parseSpecialHours(branch?.special_hours_json);
+  const specialMap = new Map(specials.map((s) => [s.date, s]));
   const clock = getLocalClock(now, branch?.timezone);
-  const todayCfg = hours[clock.dayKey];
+  const todayCfg = getEffectiveDayConfig(clock.dateStr, clock.dayKey, hours, specialMap);
   const enforce = Boolean(Number(branch?.enforce_hours));
+  const bufferMins = Math.max(0, Math.min(120, Number(branch?.first_order_buffer_mins ?? 15)));
 
   let isOpenNow = true;
   if (enforce) {
-    if (!todayCfg || todayCfg.closed) {
+    if (todayCfg.closed) {
       isOpenNow = false;
     } else {
-      const openM = toMinutes(todayCfg.open);
-      const closeM = toMinutes(todayCfg.close);
-      if (closeM > openM) {
-        isOpenNow = clock.minutesFromMidnight >= openM && clock.minutesFromMidnight < closeM;
-      } else {
-        // Overnight close (e.g., 17:00 to 02:00)
-        isOpenNow = clock.minutesFromMidnight >= openM || clock.minutesFromMidnight < closeM;
-      }
+      isOpenNow = todayCfg.shifts.some((sh) => {
+        const openM = toMinutes(sh.open);
+        const closeM = toMinutes(sh.close);
+        if (closeM > openM) {
+          return clock.minutesFromMidnight >= openM && clock.minutesFromMidnight < closeM;
+        }
+        return clock.minutesFromMidnight >= openM || clock.minutesFromMidnight < closeM;
+      });
     }
   }
 
   let nextOpenLabel = null;
   if (!isOpenNow) {
     for (let offset = 0; offset < 7; offset++) {
+      const dateStr = addDays(clock.dateStr, offset);
       const dk = DAY_KEYS[(clock.dayIndex + offset) % 7];
-      const cfg = hours[dk];
-      if (!cfg || cfg.closed) continue;
-      const openM = toMinutes(cfg.open);
-      if (offset === 0 && clock.minutesFromMidnight < openM) {
-        nextOpenLabel = `Today at ${formatTime12(openM)}`;
-        break;
+      const cfg = getEffectiveDayConfig(dateStr, dk, hours, specialMap);
+      if (cfg.closed || !cfg.shifts.length) continue;
+
+      for (const sh of cfg.shifts) {
+        const openM = toMinutes(sh.open);
+        const firstPickupM = openM + bufferMins;
+        if (offset === 0 && clock.minutesFromMidnight < openM) {
+          nextOpenLabel = `Today at ${formatTime12(firstPickupM)}`;
+          break;
+        }
+        if (offset > 0) {
+          nextOpenLabel = `${offset === 1 ? 'Tomorrow' : DAY_LABELS[dk]} at ${formatTime12(firstPickupM)}`;
+          break;
+        }
       }
-      if (offset > 0) {
-        nextOpenLabel = `${offset === 1 ? 'Tomorrow' : DAY_LABELS[dk]} at ${formatTime12(openM)}`;
-        break;
-      }
+      if (nextOpenLabel) break;
     }
   }
 
-  return { hours, clock, enforce, isOpenNow, nextOpenLabel };
+  return { hours, specialMap, clock, enforce, isOpenNow, nextOpenLabel, bufferMins, todaySpecialLabel: todayCfg.specialLabel };
 }
 
 function buildPickupSlots(branch, slotCountsMap = new Map(), now = new Date()) {
-  const { hours, clock } = evaluateOpenStatus(branch, now);
+  const allowOrderAhead = branch?.allow_order_ahead === undefined ? true : Boolean(Number(branch.allow_order_ahead));
+  if (!allowOrderAhead) return [];
+
+  const { hours, specialMap, clock, bufferMins } = evaluateOpenStatus(branch, now);
   const defaultPrep = Math.max(5, Number(branch?.default_prep_minutes || 20));
   const busyExtra = Math.max(0, Number(branch?.busy_extra_minutes || 0));
   const prepMinutes = defaultPrep + busyExtra;
@@ -145,30 +212,34 @@ function buildPickupSlots(branch, slotCountsMap = new Map(), now = new Date()) {
   const slots = [];
 
   for (let dayOffset = 0; dayOffset <= 1; dayOffset++) {
-    const dk = DAY_KEYS[(clock.dayIndex + dayOffset) % 7];
-    const cfg = hours[dk];
-    if (!cfg || cfg.closed) continue;
-
     const dateStr = addDays(clock.dateStr, dayOffset);
-    const openM = toMinutes(cfg.open);
-    const closeM = toMinutes(cfg.close);
-    const effectiveClose = closeM > openM ? closeM : 1440;
-    const earliest = dayOffset === 0
-      ? Math.max(openM, Math.ceil((clock.minutesFromMidnight + prepMinutes) / 15) * 15)
-      : openM;
+    const dk = DAY_KEYS[(clock.dayIndex + dayOffset) % 7];
+    const cfg = getEffectiveDayConfig(dateStr, dk, hours, specialMap);
+    if (cfg.closed || !cfg.shifts.length) continue;
 
-    for (let m = earliest; m <= effectiveClose - 15; m += 15) {
-      const value = toSlotIso(dateStr, m);
-      const count = Number(slotCountsMap.get(value) || 0);
-      const isFull = maxPerSlot > 0 && count >= maxPerSlot;
-      if (!isFull) {
-        slots.push({
-          value,
-          label: `${dayOffset === 0 ? 'Today' : 'Tomorrow'} ${formatTime12(m)}`,
-          orders_count: count,
-        });
+    for (const sh of cfg.shifts) {
+      const openM = toMinutes(sh.open);
+      const closeM = toMinutes(sh.close);
+      const effectiveClose = closeM > openM ? closeM : 1440;
+      // First pickup of every shift respects `first_order_buffer_mins` (e.g. 11:00 open + 15m = 11:15)
+      const shiftFirstPickup = openM + bufferMins;
+      const earliest = dayOffset === 0
+        ? Math.max(shiftFirstPickup, Math.ceil((clock.minutesFromMidnight + prepMinutes) / 15) * 15)
+        : shiftFirstPickup;
+
+      for (let m = earliest; m <= effectiveClose - 15; m += 15) {
+        const value = toSlotIso(dateStr, m);
+        const count = Number(slotCountsMap.get(value) || 0);
+        const isFull = maxPerSlot > 0 && count >= maxPerSlot;
+        if (!isFull) {
+          slots.push({
+            value,
+            label: `${dayOffset === 0 ? 'Today' : 'Tomorrow'} ${formatTime12(m)}`,
+            orders_count: count,
+          });
+        }
+        if (slots.length >= 48) return slots;
       }
-      if (slots.length >= 40) return slots;
     }
   }
 
@@ -187,6 +258,9 @@ async function getBranchAvailability(branch, site = {}, db = null, now = new Dat
       prep_minutes: 20,
       default_prep_minutes: 20,
       busy_extra_minutes: 0,
+      first_order_buffer_mins: 15,
+      allow_order_ahead: true,
+      allow_preorder_when_closed: true,
       enforce_hours: false,
       max_orders_per_slot: 0,
       fallback_phone: site?.footer_phone || '',
@@ -203,10 +277,12 @@ async function getBranchAvailability(branch, site = {}, db = null, now = new Dat
   const lastHb = branch.last_tablet_heartbeat_at ? new Date(branch.last_tablet_heartbeat_at) : null;
   const tabletOnline = Boolean(lastHb && (now.getTime() - lastHb.getTime()) <= thresholdMins * 60 * 1000);
 
-  const { enforce, isOpenNow, nextOpenLabel } = evaluateOpenStatus(branch, now);
+  const { enforce, isOpenNow, nextOpenLabel, bufferMins, todaySpecialLabel } = evaluateOpenStatus(branch, now);
   const defaultPrep = Math.max(5, Number(branch.default_prep_minutes || 20));
   const busyExtra = Math.max(0, Number(branch.busy_extra_minutes || 0));
   const maxPerSlot = Math.max(0, Number(branch.max_orders_per_slot || 0));
+  const allowOrderAhead = branch.allow_order_ahead === undefined ? true : Boolean(Number(branch.allow_order_ahead));
+  const allowPreorderWhenClosed = branch.allow_preorder_when_closed === undefined ? true : Boolean(Number(branch.allow_preorder_when_closed));
 
   const slotCountsMap = new Map();
   if (db && maxPerSlot > 0) {
@@ -241,10 +317,14 @@ async function getBranchAvailability(branch, site = {}, db = null, now = new Dat
     prep_minutes: defaultPrep + busyExtra,
     default_prep_minutes: defaultPrep,
     busy_extra_minutes: busyExtra,
+    first_order_buffer_mins: bufferMins,
+    allow_order_ahead: allowOrderAhead,
+    allow_preorder_when_closed: allowPreorderWhenClosed,
     enforce_hours: enforce,
     max_orders_per_slot: maxPerSlot,
     fallback_phone: branch.phone || site?.footer_phone || '',
     next_open_label: nextOpenLabel,
+    today_special_label: todaySpecialLabel || null,
     pickup_slots: pickupSlots,
   };
 }
@@ -254,6 +334,7 @@ module.exports = {
   DAY_LABELS,
   DEFAULT_WEEKLY_HOURS,
   parseWeeklyHours,
+  parseSpecialHours,
   getLocalClock,
   evaluateOpenStatus,
   buildPickupSlots,

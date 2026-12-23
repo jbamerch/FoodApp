@@ -1,0 +1,75 @@
+<%- include('../partials/head') %>
+<%- include('../partials/nav') %>
+
+<main class="max-w-xl mx-auto px-4 py-10 sm:py-14 w-full space-y-6">
+  <div class="sf-card p-6 sm:p-8 space-y-5">
+    <div>
+      <h1 class="sf-serif text-2xl sm:text-3xl font-bold" style="color: var(--sf-text-heading);">Track Your Order</h1>
+      <p class="text-sm mt-1" style="color: var(--sf-text-muted);">
+        Enter the phone number you used at checkout or your order number to check live pickup status.
+      </p>
+    </div>
+
+    <form id="trackForm" class="flex flex-col sm:flex-row gap-2.5">
+      <input name="query" id="trackQuery" required placeholder="Phone number (e.g. 416-555-1234) or Order #"
+        class="flex-1 rounded-xl border px-3.5 py-2.5 text-sm focus:outline-none"
+        style="background: var(--sf-bg-page); border-color: var(--sf-border-card); color: var(--sf-text-heading);" />
+      <button type="submit" class="sf-btn-primary px-5 py-2.5 text-sm shrink-0">Find Order</button>
+    </form>
+
+    <p id="trackError" class="text-xs font-semibold text-rose-600 hidden"></p>
+    <div id="trackResults" class="space-y-2.5"></div>
+  </div>
+</main>
+
+<script>
+  const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+  const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  document.getElementById('trackForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById('trackError');
+    const out = document.getElementById('trackResults');
+    errEl.classList.add('hidden');
+    out.innerHTML = '<p class="text-xs" style="color: var(--sf-text-muted);">Searching...</p>';
+    try {
+      const res = await fetch('/api/orders/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: document.getElementById('trackQuery').value.trim() }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Could not look up order');
+      const orders = d.orders || [];
+      if (!orders.length) {
+        out.innerHTML = '<div class="rounded-xl border p-4 text-xs text-center" style="border-color: var(--sf-border-card); color: var(--sf-text-muted);">No orders found matching that phone or order number.</div>';
+        return;
+      }
+      if (orders.length === 1) {
+        window.location.href = `/order/${encodeURIComponent(orders[0].order_number)}`;
+        return;
+      }
+      out.innerHTML = orders.map(o => `
+        <a href="/order/${encodeURIComponent(o.order_number)}"
+           class="block rounded-xl border p-3.5 transition hover:opacity-90"
+           style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="font-bold text-sm" style="color: var(--sf-text-heading);">${esc(o.order_number)}</span>
+              ${o.token ? `<span class="ml-1.5 text-xs font-bold px-2 py-0.5 rounded-full" style="background: var(--sf-cat-active-bg); color: var(--sf-cat-active-text);">#${esc(o.token)}</span>` : ''}
+            </div>
+            <span class="font-extrabold text-sm" style="color: var(--sf-color-primary);">${fmt(o.total)}</span>
+          </div>
+          <div class="flex items-center justify-between text-xs mt-1" style="color: var(--sf-text-muted);">
+            <span>${esc(o.branch_name)} · ${new Date(o.created_at).toLocaleString()}</span>
+            <span class="uppercase font-bold">${esc(o.status)} &rarr;</span>
+          </div>
+        </a>`).join('');
+    } catch (err) {
+      out.innerHTML = '';
+      errEl.textContent = err.message;
+      errEl.classList.remove('hidden');
+    }
+  });
+</script>
+<%- include('../partials/footer') %>

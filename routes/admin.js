@@ -88,12 +88,16 @@ router.post('/branches', requirePermission('branches.manage'), async (req, res, 
     const wantMain = req.body.is_main === true || req.body.is_main === 1 || req.body.is_main === '1' || req.body.is_main === 'true';
 
     await conn.beginTransaction();
+    const specialHoursJson = req.body.special_hours_json
+      ? (typeof req.body.special_hours_json === 'string' ? req.body.special_hours_json : JSON.stringify(req.body.special_hours_json))
+      : null;
     const [result] = await conn.query(
       `INSERT INTO branches (name, slug, email, phone, address, city, state, postal_code, timezone, operating_hours,
-                             default_prep_minutes, max_orders_per_slot, weekly_hours_json, enforce_hours,
+                             default_prep_minutes, max_orders_per_slot, weekly_hours_json, special_hours_json,
+                             first_order_buffer_mins, allow_order_ahead, allow_preorder_when_closed, enforce_hours,
                              auto_pause_on_tablet_offline, tablet_offline_threshold_mins, alert_phone, alert_email,
                              is_main, pickup_enabled, delivery_enabled, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?)`,
       [
         name,
         slug,
@@ -108,6 +112,10 @@ router.post('/branches', requirePermission('branches.manage'), async (req, res, 
         Math.max(5, Math.min(180, parseInt(req.body.default_prep_minutes || '20', 10) || 20)),
         Math.max(0, parseInt(req.body.max_orders_per_slot || '0', 10) || 0),
         req.body.weekly_hours_json ? (typeof req.body.weekly_hours_json === 'string' ? req.body.weekly_hours_json : JSON.stringify(req.body.weekly_hours_json)) : null,
+        specialHoursJson,
+        Math.max(0, Math.min(120, parseInt(req.body.first_order_buffer_mins ?? '15', 10) || 0)),
+        req.body.allow_order_ahead === false || req.body.allow_order_ahead === '0' ? 0 : 1,
+        req.body.allow_preorder_when_closed === false || req.body.allow_preorder_when_closed === '0' ? 0 : 1,
         req.body.enforce_hours ? 1 : 0,
         req.body.auto_pause_on_tablet_offline ? 1 : 0,
         Math.max(1, Math.min(60, parseInt(req.body.tablet_offline_threshold_mins || '3', 10) || 3)),
@@ -157,12 +165,25 @@ router.put('/branches/:id', requirePermission('branches.manage'), async (req, re
     const weeklyHoursJson = req.body.weekly_hours_json !== undefined
       ? (req.body.weekly_hours_json ? (typeof req.body.weekly_hours_json === 'string' ? req.body.weekly_hours_json : JSON.stringify(req.body.weekly_hours_json)) : null)
       : existing.weekly_hours_json;
+    const specialHoursJson = req.body.special_hours_json !== undefined
+      ? (req.body.special_hours_json ? (typeof req.body.special_hours_json === 'string' ? req.body.special_hours_json : JSON.stringify(req.body.special_hours_json)) : null)
+      : existing.special_hours_json;
+    const firstOrderBuffer = req.body.first_order_buffer_mins !== undefined
+      ? Math.max(0, Math.min(120, parseInt(req.body.first_order_buffer_mins, 10) || 0))
+      : (existing.first_order_buffer_mins ?? 15);
+    const allowOrderAhead = req.body.allow_order_ahead !== undefined
+      ? (req.body.allow_order_ahead ? 1 : 0)
+      : (existing.allow_order_ahead ?? 1);
+    const allowPreorderWhenClosed = req.body.allow_preorder_when_closed !== undefined
+      ? (req.body.allow_preorder_when_closed ? 1 : 0)
+      : (existing.allow_preorder_when_closed ?? 1);
 
     await conn.query(
       `UPDATE branches
        SET name = ?, slug = ?, email = ?, phone = ?, address = ?, city = ?, state = ?, postal_code = ?,
            timezone = ?, operating_hours = ?, default_prep_minutes = ?, max_orders_per_slot = ?,
-           weekly_hours_json = ?, enforce_hours = ?, auto_pause_on_tablet_offline = ?,
+           weekly_hours_json = ?, special_hours_json = ?, first_order_buffer_mins = ?,
+           allow_order_ahead = ?, allow_preorder_when_closed = ?, enforce_hours = ?, auto_pause_on_tablet_offline = ?,
            tablet_offline_threshold_mins = ?, alert_phone = ?, alert_email = ?,
            pickup_enabled = ?, is_active = ?
        WHERE id = ?`,
@@ -180,6 +201,10 @@ router.put('/branches/:id', requirePermission('branches.manage'), async (req, re
         req.body.default_prep_minutes !== undefined ? Math.max(5, Math.min(180, parseInt(req.body.default_prep_minutes, 10) || 20)) : existing.default_prep_minutes,
         req.body.max_orders_per_slot !== undefined ? Math.max(0, parseInt(req.body.max_orders_per_slot, 10) || 0) : existing.max_orders_per_slot,
         weeklyHoursJson,
+        specialHoursJson,
+        firstOrderBuffer,
+        allowOrderAhead,
+        allowPreorderWhenClosed,
         req.body.enforce_hours !== undefined ? (req.body.enforce_hours ? 1 : 0) : existing.enforce_hours,
         req.body.auto_pause_on_tablet_offline !== undefined ? (req.body.auto_pause_on_tablet_offline ? 1 : 0) : existing.auto_pause_on_tablet_offline,
         req.body.tablet_offline_threshold_mins !== undefined ? Math.max(1, Math.min(60, parseInt(req.body.tablet_offline_threshold_mins, 10) || 3)) : existing.tablet_offline_threshold_mins,

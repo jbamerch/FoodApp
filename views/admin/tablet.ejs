@@ -524,6 +524,7 @@
     const alerts = [];
     if (o.customer_arrived_at) alerts.push(`<div class="rounded-lg bg-cyan-500 text-slate-950 px-3 py-2 text-xs font-extrabold">🚗 CUSTOMER HERE: ${escHtml(o.arrival_note || 'At pickup')}</div>`);
     if (o.scheduled_pickup_at) alerts.push(`<div class="rounded-lg bg-sky-50 text-sky-800 px-3 py-2 text-xs font-bold">🕒 Scheduled Pickup: ${new Date(o.scheduled_pickup_at).toLocaleString()}</div>`);
+    if (o.include_utensils === 0) alerts.push(`<div class="rounded-lg bg-slate-800 text-slate-200 px-3 py-1.5 text-xs font-bold">🚫 No Utensils / Napkins Requested</div>`);
     if (o.notes) alerts.push(`<div class="rounded-lg bg-amber-500/15 text-amber-300 px-3 py-2 text-xs font-semibold">Order Note: ${escHtml(o.notes)}</div>`);
     document.getElementById('odModalAlerts').innerHTML = alerts.join('');
     document.getElementById('odModalItems').innerHTML = renderOrderItems(o.items);

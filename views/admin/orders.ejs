@@ -37,7 +37,11 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <span class="font-extrabold text-brand-gold mr-2">${fmt(o.total)}</span>
+          ${Number(o.refunded_amount || 0) > 0 ? `<span class="text-[10.5px] font-bold px-2 py-0.5 rounded bg-purple-500/20 text-purple-200">REFUNDED ${fmt(o.refunded_amount)}</span>` : ''}
           <button onclick="markPaid(${o.id}, '${o.payment_status === 'paid' ? 'unpaid' : 'paid'}')" class="text-xs px-2.5 py-1.5 rounded-lg border ${o.payment_status === 'paid' ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700' : 'border-amber-500/40 bg-amber-500/15 text-amber-800'}">${o.payment_status.toUpperCase()}</button>
+          ${o.payment_method === 'stripe' && o.payment_status === 'paid' && Number(o.refunded_amount || 0) < Number(o.total || 0)
+            ? `<button onclick="refundStripeOrder(${o.id}, '${o.order_number}', ${(Number(o.total || 0) - Number(o.refunded_amount || 0)).toFixed(2)})" class="text-xs px-2.5 py-1.5 rounded-lg border border-purple-400/50 bg-purple-50 text-purple-800 font-semibold hover:bg-purple-100">↩ Refund</button>`
+            : ''}
           ${o.payment_method === 'cash' && o.payment_status === 'unpaid' && o.status !== 'completed' && o.status !== 'canceled'
             ? `<button onclick="markNoShow(${o.id}, '${o.order_number}')" class="text-xs px-2.5 py-1.5 rounded-lg border border-rose-300 bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100">No-Show / Block Cash</button>`
             : ''}
@@ -60,6 +64,25 @@
   window.markNoShow = async (id, orderNo) => {
     if (!confirm(`Mark ${orderNo} as No-Show, cancel it, and block this phone from future cash orders?`)) return;
     await fetch(`/api/admin/orders/${id}/no-show`, { method: 'POST' });
+    loadOrders();
+  };
+  window.refundStripeOrder = async (id, orderNo, maxAmt) => {
+    const rawAmt = prompt(`Refund Stripe order ${orderNo}\nEnter refund amount ($) up to $${maxAmt} (leave as-is for full refund):`, String(maxAmt));
+    if (rawAmt === null) return;
+    const amount = Number(rawAmt);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > Number(maxAmt)) {
+      alert(`Please enter a valid amount between $0.01 and $${maxAmt}.`);
+      return;
+    }
+    const reason = prompt('Reason for refund (optional):', 'Customer request / item unavailable') || '';
+    const res = await fetch(`/api/admin/orders/${id}/refund`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount, reason }),
+    });
+    const d = await res.json();
+    if (!res.ok) { alert(d.error || 'Refund failed'); return; }
+    alert(`✓ Refunded $${amount.toFixed(2)} via Stripe!`);
     loadOrders();
   };
 

@@ -93,8 +93,27 @@
             <label class="flex items-center gap-2"><input type="checkbox" name="auto_pause_on_tablet_offline" /> Auto-pause orders if tablet offline</label>
             <label class="flex items-center gap-2">Offline threshold (min): <input name="tablet_offline_threshold_mins" type="number" min="1" max="60" value="3" class="w-16 rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" /></label>
           </div>
-          <label class="flex items-center gap-2 text-xs text-brand-ink"><input type="checkbox" name="enforce_hours" /> Enforce structured open/closed hours (block ASAP orders when closed)</label>
-          <div id="weeklyHoursEditor" class="space-y-1.5 text-xs"></div>
+          <div class="rounded-xl bg-brand-navy/60 border border-slate-800 p-3 space-y-2.5">
+            <div class="text-xs font-bold text-brand-gold">Hours, Split Shifts &amp; Order-Ahead Rules</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-brand-ink">
+              <label class="flex items-center gap-2"><input type="checkbox" name="enforce_hours" /> Enforce open/closed hours</label>
+              <label class="flex items-center gap-2"><input type="checkbox" name="allow_order_ahead" checked /> Allow customers to Order Ahead</label>
+              <label class="flex items-center gap-2 sm:col-span-2"><input type="checkbox" name="allow_preorder_when_closed" checked /> Allow scheduling orders while closed (e.g. midday break 2–5 PM or before opening)</label>
+              <div class="sm:col-span-2 flex flex-wrap items-center gap-2">
+                <span>First pickup buffer after opening each shift (min):</span>
+                <input name="first_order_buffer_mins" type="number" min="0" max="120" value="15" class="w-20 rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+                <span class="text-[11px] text-brand-muted">(e.g. Open 11:00 + 15m = first pickup 11:15; same for evening shift)</span>
+              </div>
+            </div>
+            <div id="weeklyHoursEditor" class="space-y-2 text-xs pt-1"></div>
+          </div>
+          <div class="rounded-xl bg-brand-navy/60 border border-slate-800 p-3 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-bold text-brand-gold">Holiday &amp; Special Date Overrides</div>
+              <button type="button" onclick="addSpecialDateRow()" class="px-2.5 py-1 rounded-lg bg-brand-gold/20 text-brand-gold border border-brand-gold/40 text-[11px] font-bold">+ Add Holiday / Date</button>
+            </div>
+            <div id="specialHoursEditor" class="space-y-2 text-xs"></div>
+          </div>
         </div>
         <p id="branchError" class="text-sm text-rose-400 hidden"></p>
         <div class="flex justify-end gap-2 pt-3">
@@ -168,39 +187,104 @@
     ['sun', 'Sun'], ['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'],
   ];
   const DEFAULT_HOURS = {
-    sun: { open: '11:00', close: '22:00', closed: false },
-    mon: { open: '11:00', close: '22:00', closed: false },
-    tue: { open: '11:00', close: '22:00', closed: false },
-    wed: { open: '11:00', close: '22:00', closed: false },
-    thu: { open: '11:00', close: '22:00', closed: false },
-    fri: { open: '11:00', close: '23:00', closed: false },
-    sat: { open: '11:00', close: '23:00', closed: false },
+    sun: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+    mon: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+    tue: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+    wed: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+    thu: { closed: false, shifts: [{ open: '11:00', close: '22:00' }] },
+    fri: { closed: false, shifts: [{ open: '11:00', close: '23:00' }] },
+    sat: { closed: false, shifts: [{ open: '11:00', close: '23:00' }] },
   };
+  let specialHoursCache = [];
+
+  function normalizeDayShifts(cfg, def) {
+    if (!cfg) return { closed: false, shifts: [...def.shifts] };
+    let shifts = [];
+    if (Array.isArray(cfg.shifts) && cfg.shifts.length) shifts = cfg.shifts;
+    else if (cfg.open && cfg.close) shifts = [{ open: cfg.open, close: cfg.close }];
+    if (!shifts.length) shifts = [...def.shifts];
+    return { closed: Boolean(cfg.closed), shifts };
+  }
+
   function renderWeeklyHoursEditor(raw) {
     let parsed = DEFAULT_HOURS;
     if (raw) { try { parsed = { ...DEFAULT_HOURS, ...(typeof raw === 'string' ? JSON.parse(raw) : raw) }; } catch {} }
     document.getElementById('weeklyHoursEditor').innerHTML = DAY_DEFS.map(([k, label]) => {
-      const cfg = parsed[k] || DEFAULT_HOURS[k];
+      const cfg = normalizeDayShifts(parsed[k], DEFAULT_HOURS[k]);
+      const s1 = cfg.shifts[0] || { open: '11:00', close: '22:00' };
+      const hasSplit = cfg.shifts.length > 1;
+      const s2 = cfg.shifts[1] || { open: '17:00', close: '22:00' };
       return `
-      <div class="grid grid-cols-12 gap-2 items-center">
-        <span class="col-span-2 font-semibold text-white">${label}</span>
-        <input type="time" data-wh-open="${k}" value="${cfg.open || '11:00'}" class="col-span-4 rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
-        <input type="time" data-wh-close="${k}" value="${cfg.close || '22:00'}" class="col-span-4 rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
-        <label class="col-span-2 flex items-center gap-1 text-[11px] text-brand-muted"><input type="checkbox" data-wh-closed="${k}" ${cfg.closed ? 'checked' : ''} /> Off</label>
+      <div class="rounded-lg border border-slate-800 p-2 space-y-1.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="w-9 font-bold text-white">${label}</span>
+          <input type="time" data-wh-open1="${k}" value="${s1.open}" class="rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+          <span class="text-brand-muted">to</span>
+          <input type="time" data-wh-close1="${k}" value="${s1.close}" class="rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+          <label class="flex items-center gap-1 text-[11px] text-amber-300 ml-auto cursor-pointer">
+            <input type="checkbox" data-wh-split="${k}" ${hasSplit ? 'checked' : ''} onchange="document.getElementById('splitRow_${k}').classList.toggle('hidden', !this.checked)" /> Split Shift
+          </label>
+          <label class="flex items-center gap-1 text-[11px] text-brand-muted cursor-pointer">
+            <input type="checkbox" data-wh-closed="${k}" ${cfg.closed ? 'checked' : ''} /> Off
+          </label>
+        </div>
+        <div id="splitRow_${k}" class="${hasSplit ? '' : 'hidden'} flex flex-wrap items-center gap-2 pl-11">
+          <span class="text-[11px] text-brand-muted">Shift 2:</span>
+          <input type="time" data-wh-open2="${k}" value="${s2.open}" class="rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+          <span class="text-brand-muted">to</span>
+          <input type="time" data-wh-close2="${k}" value="${s2.close}" class="rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+        </div>
       </div>`;
     }).join('');
   }
+
   function collectWeeklyHours() {
     const out = {};
     DAY_DEFS.forEach(([k]) => {
+      const open1 = document.querySelector(`[data-wh-open1="${k}"]`)?.value || '11:00';
+      const close1 = document.querySelector(`[data-wh-close1="${k}"]`)?.value || '22:00';
+      const hasSplit = Boolean(document.querySelector(`[data-wh-split="${k}"]`)?.checked);
+      const shifts = [{ open: open1, close: close1 }];
+      if (hasSplit) {
+        const open2 = document.querySelector(`[data-wh-open2="${k}"]`)?.value || '17:00';
+        const close2 = document.querySelector(`[data-wh-close2="${k}"]`)?.value || '22:00';
+        shifts.push({ open: open2, close: close2 });
+      }
       out[k] = {
-        open: document.querySelector(`[data-wh-open="${k}"]`)?.value || '11:00',
-        close: document.querySelector(`[data-wh-close="${k}"]`)?.value || '22:00',
         closed: Boolean(document.querySelector(`[data-wh-closed="${k}"]`)?.checked),
+        shifts,
+        open: shifts[0].open,
+        close: shifts[shifts.length - 1].close,
       };
     });
     return out;
   }
+
+  function renderSpecialHoursEditor() {
+    const el = document.getElementById('specialHoursEditor');
+    if (!specialHoursCache.length) {
+      el.innerHTML = '<p class="text-[11px] text-brand-muted">No holiday or special date overrides yet.</p>';
+      return;
+    }
+    el.innerHTML = specialHoursCache.map((sp, idx) => {
+      const sh = (sp.shifts && sp.shifts[0]) || { open: '12:00', close: '20:00' };
+      return `
+      <div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 p-2">
+        <input type="date" value="${escHtml(sp.date || '')}" onchange="specialHoursCache[${idx}].date=this.value" class="rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+        <input type="text" value="${escHtml(sp.label || '')}" placeholder="e.g. Diwali / Christmas" onchange="specialHoursCache[${idx}].label=this.value" class="flex-1 min-w-[110px] rounded bg-brand-navy border border-slate-700 px-2 py-1 text-white text-xs" />
+        <label class="flex items-center gap-1 text-[11px] text-rose-300"><input type="checkbox" ${sp.closed ? 'checked' : ''} onchange="specialHoursCache[${idx}].closed=this.checked;renderSpecialHoursEditor()" /> Closed</label>
+        ${sp.closed ? '' : `
+          <input type="time" value="${sh.open}" onchange="specialHoursCache[${idx}].shifts=[{open:this.value,close:(specialHoursCache[${idx}].shifts?.[0]?.close||'20:00')}]" class="rounded bg-brand-navy border border-slate-700 px-1.5 py-1 text-white text-xs" />
+          <input type="time" value="${sh.close}" onchange="specialHoursCache[${idx}].shifts=[{open:(specialHoursCache[${idx}].shifts?.[0]?.open||'12:00'),close:this.value}]" class="rounded bg-brand-navy border border-slate-700 px-1.5 py-1 text-white text-xs" />
+        `}
+        <button type="button" onclick="specialHoursCache.splice(${idx},1);renderSpecialHoursEditor()" class="text-rose-400 font-bold px-1.5">&times;</button>
+      </div>`;
+    }).join('');
+  }
+  window.addSpecialDateRow = () => {
+    specialHoursCache.push({ date: new Date().toISOString().slice(0, 10), label: 'Holiday', closed: true, shifts: [] });
+    renderSpecialHoursEditor();
+  };
 
   function openModal(branch = null) {
     errEl.classList.add('hidden');
@@ -224,19 +308,29 @@
       form.auto_pause_on_tablet_offline.checked = Boolean(Number(branch.auto_pause_on_tablet_offline));
       form.tablet_offline_threshold_mins.value = branch.tablet_offline_threshold_mins || 3;
       form.enforce_hours.checked = Boolean(Number(branch.enforce_hours));
+      form.first_order_buffer_mins.value = branch.first_order_buffer_mins ?? 15;
+      form.allow_order_ahead.checked = branch.allow_order_ahead === undefined ? true : Boolean(Number(branch.allow_order_ahead));
+      form.allow_preorder_when_closed.checked = branch.allow_preorder_when_closed === undefined ? true : Boolean(Number(branch.allow_preorder_when_closed));
       form.is_main.checked = Boolean(Number(branch.is_main));
       form.pickup_enabled.checked = Boolean(Number(branch.pickup_enabled));
       form.is_active.checked = Boolean(Number(branch.is_active));
       renderWeeklyHoursEditor(branch.weekly_hours_json);
+      try { specialHoursCache = branch.special_hours_json ? JSON.parse(branch.special_hours_json) : []; } catch { specialHoursCache = []; }
+      renderSpecialHoursEditor();
     } else {
       form.timezone.value = 'America/Toronto';
       form.default_prep_minutes.value = 20;
       form.max_orders_per_slot.value = 0;
       form.tablet_offline_threshold_mins.value = 3;
+      form.first_order_buffer_mins.value = 15;
+      form.allow_order_ahead.checked = true;
+      form.allow_preorder_when_closed.checked = true;
       form.is_main.checked = branchesCache.length === 0;
       form.pickup_enabled.checked = true;
       form.is_active.checked = true;
       renderWeeklyHoursEditor(null);
+      specialHoursCache = [];
+      renderSpecialHoursEditor();
     }
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -303,7 +397,11 @@
       auto_pause_on_tablet_offline: form.auto_pause_on_tablet_offline.checked,
       tablet_offline_threshold_mins: Number(form.tablet_offline_threshold_mins.value || 3),
       enforce_hours: form.enforce_hours.checked,
+      first_order_buffer_mins: Number(form.first_order_buffer_mins.value || 0),
+      allow_order_ahead: form.allow_order_ahead.checked,
+      allow_preorder_when_closed: form.allow_preorder_when_closed.checked,
       weekly_hours_json: collectWeeklyHours(),
+      special_hours_json: specialHoursCache.filter(x => x.date),
       is_main: form.is_main.checked,
       pickup_enabled: form.pickup_enabled.checked,
       is_active: form.is_active.checked,

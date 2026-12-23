@@ -95,9 +95,20 @@ router.post('/orders', async (req, res, next) => {
       });
     }
     if (!scheduledPickupAt && !availability.is_open_now) {
+      if (availability.allow_preorder_when_closed && availability.allow_order_ahead) {
+        return res.status(400).json({
+          error: `${branch.name} is currently closed.${availability.next_open_label ? ' Next opening: ' + availability.next_open_label + '.' : ''} Please select a scheduled pickup time to pre-order.`,
+        });
+      }
       return res.status(400).json({
-        error: `${branch.name} is currently closed.${availability.next_open_label ? ' Next opening: ' + availability.next_open_label + '.' : ''} Please select a scheduled pickup time.`,
+        error: `${branch.name} is currently closed.${availability.next_open_label ? ' Next opening: ' + availability.next_open_label + '.' : ''}`,
       });
+    }
+    if (scheduledPickupAt && !availability.allow_order_ahead) {
+      return res.status(400).json({ error: 'Order-ahead scheduling is currently disabled for this location.' });
+    }
+    if (scheduledPickupAt && !availability.is_open_now && !availability.allow_preorder_when_closed) {
+      return res.status(400).json({ error: `${branch.name} is closed and not accepting pre-orders right now.` });
     }
     if (scheduledPickupAt && availability.max_orders_per_slot > 0) {
       const [[slotRow]] = await db.query(
@@ -301,13 +312,14 @@ router.post('/orders', async (req, res, next) => {
       pointsEarned = Math.floor(Math.max(0, totals.subtotal - totals.discount_total - totals.loyalty_discount) * rate);
     }
 
+    const includeUtensils = req.body.include_utensils === false || req.body.include_utensils === '0' || req.body.include_utensils === 0 ? 0 : 1;
     const [orderResult] = await conn.query(
       `INSERT INTO orders
         (order_number, token, branch_id, user_id, order_type, source, status, payment_status, payment_method,
-         customer_name, customer_phone, customer_email, scheduled_pickup_at,
+         customer_name, customer_phone, customer_email, scheduled_pickup_at, include_utensils,
          subtotal, discount_total, loyalty_discount, loyalty_points_redeemed, loyalty_points_earned,
          tax_total, tip_amount, total, notes)
-       VALUES (?, ?, ?, ?, 'pickup', 'web', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, 'pickup', 'web', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderNumber,
         token,
@@ -319,6 +331,7 @@ router.post('/orders', async (req, res, next) => {
         customerPhone,
         customerEmail || null,
         scheduledPickupAt || null,
+        includeUtensils,
         totals.subtotal,
         totals.discount_total,
         totals.loyalty_discount,
@@ -643,6 +656,38 @@ router.get('/my-orders', requireAuth, async (req, res, next) => {
       }
     }
 
+    res.json({ orders });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Guest "Find / Track My Order" lookup by Order Number or Phone Number
+router.post('/orders/lookup', async (req, res, next) => {
+  try {
+    const query = String(req.body.query || '').trim();
+    if (!query || query.length < 4) {
+      return res.status(400).json({ error: 'Enter your 10-digit phone number or order number.' });
+    }
+    const phone = normalizePhone(query);
+    let orders = [];
+    if (phone) {
+      [orders] = await db.query(
+        `SELECT o.order_number, o.token, o.status, o.total, o.created_at, o.estimated_ready_at, b.name AS branch_name
+         FROM orders o JOIN branches b ON b.id = o.branch_id
+         WHERE o.customer_phone = ?
+         ORDER BY o.created_at DESC LIMIT 10`,
+        [phone]
+      );
+    } else {
+      [orders] = await db.query(
+        `SELECT o.order_number, o.token, o.status, o.total, o.created_at, o.estimated_ready_at, b.name AS branch_name
+         FROM orders o JOIN branches b ON b.id = o.branch_id
+         WHERE o.order_number = ? OR o.token = ?
+         ORDER BY o.created_at DESC LIMIT 5`,
+        [query.toUpperCase(), query.replace(/^#/, '')]
+      );
+    }
     res.json({ orders });
   } catch (err) {
     next(err);

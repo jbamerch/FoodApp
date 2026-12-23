@@ -91,6 +91,10 @@ router.get('/checkout', async (_req, res, next) => {
   }
 });
 
+router.get('/track', (_req, res) => {
+  res.render('storefront/track', { pageTitle: 'Track Your Order' });
+});
+
 router.get('/order/:orderNumber', (req, res) => {
   res.render('storefront/order-status', { pageTitle: `Order ${req.params.orderNumber}`, orderNumber: req.params.orderNumber });
 });

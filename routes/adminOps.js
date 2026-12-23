@@ -138,6 +138,82 @@ router.patch('/orders/:id/payment-status', requirePermission('orders.manage'), a
   }
 });
 
+// 1-Click Full or Partial Stripe Refund (supports both Platform Collect & Direct Charge Connected Accounts)
+router.post('/orders/:id/refund', requirePermission(['orders.payment', 'orders.manage']), async (req, res, next) => {
+  try {
+    const { getStripeClient } = require('../services/paymentService');
+    const id = Number(req.params.id);
+    const [[order]] = await db.query('SELECT * FROM orders WHERE id = ? LIMIT 1', [id]);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (order.payment_method !== 'stripe' || order.payment_status === 'unpaid') {
+      return res.status(400).json({ error: 'Only paid Stripe card orders can be refunded via Stripe.' });
+    }
+
+    const alreadyRefunded = Number(order.refunded_amount || 0);
+    const maxRefundable = Math.max(0, Number((Number(order.total || 0) - alreadyRefunded).toFixed(2)));
+    if (maxRefundable <= 0) {
+      return res.status(400).json({ error: 'This order has already been fully refunded.' });
+    }
+
+    const reqAmt = req.body.amount !== undefined && req.body.amount !== '' ? Number(req.body.amount) : maxRefundable;
+    if (!Number.isFinite(reqAmt) || reqAmt <= 0 || reqAmt > maxRefundable + 0.001) {
+      return res.status(400).json({ error: `Refund amount must be between $0.01 and $${maxRefundable.toFixed(2)}.` });
+    }
+    const refundDollars = Number(Math.min(maxRefundable, reqAmt).toFixed(2));
+    const refundCents = Math.round(refundDollars * 100);
+    const reason = String(req.body.reason || '').trim().slice(0, 255);
+
+    const stripe = getStripeClient();
+    if (!stripe) return res.status(503).json({ error: 'STRIPE_SECRET_KEY is not configured.' });
+
+    const [[tx]] = await db.query(
+      "SELECT * FROM transactions WHERE order_id = ? AND payment_method = 'stripe' ORDER BY id DESC LIMIT 1",
+      [id]
+    );
+    if (!tx || !tx.provider_ref) {
+      return res.status(400).json({ error: 'No Stripe checkout session found for this order.' });
+    }
+
+    const stripeOpts = order.stripe_connect_account_id ? { stripeAccount: order.stripe_connect_account_id } : undefined;
+    const session = stripeOpts
+      ? await stripe.checkout.sessions.retrieve(tx.provider_ref, stripeOpts)
+      : await stripe.checkout.sessions.retrieve(tx.provider_ref);
+    const paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
+    if (!paymentIntentId) {
+      return res.status(400).json({ error: 'Stripe payment_intent not found for this session.' });
+    }
+
+    const refundParams = {
+      payment_intent: paymentIntentId,
+      amount: refundCents,
+      metadata: { order_number: order.order_number, reason: reason || 'Admin refund' },
+    };
+    const refund = stripeOpts
+      ? await stripe.refunds.create(refundParams, stripeOpts)
+      : await stripe.refunds.create(refundParams);
+
+    const newRefundedTotal = Number((alreadyRefunded + refundDollars).toFixed(2));
+    const isFullRefund = newRefundedTotal >= Number(order.total || 0) - 0.01;
+    const nextPayStatus = isFullRefund ? 'refunded' : order.payment_status;
+
+    await db.query(
+      'UPDATE orders SET refunded_amount = ?, refund_reason = ?, refunded_at = NOW(), payment_status = ? WHERE id = ?',
+      [newRefundedTotal, reason || order.refund_reason || null, nextPayStatus, id]
+    );
+    await db.query(
+      `INSERT INTO transactions (order_id, payment_method, provider_ref, amount, currency, status, raw_payload)
+       VALUES (?, 'stripe_refund', ?, ?, ?, 'succeeded', ?)`,
+      [id, refund.id, -refundDollars, tx.currency || 'USD', JSON.stringify(refund)]
+    );
+
+    const payload = { id, order_number: order.order_number, branch_id: order.branch_id, status: order.status, payment_status: nextPayStatus };
+    sse.broadcast('order.updated', payload);
+    res.json({ ok: true, refund_id: refund.id, refunded_amount: newRefundedTotal, payment_status: nextPayStatus });
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Stripe refund failed' });
+  }
+});
+
 // Mark unpaid cash order as No-Show & block phone from future cash orders
 router.post('/orders/:id/no-show', requirePermission('orders.manage'), async (req, res, next) => {
   try {
