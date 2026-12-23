@@ -1,4 +1,16 @@
 <%- include('../partials/head') %>
+<style>
+  @keyframes ossOverduePrep {
+    0%, 100% { box-shadow: 0 0 0 2px #ef4444, 0 0 16px rgba(239, 68, 68, 0.45); border-color: #ef4444; }
+    50%      { box-shadow: 0 0 0 4px #dc2626, 0 0 26px rgba(220, 38, 38, 0.75); border-color: #fca5a5; }
+  }
+  @keyframes ossOverduePickup {
+    0%, 100% { box-shadow: 0 0 0 2px #f59e0b, 0 0 14px rgba(245, 158, 11, 0.45); border-color: #f59e0b; }
+    50%      { box-shadow: 0 0 0 4px #d97706, 0 0 22px rgba(217, 119, 6, 0.75); border-color: #fcd34d; }
+  }
+  .oss-overdue-prep { animation: ossOverduePrep 1.2s ease-in-out infinite; border-width: 2px !important; }
+  .oss-overdue-pickup { animation: ossOverduePickup 1.6s ease-in-out infinite; border-width: 2px !important; }
+</style>
 <main class="min-h-screen p-4 sm:p-6 lg:p-8" style="background: var(--fk-bg); color: var(--fk-heading);">
   <!-- Top Bar -->
   <div class="flex flex-wrap items-center justify-between gap-3 mb-6 pb-4 border-b" style="border-color: var(--fk-border);">
@@ -73,20 +85,51 @@
       </li>`;
   }
 
+  let READY_ALERT_MINS = 30;
+
   function renderSlipCard(o, isReady) {
+    const nowMs = Date.now();
     const totalItems = Number(o.total_items || (o.items || []).reduce((s, it) => s + Math.max(1, Number(it.quantity || 1)), 0));
     const itemsHtml = (o.items || []).length
       ? `<ul class="mt-2 pt-2 border-t border-dashed" style="border-color: var(--fk-border);">${o.items.map(formatSlipItem).join('')}</ul>`
       : '';
-    const accentBorder = isReady ? 'border-emerald-400' : '';
-    const countBadgeCls = isReady
-      ? 'bg-emerald-600 text-white'
-      : 'fk-bg-primary text-white';
+
+    let prepOverdueMins = 0;
+    if (!isReady && (o.status === 'accepted' || o.status === 'preparing') && o.estimated_ready_at) {
+      const diff = Math.floor((nowMs - new Date(o.estimated_ready_at).getTime()) / 60000);
+      if (diff >= 1) prepOverdueMins = diff;
+    }
+    let pickupWaitMins = 0;
+    let pickupOverdue = false;
+    if (isReady) {
+      const readyBase = o.ready_at || o.updated_at;
+      if (readyBase) {
+        pickupWaitMins = Math.max(0, Math.floor((nowMs - new Date(readyBase).getTime()) / 60000));
+        if (READY_ALERT_MINS > 0 && pickupWaitMins >= READY_ALERT_MINS) pickupOverdue = true;
+      }
+    }
+
+    const accentBorder = prepOverdueMins > 0
+      ? 'oss-overdue-prep border-rose-500'
+      : pickupOverdue
+        ? 'oss-overdue-pickup border-amber-500'
+        : isReady
+          ? 'border-emerald-400'
+          : '';
+    const countBadgeCls = prepOverdueMins > 0
+      ? 'bg-rose-600 text-white'
+      : pickupOverdue
+        ? 'bg-amber-500 text-amber-950'
+        : isReady
+          ? 'bg-emerald-600 text-white'
+          : 'fk-bg-primary text-white';
 
     return `
       <article class="rounded-xl border p-3 shadow-sm flex flex-col justify-between ${accentBorder}"
-               style="background: var(--fk-bg); ${isReady ? '' : 'border-color: var(--fk-border);'}">
+               style="background: var(--fk-bg); ${accentBorder ? '' : 'border-color: var(--fk-border);'}">
         <div>
+          ${prepOverdueMins > 0 ? `<div class="mb-2 rounded-lg bg-rose-600 text-white px-2 py-1 text-[11px] font-extrabold flex items-center justify-between gap-1 animate-pulse"><span>⏰ OVERDUE</span><span>+${prepOverdueMins}m</span></div>` : ''}
+          ${pickupOverdue ? `<div class="mb-2 rounded-lg bg-amber-500 text-amber-950 px-2 py-1 text-[11px] font-extrabold flex items-center justify-between gap-1"><span>🛍️ NOT PICKED UP</span><span>${pickupWaitMins}m</span></div>` : ''}
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="font-extrabold text-sm sm:text-base leading-tight truncate" style="color: var(--fk-heading);">
@@ -125,7 +168,8 @@
     try {
       const res = await fetch('/api/admin/oss/orders');
       if (!res.ok) return;
-      const { branch = null, preparing = [], ready = [] } = await res.json();
+      const { branch = null, ready_pickup_alert_minutes = 30, preparing = [], ready = [] } = await res.json();
+      READY_ALERT_MINS = Number(ready_pickup_alert_minutes ?? 30);
       updateStoreStatusBadge(branch);
       document.getElementById('ossPrepCount').textContent = String(preparing.length);
       document.getElementById('ossReadyCount').textContent = String(ready.length);

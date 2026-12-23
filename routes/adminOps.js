@@ -60,6 +60,8 @@ router.patch('/orders/:id/status', requirePermission('orders.manage'), async (re
     if (status === 'accepted' && prepMinutes) {
       estimatedReadyAt = new Date(Date.now() + prepMinutes * 60 * 1000);
       await db.query('UPDATE orders SET status = ?, prep_minutes = ?, estimated_ready_at = ? WHERE id = ?', [status, prepMinutes, estimatedReadyAt, id]);
+    } else if (status === 'ready') {
+      await db.query('UPDATE orders SET status = ?, ready_at = COALESCE(ready_at, NOW()) WHERE id = ?', [status, id]);
     } else {
       await db.query('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
     }
@@ -242,7 +244,7 @@ router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) 
 
     const branchId = scopedBranchId(req);
     const params = [queryStatuses];
-    let sql = `SELECT id, order_number, token, status, customer_name, order_type, prep_minutes, estimated_ready_at, created_at, updated_at
+    let sql = `SELECT id, order_number, token, status, customer_name, order_type, prep_minutes, estimated_ready_at, ready_at, created_at, updated_at
                FROM orders WHERE status IN (?)`;
     if (branchId) { sql += ' AND branch_id = ?'; params.push(branchId); }
     sql += ' ORDER BY updated_at DESC LIMIT 60';
@@ -291,6 +293,7 @@ router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) 
         pause_until: isPaused ? branch.pause_until : null,
         pause_reason: isPaused ? (branch.pause_reason || '') : '',
       } : null,
+      ready_pickup_alert_minutes: Number(site.ready_pickup_alert_minutes ?? 30),
       preparing: enriched.filter((o) => leftStatuses.includes(o.status)),
       ready: enriched.filter((o) => o.status === 'ready'),
     });

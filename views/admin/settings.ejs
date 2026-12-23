@@ -455,6 +455,13 @@
               </label>
             </div>
           </div>
+          <div class="border-t border-borderline pt-2.5 mt-2">
+            <label class="flex flex-wrap items-center gap-2 text-xs text-paragraph">
+              <span class="font-semibold text-heading">Ready for Pickup highlight threshold (minutes, 0 = off):</span>
+              <input name="ready_pickup_alert_minutes" type="number" min="0" max="720" value="30" class="fk-input w-24 py-1.5" />
+              <span>Highlights orders still sitting in Ready after this many minutes. (Accepted/Preparing orders flash red automatically once past their prep time.)</span>
+            </label>
+          </div>
         </div>
         <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
           <div class="text-xs font-bold uppercase tracking-wider text-heading">Customer Order Tracker — Visible Status Steps</div>
@@ -920,7 +927,7 @@
     'commitment_box2_icon', 'commitment_box2_title', 'commitment_box2_desc',
     'commitment_box3_icon', 'commitment_box3_title', 'commitment_box3_desc',
     'commitment_box4_icon', 'commitment_box4_title', 'commitment_box4_desc',
-    'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds', 'wifi_drop_silence_seconds', 'wifi_drop_grace_seconds',
+    'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds', 'wifi_drop_silence_seconds', 'wifi_drop_grace_seconds', 'ready_pickup_alert_minutes',
     'tip_presets', 'loyalty_points_per_dollar', 'loyalty_redeem_points_unit', 'loyalty_redeem_dollar_value',
     'z_report_hour', 'unavailable_daily_reminder_hour',
     'smtp_provider', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from_name', 'smtp_from_email',
