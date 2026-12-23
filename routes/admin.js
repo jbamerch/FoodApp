@@ -945,9 +945,12 @@ router.delete('/items/:id', requirePermission('menu.manage'), async (req, res, n
 router.get('/orders', requirePermission('orders.view'), async (req, res, next) => {
   try {
     const branchId = req.user.role_name === 'admin' && req.query.branch_id ? Number(req.query.branch_id) : req.user.branch_id;
+    const orderClause = `ORDER BY CASE WHEN status IN ('pending','accepted','preparing','ready') THEN 0 ELSE 1 END ASC,
+                         CASE WHEN status IN ('pending','accepted','preparing','ready') THEN created_at END ASC,
+                         created_at DESC LIMIT 100`;
     const sql = branchId
-      ? 'SELECT * FROM orders WHERE branch_id = ? ORDER BY created_at DESC LIMIT 100'
-      : 'SELECT * FROM orders ORDER BY created_at DESC LIMIT 100';
+      ? `SELECT * FROM orders WHERE branch_id = ? ${orderClause}`
+      : `SELECT * FROM orders ${orderClause}`;
     const [orders] = await db.query(sql, branchId ? [branchId] : []);
     res.json({ orders });
   } catch (err) {

@@ -595,13 +595,20 @@
         </div>
         <% } %>
 
-        <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-2">
-          <div class="text-xs font-bold text-heading">Order Receiver Toolbar — Visible Buttons</div>
+        <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-3">
+          <div class="text-xs font-bold text-heading">Order Receiver Toolbar &amp; Card Size</div>
           <div class="grid gap-2 sm:grid-cols-2 pt-1 text-xs font-semibold text-heading">
             <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_busy_mode" checked /> Busy Mode (+10 / +20 / +30m)</label>
             <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_pause_controls" checked /> Pause Ordering (30m / 1h / Pause)</label>
             <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_test_beep" checked /> "Test Beep" Button</label>
             <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_quick86" checked /> "Sold Out / Unavailable" Button</label>
+          </div>
+          <div class="border-t border-borderline pt-3">
+            <label class="block text-xs font-bold text-heading mb-1">Order Card Density on Order Receiver</label>
+            <select name="tablet_card_size" class="fk-input text-xs sm:max-w-md">
+              <option value="compact">Compact Cards (Fit more orders — show item count, click card to view items)</option>
+              <option value="detailed">Detailed Cards (Larger cards — show all items inline on every card)</option>
+            </select>
           </div>
         </div>
       </div>
@@ -1092,7 +1099,7 @@
     'commitment_box4_icon', 'commitment_box4_title', 'commitment_box4_desc',
     'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds', 'wifi_drop_silence_seconds', 'wifi_drop_grace_seconds', 'ready_pickup_alert_minutes',
     'tip_presets', 'loyalty_points_per_dollar', 'loyalty_redeem_points_unit', 'loyalty_redeem_dollar_value',
-    'z_report_hour', 'unavailable_daily_reminder_hour',
+    'z_report_hour', 'unavailable_daily_reminder_hour', 'tablet_card_size',
     'smtp_provider', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from_name', 'smtp_from_email',
     'stripe_settlement_mode', 'stripe_payout_schedule', 'stripe_connect_account_id', 'stripe_currency', 'platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis',
   ];

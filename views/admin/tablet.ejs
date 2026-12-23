@@ -105,17 +105,34 @@
     <% } %>
   </div>
 
+  <% const isCompactCards = (site?.tablet_card_size || 'compact') === 'compact'; %>
   <!-- Incoming Pending Orders -->
   <section class="space-y-3">
     <h2 class="text-sm font-bold uppercase tracking-wider text-rose-400">New / Pending Orders (<span id="pendingCount">0</span>)</h2>
-    <div id="pendingGrid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+    <div id="pendingGrid" class="grid <%= isCompactCards ? 'gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'gap-4 md:grid-cols-2 xl:grid-cols-3' %>"></div>
   </section>
 
   <!-- In Progress / Ready Orders -->
   <section class="space-y-3">
     <h2 class="text-sm font-bold uppercase tracking-wider text-brand-gold">Active Kitchen Orders (<span id="activeCount">0</span>)</h2>
-    <div id="activeGrid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+    <div id="activeGrid" class="grid <%= isCompactCards ? 'gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'gap-4 md:grid-cols-2 xl:grid-cols-3' %>"></div>
   </section>
+
+  <!-- Order Detail Modal (Opens when clicking any order card) -->
+  <div id="orderDetailModal" class="fixed inset-0 bg-black/75 hidden items-center justify-center p-3 sm:p-4 z-50">
+    <div class="bg-brand-surface border border-slate-700 rounded-2xl p-5 w-full max-w-lg max-h-[90vh] flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+        <div class="min-w-0">
+          <h3 id="odModalName" class="text-xl font-extrabold text-white truncate">Customer</h3>
+          <div id="odModalMeta" class="text-xs text-brand-muted mt-0.5"></div>
+        </div>
+        <button type="button" onclick="closeOrderDetail()" class="w-8 h-8 rounded-full border border-slate-700 text-brand-muted text-xl leading-none shrink-0">&times;</button>
+      </div>
+      <div id="odModalAlerts" class="space-y-2 empty:hidden"></div>
+      <div id="odModalItems" class="overflow-y-auto flex-1 space-y-2 pr-1"></div>
+      <div id="odModalActions" class="pt-3 border-t border-slate-800 space-y-2"></div>
+    </div>
+  </div>
 
   <!-- Quick 86 / Unavailable Items & Categories Modal -->
   <div id="quick86Modal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-3 sm:p-4 z-50">
@@ -147,6 +164,9 @@
   let quick86Categories = [];
   let quick86Items = [];
   let branchState = {};
+  let latestOrdersMap = new Map();
+  const TABLET_CARD_SIZE = <%- JSON.stringify(site?.tablet_card_size || 'compact') %>;
+  const IS_COMPACT = TABLET_CARD_SIZE === 'compact';
   const WIFI_ALARM_ENABLED = <%- JSON.stringify(site?.wifi_drop_alarm_enabled !== '0') %>;
   const WIFI_SILENCE_MS = <%- JSON.stringify(Math.max(5, parseInt(site?.wifi_drop_silence_seconds || '60', 10) || 60) * 1000) %>;
   const WIFI_GRACE_MS = <%- JSON.stringify(Math.max(0, parseInt(site?.wifi_drop_grace_seconds || '0', 10) || 0) * 1000) %>;
@@ -373,41 +393,58 @@
     if (pending.length > 0) startAlarmLoop();
     if (pending.length === 0) stopAlarmLoop();
 
-    document.getElementById('pendingGrid').innerHTML = pending.length ? pending.map(o => `
-      <div class="rounded-2xl bg-brand-surface border-2 border-rose-500 p-4 flex flex-col justify-between gap-3 shadow-lg">
-        <div class="space-y-2.5">
+    latestOrdersMap = new Map(orders.map((o) => [Number(o.id), o]));
+    const countOrderItems = (o) => (o.items || []).reduce((s, it) => s + Math.max(1, Number(it.quantity || 1)), 0);
+
+    document.getElementById('pendingGrid').innerHTML = pending.length ? pending.map(o => {
+      const totalItems = countOrderItems(o);
+      return `
+      <div onclick="openOrderDetail(${o.id})" role="button" tabindex="0"
+        class="rounded-2xl bg-brand-surface border-2 border-rose-500 ${IS_COMPACT ? 'p-3.5 gap-2.5' : 'p-4 gap-3'} flex flex-col justify-between shadow-lg cursor-pointer hover:border-rose-400 transition">
+        <div class="space-y-2">
           <div class="flex items-start justify-between gap-2">
-            <div>
-              <div class="text-3xl font-extrabold text-brand-gold">#${escHtml(o.token || '--')}</div>
-              <div class="text-xs text-brand-muted">${escHtml(o.order_number)} · ${escHtml(o.customer_name || 'Guest')}</div>
+            <div class="min-w-0">
+              <div class="${IS_COMPACT ? 'text-lg' : 'text-xl'} font-extrabold text-white leading-tight truncate">${escHtml(o.customer_name || 'Guest')}</div>
+              <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                <span class="text-xs font-mono font-bold text-brand-gold">#${escHtml(o.token || o.id)}</span>
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200">${totalItems} ${totalItems === 1 ? 'Item' : 'Items'}</span>
+              </div>
             </div>
-            <div class="text-right">
-              <div class="text-lg font-extrabold text-white">${fmt(o.total)}</div>
-              <span class="text-[11px] font-bold px-2 py-0.5 rounded ${o.payment_status === 'paid' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">${o.payment_status === 'paid' ? 'PAID' : 'PAY AT PICKUP'}</span>
+            <div class="text-right shrink-0">
+              <div class="${IS_COMPACT ? 'text-base' : 'text-lg'} font-extrabold text-brand-gold">${fmt(o.total)}</div>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded ${o.payment_status === 'paid' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'}">${o.payment_status === 'paid' ? 'PAID' : 'CASH'}</span>
             </div>
           </div>
-          ${o.scheduled_pickup_at ? `<div class="text-xs font-bold px-2.5 py-1 rounded bg-sky-50 text-sky-800">🕒 Scheduled: ${new Date(o.scheduled_pickup_at).toLocaleString()}</div>` : ''}
-          <div class="space-y-1.5 border-t border-slate-800 pt-2">${renderOrderItems(o.items)}</div>
-          ${o.notes ? `<div class="text-xs bg-amber-500/15 text-amber-300 rounded p-2 font-semibold">Order Note: ${escHtml(o.notes)}</div>` : ''}
+          ${o.scheduled_pickup_at ? `<div class="text-[11px] font-bold px-2 py-1 rounded bg-sky-50 text-sky-800">🕒 ${new Date(o.scheduled_pickup_at).toLocaleString()}</div>` : ''}
+          ${IS_COMPACT
+            ? `<div class="text-[11px] text-brand-muted border-t border-slate-800 pt-1.5 flex items-center justify-between">
+                 <span>${o.notes ? '📝 Has order note · ' : ''}Tap to view ${totalItems} item${totalItems === 1 ? '' : 's'}</span>
+                 <span class="text-brand-gold font-bold">Details →</span>
+               </div>`
+            : `<div class="space-y-1.5 border-t border-slate-800 pt-2">${renderOrderItems(o.items)}</div>
+               ${o.notes ? `<div class="text-xs bg-amber-500/15 text-amber-300 rounded p-2 font-semibold">Order Note: ${escHtml(o.notes)}</div>` : ''}`
+          }
         </div>
-        <div class="space-y-2 pt-2 border-t border-slate-800">
-          <div class="text-[11px] font-bold uppercase text-brand-muted">Accept with Prep Time:</div>
-          <div class="grid grid-cols-4 gap-1.5">
-            ${[15, 25, 35, 45].map(m => `<button type="button" onclick="acceptOrder(${o.id}, ${m})" class="py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm hover:opacity-90">${m}m</button>`).join('')}
+        <div class="space-y-1.5 pt-2 border-t border-slate-800" onclick="event.stopPropagation()">
+          <div class="text-[10px] font-bold uppercase text-brand-muted">Accept (Prep Time):</div>
+          <div class="grid grid-cols-4 gap-1">
+            ${[15, 25, 35, 45].map(m => `<button type="button" onclick="acceptOrder(${o.id}, ${m})" class="${IS_COMPACT ? 'py-2 text-xs' : 'py-2.5 text-sm'} rounded-xl bg-emerald-600 text-white font-extrabold hover:opacity-90">${m}m</button>`).join('')}
           </div>
-          <div class="flex gap-2">
-            <% if (can('tablet.reject')) { %><button type="button" onclick="rejectOrder(${o.id}, '${escHtml(o.order_number)}')" class="flex-1 py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold">Reject</button><% } %>
-            <button type="button" onclick="printTicket(${o.id})" class="px-3 py-2 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">🖨 Print</button>
+          <div class="flex gap-1.5">
+            <% if (can('tablet.reject')) { %><button type="button" onclick="rejectOrder(${o.id}, '${escHtml(o.order_number)}')" class="flex-1 py-1.5 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold">Reject</button><% } %>
+            <button type="button" onclick="printTicket(${o.id})" class="px-3 py-1.5 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">🖨</button>
           </div>
         </div>
-      </div>`).join('') : '<div class="col-span-full rounded-xl bg-brand-surface border border-slate-800 p-6 text-sm text-brand-muted text-center">No new pending orders right now.</div>';
+      </div>`;
+    }).join('') : '<div class="col-span-full rounded-xl bg-brand-surface border border-slate-800 p-6 text-sm text-brand-muted text-center">No new pending orders right now.</div>';
 
     const SKIP_PREPARING = <%- JSON.stringify(site?.status_show_preparing === '0') %>;
     const READY_ALERT_MINS = <%- JSON.stringify(Number(site?.ready_pickup_alert_minutes ?? 30)) %>;
     const nowMs = Date.now();
     document.getElementById('activeGrid').innerHTML = active.length ? active.map(o => {
+      const totalItems = countOrderItems(o);
       const next = o.status === 'accepted' ? (SKIP_PREPARING ? 'ready' : 'preparing') : o.status === 'preparing' ? 'ready' : 'completed';
-      const nextLabel = next === 'preparing' ? 'Start Preparing' : next === 'ready' ? 'Mark Ready for Pickup' : 'Mark Picked Up';
+      const nextLabel = next === 'preparing' ? 'Start Preparing' : next === 'ready' ? 'Mark Ready' : 'Mark Picked Up';
 
       // 1) Overdue Prep: accepted/preparing past estimated_ready_at
       let prepOverdueMins = 0;
@@ -436,31 +473,96 @@
             : 'border-slate-700';
 
       return `
-      <div class="rounded-2xl bg-brand-surface border p-4 flex flex-col justify-between gap-3 ${cardAlertCls}">
+      <div onclick="openOrderDetail(${o.id})" role="button" tabindex="0"
+        class="rounded-2xl bg-brand-surface border ${IS_COMPACT ? 'p-3.5 gap-2.5' : 'p-4 gap-3'} flex flex-col justify-between cursor-pointer hover:border-brand-gold transition ${cardAlertCls}">
         <div class="space-y-2">
-          ${hasArrived ? `<div class="rounded-lg bg-cyan-500 text-slate-950 px-2.5 py-1.5 text-xs font-extrabold flex items-center justify-between gap-2 animate-pulse"><span>🚗 CUSTOMER HERE</span><span class="truncate">${escHtml(o.arrival_note || 'At pickup')}</span></div>` : ''}
-          ${prepOverdueMins > 0 ? `<div class="rounded-lg bg-rose-600 text-white px-2.5 py-1.5 text-xs font-extrabold flex items-center justify-between gap-2 animate-pulse"><span>⏰ OVERDUE PREP</span><span>+${prepOverdueMins} min past ETA</span></div>` : ''}
-          ${pickupOverdue && !hasArrived ? `<div class="rounded-lg bg-amber-500 text-amber-950 px-2.5 py-1.5 text-xs font-extrabold flex items-center justify-between gap-2"><span>🛍️ NOT PICKED UP</span><span>Waiting ${pickupWaitMins} min</span></div>` : ''}
+          ${hasArrived ? `<div class="rounded-lg bg-cyan-500 text-slate-950 px-2.5 py-1 text-[11px] font-extrabold flex items-center justify-between gap-2 animate-pulse"><span>🚗 HERE</span><span class="truncate">${escHtml(o.arrival_note || 'At pickup')}</span></div>` : ''}
+          ${prepOverdueMins > 0 ? `<div class="rounded-lg bg-rose-600 text-white px-2.5 py-1 text-[11px] font-extrabold flex items-center justify-between gap-2 animate-pulse"><span>⏰ OVERDUE</span><span>+${prepOverdueMins}m</span></div>` : ''}
+          ${pickupOverdue && !hasArrived ? `<div class="rounded-lg bg-amber-500 text-amber-950 px-2.5 py-1 text-[11px] font-extrabold flex items-center justify-between gap-2"><span>🛍️ WAITING</span><span>${pickupWaitMins}m</span></div>` : ''}
           <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-2xl font-extrabold text-brand-gold">#${escHtml(o.token || '--')}</span>
-              <span class="ml-2 text-[11px] uppercase px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">${escHtml(o.status)}</span>
-              <div class="text-xs text-brand-muted mt-0.5">${escHtml(o.order_number)} · ${escHtml(o.customer_name || 'Guest')}</div>
+            <div class="min-w-0">
+              <div class="${IS_COMPACT ? 'text-base sm:text-lg' : 'text-xl'} font-extrabold text-white leading-tight truncate">${escHtml(o.customer_name || 'Guest')}</div>
+              <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                <span class="text-xs font-mono font-bold text-brand-gold">#${escHtml(o.token || o.id)}</span>
+                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-white">${totalItems} ${totalItems === 1 ? 'Item' : 'Items'}</span>
+                <span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">${escHtml(o.status)}</span>
+              </div>
             </div>
-            <div class="text-right">
-              <div class="font-bold text-white">${fmt(o.total)}</div>
-              ${o.estimated_ready_at ? `<div class="text-[11px] ${prepOverdueMins > 0 ? 'text-rose-400 font-extrabold' : 'text-emerald-300 font-semibold'}">ETA ${new Date(o.estimated_ready_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>` : ''}
+            <div class="text-right shrink-0">
+              <div class="font-extrabold text-brand-gold">${fmt(o.total)}</div>
+              ${o.estimated_ready_at ? `<div class="text-[10.5px] ${prepOverdueMins > 0 ? 'text-rose-400 font-extrabold' : 'text-emerald-300 font-semibold'}">ETA ${new Date(o.estimated_ready_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>` : ''}
             </div>
           </div>
-          <div class="space-y-1.5 border-t border-slate-800 pt-2">${renderOrderItems(o.items)}</div>
+          ${IS_COMPACT
+            ? `<div class="text-[11px] text-brand-muted border-t border-slate-800 pt-1.5 flex items-center justify-between">
+                 <span>${o.notes ? '📝 Note · ' : ''}Tap to view items</span>
+                 <span class="text-brand-gold font-bold">Items →</span>
+               </div>`
+            : `<div class="space-y-1.5 border-t border-slate-800 pt-2">${renderOrderItems(o.items)}</div>`
+          }
         </div>
-        <div class="flex gap-2 pt-2 border-t border-slate-800">
-          <button type="button" onclick="updateStatus(${o.id}, '${next}')" class="flex-1 py-2.5 rounded-xl bg-brand-gold text-brand-navy font-extrabold text-sm">${nextLabel}</button>
-          <button type="button" onclick="printTicket(${o.id})" class="px-3 py-2.5 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">🖨</button>
+        <div class="flex gap-1.5 pt-2 border-t border-slate-800" onclick="event.stopPropagation()">
+          <button type="button" onclick="updateStatus(${o.id}, '${next}')" class="flex-1 ${IS_COMPACT ? 'py-2 text-xs' : 'py-2.5 text-sm'} rounded-xl bg-brand-gold text-brand-navy font-extrabold">${nextLabel}</button>
+          <button type="button" onclick="printTicket(${o.id})" class="px-3 ${IS_COMPACT ? 'py-2' : 'py-2.5'} rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">🖨</button>
         </div>
       </div>`;
     }).join('') : '<div class="col-span-full rounded-xl bg-brand-surface border border-slate-800 p-6 text-sm text-brand-muted text-center">No active orders in progress.</div>';
   }
+
+  window.openOrderDetail = (id) => {
+    const o = latestOrdersMap.get(Number(id));
+    if (!o) return;
+    const totalItems = (o.items || []).reduce((s, it) => s + Math.max(1, Number(it.quantity || 1)), 0);
+    document.getElementById('odModalName').textContent = o.customer_name || 'Guest';
+    document.getElementById('odModalMeta').innerHTML = `
+      <span class="font-mono font-bold text-brand-gold">#${escHtml(o.token || o.id)}</span>
+      · ${totalItems} ${totalItems === 1 ? 'Item' : 'Items'}
+      · <strong class="text-white">${fmt(o.total)}</strong> (${o.payment_status === 'paid' ? 'PAID' : 'PAY AT PICKUP'})
+      ${o.customer_phone ? ` · ${escHtml(o.customer_phone)}` : ''}
+      · ${escHtml(o.status).toUpperCase()}
+    `;
+    const alerts = [];
+    if (o.customer_arrived_at) alerts.push(`<div class="rounded-lg bg-cyan-500 text-slate-950 px-3 py-2 text-xs font-extrabold">🚗 CUSTOMER HERE: ${escHtml(o.arrival_note || 'At pickup')}</div>`);
+    if (o.scheduled_pickup_at) alerts.push(`<div class="rounded-lg bg-sky-50 text-sky-800 px-3 py-2 text-xs font-bold">🕒 Scheduled Pickup: ${new Date(o.scheduled_pickup_at).toLocaleString()}</div>`);
+    if (o.notes) alerts.push(`<div class="rounded-lg bg-amber-500/15 text-amber-300 px-3 py-2 text-xs font-semibold">Order Note: ${escHtml(o.notes)}</div>`);
+    document.getElementById('odModalAlerts').innerHTML = alerts.join('');
+    document.getElementById('odModalItems').innerHTML = renderOrderItems(o.items);
+
+    const SKIP_PREPARING = <%- JSON.stringify(site?.status_show_preparing === '0') %>;
+    const actionsEl = document.getElementById('odModalActions');
+    if (o.status === 'pending') {
+      actionsEl.innerHTML = `
+        <div class="text-[11px] font-bold uppercase text-brand-muted">Accept with Prep Time:</div>
+        <div class="grid grid-cols-4 gap-1.5">
+          ${[15, 25, 35, 45].map(m => `<button type="button" onclick="acceptOrder(${o.id}, ${m}); closeOrderDetail();" class="py-2.5 rounded-xl bg-emerald-600 text-white font-extrabold text-sm">${m}m</button>`).join('')}
+        </div>
+        <div class="flex gap-2">
+          <% if (can('tablet.reject')) { %><button type="button" onclick="rejectOrder(${o.id}, '${escHtml(o.order_number)}'); closeOrderDetail();" class="flex-1 py-2 rounded-xl border border-rose-300 bg-rose-50 text-rose-700 text-xs font-bold">Reject</button><% } %>
+          <button type="button" onclick="printTicket(${o.id})" class="px-4 py-2 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">🖨 Print Ticket</button>
+        </div>`;
+    } else {
+      const next = o.status === 'accepted' ? (SKIP_PREPARING ? 'ready' : 'preparing') : o.status === 'preparing' ? 'ready' : 'completed';
+      const nextLabel = next === 'preparing' ? 'Start Preparing' : next === 'ready' ? 'Mark Ready for Pickup' : 'Mark Picked Up';
+      actionsEl.innerHTML = `
+        <div class="flex gap-2">
+          <button type="button" onclick="updateStatus(${o.id}, '${next}'); closeOrderDetail();" class="flex-1 py-2.5 rounded-xl bg-brand-gold text-brand-navy font-extrabold text-sm">${nextLabel}</button>
+          <button type="button" onclick="printTicket(${o.id})" class="px-4 py-2.5 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">🖨 Print</button>
+        </div>`;
+    }
+
+    const modal = document.getElementById('orderDetailModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  };
+
+  window.closeOrderDetail = () => {
+    const modal = document.getElementById('orderDetailModal');
+    modal?.classList.add('hidden');
+    modal?.classList.remove('flex');
+  };
+  document.getElementById('orderDetailModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'orderDetailModal') closeOrderDetail();
+  });
 
   async function loadState() {
     const controller = new AbortController();

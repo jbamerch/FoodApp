@@ -247,7 +247,7 @@ router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) 
     let sql = `SELECT id, order_number, token, status, customer_name, order_type, prep_minutes, estimated_ready_at, ready_at, customer_arrived_at, arrival_note, created_at, updated_at
                FROM orders WHERE status IN (?)`;
     if (branchId) { sql += ' AND branch_id = ?'; params.push(branchId); }
-    sql += ' ORDER BY updated_at DESC LIMIT 60';
+    sql += ' ORDER BY created_at ASC LIMIT 60';
     const [orders] = await db.query(sql, params);
 
     const orderIds = orders.map((o) => o.id);

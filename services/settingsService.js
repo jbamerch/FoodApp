@@ -232,6 +232,7 @@ const DEFAULTS = {
   tablet_show_pause_controls: '1',
   tablet_show_test_beep: '1',
   tablet_show_quick86: '1',
+  tablet_card_size: 'compact', // 'compact' | 'detailed'
   unavailable_daily_reminder_hour: '9',
   // Order Status Screen (OSS) — Visible Pending / Preparing Orders
   oss_show_pending: '0',
@@ -376,6 +377,7 @@ async function saveSiteSettings(input = {}) {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 0 ? String(Math.min(600, n)) : '0';
     }
+    if (k === 'tablet_card_size' && !['compact', 'detailed'].includes(val)) val = 'compact';
     if (k === 'ready_pickup_alert_minutes') {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 0 ? String(Math.min(720, n)) : '30';
