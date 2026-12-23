@@ -4,10 +4,81 @@
     branchId: document.getElementById('branchSelect')?.value || '',
     categoryId: params.get('cat') || '',
     search: params.get('q') || '',
-    dietFilter: 'all', // all | vegan
+    dietFilter: 'all', // all | vegan | favorites
     categories: [],
     items: [],
+    favorites: new Set(),
+    favoritesLoggedIn: false,
   };
+
+  function getBagCountsMap() {
+    const map = new Map();
+    if (window.FoodAppGroupCart && window.FoodAppGroupCart.isActive()) {
+      const gItems = window.FoodAppGroupCart.getItems() || [];
+      gItems.forEach((c) => {
+        const id = Number(c.item_id);
+        map.set(id, (map.get(id) || 0) + Math.max(1, Number(c.qty || 1)));
+      });
+      return map;
+    }
+    try {
+      const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
+      cart.forEach((c) => {
+        const id = Number(c.item_id);
+        map.set(id, (map.get(id) || 0) + Math.max(1, Number(c.qty || 1)));
+      });
+    } catch {}
+    return map;
+  }
+
+  function updateCardBagBadges() {
+    const counts = getBagCountsMap();
+    document.querySelectorAll('[data-in-bag-badge]').forEach((el) => {
+      const qty = counts.get(Number(el.dataset.inBagBadge)) || 0;
+      if (qty > 0) {
+        el.textContent = `${qty} in bag`;
+        el.classList.remove('hidden');
+      } else {
+        el.textContent = '';
+        el.classList.add('hidden');
+      }
+    });
+  }
+  window.syncFoodAppMenuBagBadges = updateCardBagBadges;
+
+  async function loadFavorites() {
+    try {
+      const d = await (await fetch('/api/favorites')).json();
+      state.favoritesLoggedIn = Boolean(d.logged_in);
+      if (state.favoritesLoggedIn) {
+        state.favorites = new Set((d.item_ids || []).map(Number));
+        return;
+      }
+    } catch {}
+    try {
+      const local = JSON.parse(localStorage.getItem('foodapp_guest_favorites') || '[]');
+      state.favorites = new Set((Array.isArray(local) ? local : []).map(Number));
+    } catch { state.favorites = new Set(); }
+  }
+
+  async function toggleFavorite(itemId) {
+    const id = Number(itemId);
+    if (state.favoritesLoggedIn) {
+      try {
+        const res = await fetch(`/api/favorites/${id}/toggle`, { method: 'POST' });
+        const d = await res.json();
+        if (res.ok) {
+          state.favorites = new Set((d.item_ids || []).map(Number));
+          renderItems();
+          return;
+        }
+      } catch {}
+    }
+    if (state.favorites.has(id)) state.favorites.delete(id);
+    else state.favorites.add(id);
+    try { localStorage.setItem('foodapp_guest_favorites', JSON.stringify([...state.favorites])); } catch {}
+    renderItems();
+  }
 
   const els = {
     branchSelect: document.getElementById('branchSelect'),
@@ -139,33 +210,50 @@
     els.catSheetOverlay?.classList.remove('flex');
   }
 
-  function quickAddSimpleItem(item) {
+  async function quickAddSimpleItem(item) {
+    const entry = {
+      branch_id: state.branchId,
+      item_id: item.id,
+      name: item.name,
+      base_price: Number(item.price || 0),
+      qty: 1,
+      variation_id: null,
+      variation_ids: [],
+      variation: null,
+      variation_details: [],
+      extra_ids: [],
+      extras: [],
+      extra_details: [],
+      notes: '',
+      lineTotal: Number(item.price),
+    };
+
+    if (window.FoodAppGroupCart && window.FoodAppGroupCart.isActive()) {
+      await window.FoodAppGroupCart.addItem(entry);
+      updateCardBagBadges();
+      const toast = document.getElementById('itemAddedToast');
+      const txt = document.getElementById('itemAddedToastText');
+      if (toast && txt) {
+        txt.textContent = `Added ${item.name} to Group Bag`;
+        toast.classList.remove('hidden');
+        clearTimeout(quickAddSimpleItem._t);
+        quickAddSimpleItem._t = setTimeout(() => toast.classList.add('hidden'), 2400);
+      }
+      return;
+    }
+
     const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
     const existing = cart.find((c) => Number(c.item_id) === Number(item.id) && !c.variation_id && !(c.extra_ids || []).length && !c.notes);
     if (existing) {
       existing.qty += 1;
       existing.lineTotal = Number(item.price) * existing.qty;
     } else {
-      cart.push({
-        branch_id: state.branchId,
-        item_id: item.id,
-        name: item.name,
-        base_price: Number(item.price || 0),
-        qty: 1,
-        variation_id: null,
-        variation_ids: [],
-        variation: null,
-        variation_details: [],
-        extra_ids: [],
-        extras: [],
-        extra_details: [],
-        notes: '',
-        lineTotal: Number(item.price),
-      });
+      cart.push(entry);
     }
     localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
     if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
     if (typeof window.refreshFoodAppBagDrawer === 'function') window.refreshFoodAppBagDrawer();
+    updateCardBagBadges();
     const toast = document.getElementById('itemAddedToast');
     const txt = document.getElementById('itemAddedToastText');
     if (toast && txt) {
@@ -190,6 +278,7 @@
       onAdded: () => {
         if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
         if (typeof window.refreshFoodAppBagDrawer === 'function') window.refreshFoodAppBagDrawer();
+        updateCardBagBadges();
       },
     });
   }
@@ -197,7 +286,11 @@
   function renderItems() {
     const q = state.search.trim().toLowerCase();
     const filtered = state.items.filter((i) => {
-      if (!q && state.categoryId !== 'all' && String(i.category_id) !== String(state.categoryId)) return false;
+      if (state.dietFilter === 'favorites') {
+        if (!state.favorites.has(Number(i.id))) return false;
+      } else if (!q && state.categoryId !== 'all' && String(i.category_id) !== String(state.categoryId)) {
+        return false;
+      }
       if (q && !(`${i.name || ''} ${i.description || ''}`.toLowerCase().includes(q))) return false;
       if (state.dietFilter === 'vegan' && i.dietary_type !== 'vegan') return false;
       return true;
@@ -205,9 +298,11 @@
 
     const activeCat = state.categories.find((c) => String(c.id) === String(state.categoryId));
     if (els.heading) {
-      els.heading.textContent = q
-        ? `Search: "${state.search.trim()}"`
-        : (activeCat ? activeCat.name : 'All Menu Items');
+      els.heading.textContent = state.dietFilter === 'favorites'
+        ? 'My Favorite Dishes'
+        : q
+          ? `Search: "${state.search.trim()}"`
+          : (activeCat ? activeCat.name : 'All Menu Items');
     }
     if (els.count) els.count.textContent = `${filtered.length} ${filtered.length === 1 ? 'dish' : 'dishes'}`;
 
@@ -230,18 +325,29 @@
 
     const withImages = showImages();
     const foodIcons = window.FOODAPP_FOOD_ICONS;
+    const bagCounts = getBagCountsMap();
 
     els.grid.innerHTML = filtered.map((i) => {
       const soldOut = Boolean(i.sold_out_today);
       const hasPhoto = withImages && i.image_url && !(foodIcons && foodIcons.isIconUrl(i.image_url));
       const isVeg = i.dietary_type === 'veg' || i.dietary_type === 'vegan';
+      const inBagQty = bagCounts.get(Number(i.id)) || 0;
+      const isFav = state.favorites.has(Number(i.id));
       return `
         <div ${soldOut ? '' : `data-open-item="${i.id}" role="button" tabindex="0"`} class="sf-card ${soldOut ? 'opacity-55 cursor-not-allowed' : 'sf-card-interactive cursor-pointer'} p-3.5 sm:p-4 flex items-center justify-between gap-3.5">
           <div class="min-w-0 flex-1">
-            <div class="font-bold text-[15px] leading-snug mb-1" style="color: var(--sf-text-heading);">${i.name}</div>
+            <div class="flex items-start justify-between gap-2 mb-1">
+              <div class="font-bold text-[15px] leading-snug" style="color: var(--sf-text-heading);">${i.name}</div>
+              <button type="button" data-fav-item="${i.id}" aria-label="${isFav ? 'Remove from favorites' : 'Save to favorites'}" title="${isFav ? 'Saved in Favorites' : 'Save to Favorites'}"
+                class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-base leading-none transition hover:scale-110 cursor-pointer"
+                style="color: ${isFav ? '#e11d48' : 'var(--sf-text-muted)'};">
+                ${isFav ? '♥' : '♡'}
+              </button>
+            </div>
             ${i.description ? `<p class="sf-dish-desc text-xs sm:text-[13px] leading-relaxed mb-2.5" style="color: var(--sf-text-body);">${i.description}</p>` : ''}
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold text-sm" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
+              <span data-in-bag-badge="${i.id}" class="${inBagQty > 0 ? '' : 'hidden'} text-[10.5px] font-extrabold px-2 py-0.5 rounded-full" style="background: var(--sf-color-primary); color: var(--sf-btn-primary-text);">${inBagQty > 0 ? `${inBagQty} in bag` : ''}</span>
               ${soldOut ? '<span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700">Sold Out</span>' : ''}
               ${!soldOut && isVeg ? `<span class="sf-badge-veg text-[10.5px] font-bold px-2 py-0.5 rounded-md">${i.dietary_type === 'vegan' ? 'Vegan' : 'Veg'}</span>` : ''}
               ${!soldOut && i.is_featured ? '<span class="sf-badge-pop text-[10.5px] font-bold px-2 py-0.5 rounded-md">Popular</span>' : ''}
@@ -257,6 +363,13 @@
           `)}
         </div>`;
     }).join('');
+
+    els.grid.querySelectorAll('[data-fav-item]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFavorite(Number(btn.dataset.favItem));
+      });
+    });
 
     els.grid.querySelectorAll('[data-open-item]').forEach((el) => {
       el.addEventListener('click', () => openItem(Number(el.dataset.openItem), false));
@@ -275,7 +388,10 @@
   async function loadMenu() {
     const lang = window.FOODAPP_LANG || 'en';
     const url = `/api/menu?lang=${encodeURIComponent(lang)}&branch_id=${encodeURIComponent(state.branchId)}`;
-    const data = await (await fetch(url)).json();
+    const [data] = await Promise.all([
+      fetch(url).then((r) => r.json()),
+      loadFavorites(),
+    ]);
     state.categories = data.categories || [];
     state.items = data.items || [];
     window.FOODAPP_MENU_ITEMS = state.items;

@@ -3,6 +3,23 @@
 
 <input type="hidden" id="branchSelect" value="<%= selectedBranchId || '' %>" />
 
+<!-- Active Group Order Banner (shown when ordering via a shared ?group= link) -->
+<div id="sfGroupBanner" class="hidden border-b px-4 py-2.5 text-xs" style="background: var(--sf-cat-active-bg); border-color: var(--sf-color-primary); color: var(--sf-cat-active-text);">
+  <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2 font-bold">
+      <span>👥 Group Order <span id="sfGroupBannerCode" class="font-mono"></span></span>
+      <span class="opacity-75">·</span>
+      <span>Adding as <strong id="sfGroupBannerName">Guest</strong></span>
+      <button type="button" id="sfGroupChangeNameBtn" class="underline font-semibold ml-1 cursor-pointer">Change</button>
+    </div>
+    <div class="flex items-center gap-2">
+      <button type="button" id="sfGroupCopyLinkBtn" class="px-2.5 py-1 rounded-lg font-bold border cursor-pointer" style="background: var(--sf-bg-card); border-color: var(--sf-color-primary); color: var(--sf-text-heading);">Copy Invite Link</button>
+      <button type="button" id="sfGroupViewBagBtn" class="px-2.5 py-1 rounded-lg font-bold cursor-pointer" style="background: var(--sf-color-primary); color: var(--sf-btn-primary-text);">View Group Bag</button>
+      <button type="button" id="sfGroupLeaveBtn" class="underline font-semibold cursor-pointer opacity-80 hover:opacity-100">Leave</button>
+    </div>
+  </div>
+</div>
+
 <!-- 1. Compact Search & Quick Filter Bar (No giant hero on Menu Page) -->
 <div class="border-b py-3.5" style="background: var(--sf-bg-card); border-color: var(--sf-border-card);">
   <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
@@ -13,6 +30,7 @@
     <div id="menuFilterChips" class="flex items-center gap-1.5 flex-wrap">
       <button type="button" data-diet-filter="all" class="px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer">All</button>
       <button type="button" data-diet-filter="vegan" class="px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer">Vegan</button>
+      <button type="button" data-diet-filter="favorites" class="px-3.5 py-2 rounded-full text-xs font-bold border transition cursor-pointer">♥ Favorites</button>
     </div>
   </div>
 </div>

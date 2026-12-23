@@ -226,11 +226,10 @@
     updatePrice();
   });
 
-  document.getElementById('addToCartBtn').addEventListener('click', () => {
+  document.getElementById('addToCartBtn').addEventListener('click', async () => {
     if (!state.item) return;
     const chosenVars = getSelectedVariations();
     const checkedExtras = [...modal.querySelectorAll('input[name="modal_extra"]:checked')];
-    const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
     const lineTotal = calcTotal();
 
     const entry = {
@@ -250,8 +249,19 @@
       lineTotal,
     };
 
-    const wasEdit = Number.isInteger(state.editIndex) && state.editIndex >= 0 && state.editIndex < cart.length;
-    if (wasEdit) {
+    const itemName = state.item.name;
+    const wasEdit = Number.isInteger(state.editIndex) && state.editIndex >= 0;
+
+    if (!wasEdit && window.FoodAppGroupCart && window.FoodAppGroupCart.isActive()) {
+      await window.FoodAppGroupCart.addItem(entry);
+      if (typeof window.syncFoodAppMenuBagBadges === 'function') window.syncFoodAppMenuBagBadges();
+      close();
+      showToast(`Added ${state.qty}× ${itemName} to Group Bag!`);
+      return;
+    }
+
+    const cart = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]');
+    if (wasEdit && state.editIndex < cart.length) {
       cart[state.editIndex] = entry;
     } else {
       cart.push(entry);
@@ -260,10 +270,10 @@
     localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
     if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
     if (typeof window.refreshFoodAppBagDrawer === 'function') window.refreshFoodAppBagDrawer();
+    if (typeof window.syncFoodAppMenuBagBadges === 'function') window.syncFoodAppMenuBagBadges();
     const navTot = document.getElementById('navCartTotal');
     if (navTot) navTot.textContent = fmt(cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0));
 
-    const itemName = state.item.name;
     close();
     if (state.onAdded) state.onAdded(cart);
     else showToast(wasEdit ? `Updated ${itemName}` : `Added ${state.qty}× ${itemName} to cart!`);

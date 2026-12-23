@@ -56,13 +56,34 @@
         </div>`;
     }
     if (order.status === 'ready') {
+      const arrivedHtml = order.customer_arrived_at
+        ? `
+          <div class="mt-3 pt-3 border-t border-emerald-200 flex items-center gap-2 text-xs font-bold text-emerald-800">
+            <span class="material-symbols-outlined text-base text-emerald-600">directions_car</span>
+            <span>✓ Kitchen notified you're here${order.arrival_note ? ` (${String(order.arrival_note).replace(/</g, '&lt;')})` : ''}!</span>
+          </div>`
+        : `
+          <div class="mt-3 pt-3 border-t border-emerald-200 space-y-2">
+            <div class="text-xs font-bold text-emerald-900">Already at the restaurant or curbside?</div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input type="text" id="arrivalNoteInput" maxlength="160" placeholder="Optional: e.g. Silver Honda Civic / At front counter"
+                class="flex-1 rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none" />
+              <button type="button" onclick="notifyCustomerArrived()"
+                class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold hover:bg-emerald-700 transition cursor-pointer shrink-0">
+                🚗 I'm Here!
+              </button>
+            </div>
+          </div>`;
       return `
-        <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900 flex items-center justify-between gap-3">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Pickup Ready</div>
-            <div class="text-lg font-extrabold">Your order is ready for pickup now!</div>
+        <div class="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-900">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold uppercase tracking-wider text-emerald-700">Pickup Ready</div>
+              <div class="text-lg font-extrabold">Your order is ready for pickup now!</div>
+            </div>
+            <span class="material-symbols-outlined text-3xl text-emerald-600">check_circle</span>
           </div>
-          <span class="material-symbols-outlined text-3xl text-emerald-600">check_circle</span>
+          ${arrivedHtml}
         </div>`;
     }
     if (order.status === 'completed') {
@@ -181,6 +202,18 @@
       </div>
     `;
   }
+
+  window.notifyCustomerArrived = async () => {
+    const note = (document.getElementById('arrivalNoteInput')?.value || '').trim();
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(ORDER_NO)}/arrived`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ note }),
+      });
+      if (res.ok) await loadOrder();
+    } catch {}
+  };
 
   async function loadOrder() {
     try {

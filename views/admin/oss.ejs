@@ -109,27 +109,33 @@
       }
     }
 
-    const accentBorder = prepOverdueMins > 0
-      ? 'oss-overdue-prep border-rose-500'
-      : pickupOverdue
-        ? 'oss-overdue-pickup border-amber-500'
-        : isReady
-          ? 'border-emerald-400'
-          : '';
-    const countBadgeCls = prepOverdueMins > 0
-      ? 'bg-rose-600 text-white'
-      : pickupOverdue
-        ? 'bg-amber-500 text-amber-950'
-        : isReady
-          ? 'bg-emerald-600 text-white'
-          : 'fk-bg-primary text-white';
+    const hasArrived = Boolean(o.customer_arrived_at);
+    const accentBorder = hasArrived
+      ? 'border-2 border-cyan-500'
+      : prepOverdueMins > 0
+        ? 'oss-overdue-prep border-rose-500'
+        : pickupOverdue
+          ? 'oss-overdue-pickup border-amber-500'
+          : isReady
+            ? 'border-emerald-400'
+            : '';
+    const countBadgeCls = hasArrived
+      ? 'bg-cyan-600 text-white'
+      : prepOverdueMins > 0
+        ? 'bg-rose-600 text-white'
+        : pickupOverdue
+          ? 'bg-amber-500 text-amber-950'
+          : isReady
+            ? 'bg-emerald-600 text-white'
+            : 'fk-bg-primary text-white';
 
     return `
       <article class="rounded-xl border p-3 shadow-sm flex flex-col justify-between ${accentBorder}"
                style="background: var(--fk-bg); ${accentBorder ? '' : 'border-color: var(--fk-border);'}">
         <div>
+          ${hasArrived ? `<div class="mb-2 rounded-lg bg-cyan-500 text-slate-950 px-2 py-1 text-[11px] font-extrabold flex items-center justify-between gap-1 animate-pulse"><span>🚗 HERE</span><span class="truncate">${esc(o.arrival_note || 'At pickup')}</span></div>` : ''}
           ${prepOverdueMins > 0 ? `<div class="mb-2 rounded-lg bg-rose-600 text-white px-2 py-1 text-[11px] font-extrabold flex items-center justify-between gap-1 animate-pulse"><span>⏰ OVERDUE</span><span>+${prepOverdueMins}m</span></div>` : ''}
-          ${pickupOverdue ? `<div class="mb-2 rounded-lg bg-amber-500 text-amber-950 px-2 py-1 text-[11px] font-extrabold flex items-center justify-between gap-1"><span>🛍️ NOT PICKED UP</span><span>${pickupWaitMins}m</span></div>` : ''}
+          ${pickupOverdue && !hasArrived ? `<div class="mb-2 rounded-lg bg-amber-500 text-amber-950 px-2 py-1 text-[11px] font-extrabold flex items-center justify-between gap-1"><span>🛍️ NOT PICKED UP</span><span>${pickupWaitMins}m</span></div>` : ''}
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="font-extrabold text-sm sm:text-base leading-tight truncate" style="color: var(--fk-heading);">
@@ -186,6 +192,7 @@
   const es = new EventSource('/api/admin/events');
   es.addEventListener('order.created', loadOss);
   es.addEventListener('order.updated', loadOss);
+  es.addEventListener('order.arrived', loadOss);
   es.addEventListener('branch.updated', loadOss);
   setInterval(loadOss, 15000);
 

@@ -11,12 +11,27 @@
   <div class="w-full max-w-md h-full flex flex-col p-5 sm:p-6 shadow-2xl border-l" style="background: var(--sf-bg-card); border-color: var(--sf-border-card); color: var(--sf-text-heading);">
     <div class="flex items-center justify-between pb-4 border-b" style="border-color: var(--sf-border-card);">
       <div>
-        <h2 class="sf-serif text-xl font-bold" style="color: var(--sf-text-heading);">Pickup Bag</h2>
+        <h2 id="sfBagDrawerTitle" class="sf-serif text-xl font-bold" style="color: var(--sf-text-heading);">Pickup Bag</h2>
         <div class="text-xs mt-0.5" style="color: var(--sf-text-muted);">
           <%= activeBranch ? `${activeBranch.name} · ` : '' %>Ready in ~<%= (activeBranch && activeBranch.prep_time_minutes) || 20 %> min
         </div>
       </div>
-      <button type="button" id="sfCloseBagBtn" class="w-8 h-8 rounded-full text-xl leading-none flex items-center justify-center border" style="background: var(--sf-bg-page); border-color: var(--sf-border-card); color: var(--sf-text-body);">&times;</button>
+      <div class="flex items-center gap-2">
+        <button type="button" id="sfStartGroupBtn" class="px-2.5 py-1.5 rounded-lg border text-[11px] font-bold transition hover:opacity-85 cursor-pointer" style="border-color: var(--sf-border-card); background: var(--sf-bg-page); color: var(--sf-text-heading);" title="Share a link so friends or coworkers can add their own dishes">👥 Group Order</button>
+        <button type="button" id="sfCloseBagBtn" class="w-8 h-8 rounded-full text-xl leading-none flex items-center justify-center border" style="background: var(--sf-bg-page); border-color: var(--sf-border-card); color: var(--sf-text-body);">&times;</button>
+      </div>
+    </div>
+
+    <!-- Active Group Order controls inside Bag Drawer -->
+    <div id="sfBagGroupBar" class="hidden mt-3 rounded-xl border p-3 text-xs space-y-2" style="background: var(--sf-cat-active-bg); border-color: var(--sf-color-primary); color: var(--sf-cat-active-text);">
+      <div class="flex items-center justify-between gap-2">
+        <span class="font-bold">👥 Group <span id="sfBagGroupCode" class="font-mono"></span></span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="sfBagGroupRefresh" class="px-2 py-1 rounded-md border text-[11px] font-bold cursor-pointer" style="background: var(--sf-bg-card); border-color: var(--sf-border-card); color: var(--sf-text-heading);">↻ Refresh</button>
+          <button type="button" id="sfBagGroupCopy" class="px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer" style="background: var(--sf-color-primary); color: var(--sf-btn-primary-text);">Copy Link</button>
+        </div>
+      </div>
+      <div class="text-[11px] opacity-85">Share the link so everyone can add dishes under their name. One person pays at checkout.</div>
     </div>
 
     <div id="sfBagItemsList" class="flex-1 overflow-y-auto py-3 space-y-3"></div>
@@ -29,7 +44,7 @@
       </div>
       <div class="flex gap-2">
         <button type="button" id="sfClearBagBtn" class="px-4 py-3 text-xs font-semibold border rounded-xl" style="border-color: var(--sf-border-card); color: var(--sf-text-body);">Clear</button>
-        <a href="/checkout" class="sf-btn-primary flex-1 py-3 text-sm text-center">Proceed to Checkout</a>
+        <a href="/checkout" id="sfCheckoutBagLink" class="sf-btn-primary flex-1 py-3 text-sm text-center">Proceed to Checkout</a>
       </div>
     </div>
   </div>
@@ -53,6 +68,7 @@
     function setCart(cart) {
       localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
       if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+      if (typeof window.syncFoodAppMenuBagBadges === 'function') window.syncFoodAppMenuBagBadges();
       renderBag();
     }
 
@@ -250,8 +266,242 @@
 
     renderBag();
 
+    // =================== COLLABORATIVE GROUP ORDERING ===================
+    const groupState = {
+      code: '',
+      participantName: '',
+      items: [],
+      subtotal: 0,
+      pollTimer: null,
+    };
+
+    function getShareUrl() {
+      return `${window.location.origin}/menu?group=${encodeURIComponent(groupState.code)}`;
+    }
+
+    function syncGroupBanners() {
+      const active = Boolean(groupState.code);
+      document.getElementById('sfGroupBanner')?.classList.toggle('hidden', !active);
+      document.getElementById('sfBagGroupBar')?.classList.toggle('hidden', !active);
+      document.getElementById('sfStartGroupBtn')?.classList.toggle('hidden', active);
+      const titleEl = document.getElementById('sfBagDrawerTitle');
+      if (titleEl) titleEl.textContent = active ? 'Group Pickup Bag' : 'Pickup Bag';
+      const clearBtn = document.getElementById('sfClearBagBtn');
+      if (clearBtn) clearBtn.textContent = active ? 'Leave' : 'Clear';
+      const coLink = document.getElementById('sfCheckoutBagLink');
+      if (coLink) coLink.textContent = active ? 'Checkout Group Order' : 'Proceed to Checkout';
+
+      if (active) {
+        const c1 = document.getElementById('sfGroupBannerCode');
+        const c2 = document.getElementById('sfBagGroupCode');
+        const n1 = document.getElementById('sfGroupBannerName');
+        if (c1) c1.textContent = groupState.code;
+        if (c2) c2.textContent = groupState.code;
+        if (n1) n1.textContent = groupState.participantName || 'Guest';
+      }
+    }
+
+    function renderGroupBag() {
+      if (!groupState.code) { renderBag(); return; }
+      const qty = groupState.items.reduce((s, x) => s + Number(x.qty || 1), 0);
+      const total = Number(groupState.subtotal || 0);
+      if (subEl) subEl.textContent = fmt(total);
+      if (mobCnt) mobCnt.textContent = String(qty);
+      if (mobTot) mobTot.textContent = fmt(total);
+      if (mobBar) mobBar.classList.toggle('hidden', qty === 0);
+      const navCnt = document.getElementById('navBagCount');
+      if (navCnt) navCnt.textContent = String(qty);
+      if (upsellEl) upsellEl.classList.add('hidden');
+
+      if (!listEl) return;
+      if (!groupState.items.length) {
+        listEl.innerHTML = '<div class="text-center py-10 text-sm" style="color: var(--sf-text-muted);">Group bag is empty.<br/>Share the link above or add dishes from the menu!</div>';
+        return;
+      }
+
+      const byPerson = new Map();
+      groupState.items.forEach((it) => {
+        const who = it.participant_name || 'Guest';
+        if (!byPerson.has(who)) byPerson.set(who, []);
+        byPerson.get(who).push(it);
+      });
+
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      listEl.innerHTML = Array.from(byPerson.entries()).map(([person, items]) => {
+        const personTotal = items.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
+        return `
+          <div class="rounded-xl border p-3 space-y-2" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+            <div class="flex items-center justify-between text-xs font-extrabold pb-1.5 border-b" style="border-color: var(--sf-border-card); color: var(--sf-text-heading);">
+              <span>👤 ${esc(person)}</span>
+              <span style="color: var(--sf-color-primary);">${fmt(personTotal)}</span>
+            </div>
+            ${items.map((it) => `
+              <div class="flex items-start justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="font-bold" style="color: var(--sf-text-heading);">${it.qty}× ${esc(it.name)}</div>
+                  ${it.variation ? `<div style="color: var(--sf-text-muted);">• ${esc(it.variation)}</div>` : ''}
+                  ${(it.extras || []).length ? `<div style="color: var(--sf-text-muted);">+ ${esc(it.extras.join(', '))}</div>` : ''}
+                  ${it.notes ? `<div class="italic" style="color: var(--sf-text-muted);">"${esc(it.notes)}"</div>` : ''}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="font-bold" style="color: var(--sf-text-price);">${fmt(it.lineTotal)}</span>
+                  <button type="button" data-grp-rm="${it.id}" class="text-rose-500 font-bold text-sm leading-none px-1 cursor-pointer" title="Remove">&times;</button>
+                </div>
+              </div>`).join('')}
+          </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('[data-grp-rm]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await fetch(`/api/group-cart/${encodeURIComponent(groupState.code)}/items/${btn.dataset.grpRm}`, { method: 'DELETE' });
+          await fetchGroupCart();
+        });
+      });
+    }
+
+    async function fetchGroupCart() {
+      if (!groupState.code) return;
+      try {
+        const res = await fetch(`/api/group-cart/${encodeURIComponent(groupState.code)}`, { cache: 'no-store' });
+        if (!res.ok) {
+          leaveGroupOrder();
+          return;
+        }
+        const d = await res.json();
+        groupState.items = d.items || [];
+        groupState.subtotal = Number(d.subtotal || 0);
+        renderGroupBag();
+        if (typeof window.syncFoodAppMenuBagBadges === 'function') window.syncFoodAppMenuBagBadges();
+      } catch {}
+    }
+
+    function ensureParticipantName(forcePrompt = false) {
+      let name = sessionStorage.getItem('foodapp_group_name') || '';
+      if (!name || forcePrompt) {
+        const entered = prompt('Enter your name for this Group Order (printed on your dishes):', name || 'Guest');
+        if (entered !== null && entered.trim()) name = entered.trim();
+        else if (!name) name = 'Guest';
+        sessionStorage.setItem('foodapp_group_name', name);
+      }
+      groupState.participantName = name;
+      syncGroupBanners();
+      return name;
+    }
+
+    function leaveGroupOrder() {
+      groupState.code = '';
+      groupState.items = [];
+      groupState.subtotal = 0;
+      sessionStorage.removeItem('foodapp_group_code');
+      if (groupState.pollTimer) { clearInterval(groupState.pollTimer); groupState.pollTimer = null; }
+      syncGroupBanners();
+      renderBag();
+      if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+      if (typeof window.syncFoodAppMenuBagBadges === 'function') window.syncFoodAppMenuBagBadges();
+    }
+
+    async function joinGroupOrder(code, promptName = true) {
+      groupState.code = String(code || '').trim().toUpperCase();
+      sessionStorage.setItem('foodapp_group_code', groupState.code);
+      if (promptName) ensureParticipantName(false);
+      else groupState.participantName = sessionStorage.getItem('foodapp_group_name') || 'Host';
+      syncGroupBanners();
+      await fetchGroupCart();
+      if (groupState.pollTimer) clearInterval(groupState.pollTimer);
+      groupState.pollTimer = setInterval(fetchGroupCart, 10000);
+    }
+
+    async function copyGroupLink() {
+      if (!groupState.code) return;
+      const url = getShareUrl();
+      try {
+        await navigator.clipboard.writeText(url);
+        alert(`Group Order link copied!\n\n${url}\n\nSend it to friends/coworkers so they can add their dishes.`);
+      } catch {
+        prompt('Copy and share this Group Order link:', url);
+      }
+    }
+
+    window.FoodAppGroupCart = {
+      isActive: () => Boolean(groupState.code),
+      getCode: () => groupState.code,
+      getItems: () => groupState.items,
+      addItem: async (entry) => {
+        const who = ensureParticipantName(false);
+        await fetch(`/api/group-cart/${encodeURIComponent(groupState.code)}/items`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ participant_name: who, item: entry }),
+        });
+        await fetchGroupCart();
+      },
+    };
+
+    document.getElementById('sfStartGroupBtn')?.addEventListener('click', async () => {
+      const hostName = prompt('Your name (Host of this Group Order):', sessionStorage.getItem('foodapp_group_name') || 'Host');
+      if (hostName === null) return;
+      const cleanName = hostName.trim() || 'Host';
+      sessionStorage.setItem('foodapp_group_name', cleanName);
+      const existingPersonal = getCart();
+      const res = await fetch('/api/group-cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ host_name: cleanName, branch_id: branchId || null, items: existingPersonal }),
+      });
+      const d = await res.json();
+      if (!res.ok) { alert(d.error || 'Could not start group order'); return; }
+      await joinGroupOrder(d.code, false);
+      copyGroupLink();
+    });
+
+    document.getElementById('sfBagGroupCopy')?.addEventListener('click', copyGroupLink);
+    document.getElementById('sfGroupCopyLinkBtn')?.addEventListener('click', copyGroupLink);
+    document.getElementById('sfBagGroupRefresh')?.addEventListener('click', fetchGroupCart);
+    document.getElementById('sfGroupViewBagBtn')?.addEventListener('click', () => window.openFoodAppBagDrawer());
+    document.getElementById('sfGroupChangeNameBtn')?.addEventListener('click', () => ensureParticipantName(true));
+    document.getElementById('sfGroupLeaveBtn')?.addEventListener('click', leaveGroupOrder);
+
+    document.getElementById('sfClearBagBtn')?.addEventListener('click', (e) => {
+      if (groupState.code) {
+        e.stopImmediatePropagation();
+        if (confirm('Leave this Group Order?')) leaveGroupOrder();
+      }
+    }, true);
+
+    document.getElementById('sfCheckoutBagLink')?.addEventListener('click', (e) => {
+      if (!groupState.code) return;
+      e.preventDefault();
+      if (!groupState.items.length) { alert('Add at least one dish to the group bag first.'); return; }
+      const merged = groupState.items.map((it) => ({
+        ...it,
+        notes: `[For: ${it.participant_name}]${it.notes ? ' ' + it.notes : ''}`,
+      }));
+      localStorage.setItem('foodapp_pickup_cart', JSON.stringify(merged));
+      leaveGroupOrder();
+      window.location.href = '/checkout';
+    });
+
+    // Override openFoodAppBagDrawer so it refreshes group cart when active
+    const _origOpenBag = window.openFoodAppBagDrawer;
+    window.openFoodAppBagDrawer = function () {
+      if (groupState.code) {
+        fetchGroupCart();
+        overlay?.classList.remove('hidden');
+        overlay?.classList.add('flex');
+      } else {
+        _origOpenBag();
+      }
+    };
+
     try {
       const u = new URL(window.location.href);
+      const urlGroup = u.searchParams.get('group');
+      const savedGroup = sessionStorage.getItem('foodapp_group_code');
+      if (urlGroup) {
+        joinGroupOrder(urlGroup, true);
+      } else if (savedGroup) {
+        joinGroupOrder(savedGroup, false);
+      }
       if (u.searchParams.get('open_bag') === '1') {
         u.searchParams.delete('open_bag');
         window.history.replaceState({}, '', u.pathname + (u.search || ''));

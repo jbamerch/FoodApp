@@ -649,6 +649,44 @@ router.get('/my-orders', requireAuth, async (req, res, next) => {
   }
 });
 
+// Customer "I'm Here / Curbside Check-In" notification
+router.post('/orders/:orderNumber/arrived', async (req, res, next) => {
+  try {
+    const orderNumber = String(req.params.orderNumber || '').trim();
+    const note = String(req.body.note || '').trim().slice(0, 200);
+    const [[order]] = await db.query(
+      'SELECT id, order_number, token, branch_id, status, customer_name, customer_arrived_at FROM orders WHERE order_number = ? LIMIT 1',
+      [orderNumber]
+    );
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (['completed', 'canceled', 'rejected'].includes(order.status)) {
+      return res.status(400).json({ error: 'This order is already closed.' });
+    }
+
+    const arrivedAt = new Date();
+    await db.query(
+      'UPDATE orders SET customer_arrived_at = COALESCE(customer_arrived_at, ?), arrival_note = ? WHERE id = ?',
+      [arrivedAt, note || null, order.id]
+    );
+
+    const payload = {
+      id: order.id,
+      order_number: order.order_number,
+      token: order.token,
+      branch_id: order.branch_id,
+      status: order.status,
+      customer_name: order.customer_name,
+      customer_arrived_at: arrivedAt.toISOString(),
+      arrival_note: note || null,
+    };
+    sse.broadcast('order.arrived', payload);
+    sse.broadcast('order.updated', payload);
+    res.json({ ok: true, customer_arrived_at: arrivedAt.toISOString(), arrival_note: note || null });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Public order status lookup by order number
 router.get('/orders/:orderNumber', async (req, res, next) => {
   try {
@@ -656,7 +694,8 @@ router.get('/orders/:orderNumber', async (req, res, next) => {
     const [[order]] = await db.query(
       `SELECT o.id, o.order_number, o.token, o.branch_id, o.order_type, o.status, o.payment_status,
               o.payment_method, o.customer_name, o.scheduled_pickup_at,
-              o.prep_minutes, o.estimated_ready_at,
+              o.prep_minutes, o.estimated_ready_at, o.ready_at,
+              o.customer_arrived_at, o.arrival_note,
               o.subtotal, o.discount_total, o.loyalty_discount, o.loyalty_points_earned,
               o.tax_total, o.tip_amount, o.total, o.notes, o.created_at,
               b.name AS branch_name, b.address AS branch_address, b.city AS branch_city, b.phone AS branch_phone,

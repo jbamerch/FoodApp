@@ -426,17 +426,21 @@
         }
       }
 
-      const cardAlertCls = prepOverdueMins > 0
-        ? 'card-overdue-prep border-rose-500'
-        : pickupOverdue
-          ? 'card-overdue-pickup border-amber-500'
-          : 'border-slate-700';
+      const hasArrived = Boolean(o.customer_arrived_at);
+      const cardAlertCls = hasArrived
+        ? 'border-2 border-cyan-400 shadow-lg shadow-cyan-500/20'
+        : prepOverdueMins > 0
+          ? 'card-overdue-prep border-rose-500'
+          : pickupOverdue
+            ? 'card-overdue-pickup border-amber-500'
+            : 'border-slate-700';
 
       return `
       <div class="rounded-2xl bg-brand-surface border p-4 flex flex-col justify-between gap-3 ${cardAlertCls}">
         <div class="space-y-2">
+          ${hasArrived ? `<div class="rounded-lg bg-cyan-500 text-slate-950 px-2.5 py-1.5 text-xs font-extrabold flex items-center justify-between gap-2 animate-pulse"><span>🚗 CUSTOMER HERE</span><span class="truncate">${escHtml(o.arrival_note || 'At pickup')}</span></div>` : ''}
           ${prepOverdueMins > 0 ? `<div class="rounded-lg bg-rose-600 text-white px-2.5 py-1.5 text-xs font-extrabold flex items-center justify-between gap-2 animate-pulse"><span>⏰ OVERDUE PREP</span><span>+${prepOverdueMins} min past ETA</span></div>` : ''}
-          ${pickupOverdue ? `<div class="rounded-lg bg-amber-500 text-amber-950 px-2.5 py-1.5 text-xs font-extrabold flex items-center justify-between gap-2"><span>🛍️ NOT PICKED UP</span><span>Waiting ${pickupWaitMins} min</span></div>` : ''}
+          ${pickupOverdue && !hasArrived ? `<div class="rounded-lg bg-amber-500 text-amber-950 px-2.5 py-1.5 text-xs font-extrabold flex items-center justify-between gap-2"><span>🛍️ NOT PICKED UP</span><span>Waiting ${pickupWaitMins} min</span></div>` : ''}
           <div class="flex items-start justify-between gap-2">
             <div>
               <span class="text-2xl font-extrabold text-brand-gold">#${escHtml(o.token || '--')}</span>
@@ -663,6 +667,10 @@
       playBeep();
     });
     es.addEventListener('order.updated', loadState);
+    es.addEventListener('order.arrived', () => {
+      loadState();
+      try { playBeep(); } catch {}
+    });
     es.addEventListener('branch.updated', loadState);
   }
 
