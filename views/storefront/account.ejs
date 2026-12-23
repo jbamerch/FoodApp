@@ -1,35 +1,61 @@
 <%- include('../partials/head') %>
 <%- include('../partials/nav') %>
 
-<main class="max-w-5xl mx-auto px-4 py-8 w-full space-y-8">
-  <div class="flex flex-wrap items-center justify-between gap-4">
+<main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 w-full space-y-8">
+  <!-- Header & Balances -->
+  <div class="flex flex-wrap items-start justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-bold text-white">My Account</h1>
-      <p class="text-sm text-brand-muted">Signed in as <%= user.name %> (<%= user.email %>)</p>
+      <h1 class="sf-serif text-2xl sm:text-3xl font-bold" style="color: var(--sf-text-heading);">My Account &amp; Orders</h1>
+      <p class="text-sm mt-1" style="color: var(--sf-text-muted);">
+        Signed in as <span class="font-semibold" style="color: var(--sf-text-heading);"><%= user.name %></span> (<%= user.email %>)
+      </p>
+      <div class="flex flex-wrap items-center gap-2 mt-3 sm:hidden">
+        <a href="/menu" class="sf-btn-primary text-xs px-3.5 py-2">Browse Menu</a>
+        <button type="button" id="accountLogoutBtn" class="px-3.5 py-2 rounded-full border text-xs font-semibold" style="border-color: var(--sf-border-card); color: var(--sf-text-body);">Sign Out</button>
+      </div>
     </div>
     <div class="flex flex-wrap gap-3">
-      <div class="rounded-xl bg-brand-surface border border-brand-gold/40 px-5 py-3 text-right">
-        <div class="text-[11px] uppercase tracking-wider text-brand-muted">Loyalty Points</div>
-        <div id="loyaltyBalance" class="text-2xl font-extrabold text-brand-gold">0 pts</div>
+      <div class="sf-card px-5 py-3 text-right min-w-[140px]">
+        <div class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--sf-text-muted);">Loyalty Points</div>
+        <div id="loyaltyBalance" class="text-2xl font-extrabold mt-0.5" style="color: var(--sf-color-primary);">0 pts</div>
       </div>
-      <div class="rounded-xl bg-brand-surface border border-brand-gold/40 px-5 py-3 text-right">
-        <div class="text-[11px] uppercase tracking-wider text-brand-muted">Store Credit Wallet</div>
-        <div id="walletBalance" class="text-2xl font-extrabold text-brand-gold">$0.00</div>
+      <div class="sf-card px-5 py-3 text-right min-w-[140px]">
+        <div class="text-[11px] font-bold uppercase tracking-wider" style="color: var(--sf-text-muted);">Store Credit</div>
+        <div id="walletBalance" class="text-2xl font-extrabold mt-0.5" style="color: var(--sf-color-primary);">$0.00</div>
       </div>
     </div>
   </div>
 
-  <section>
-    <h2 class="text-lg font-bold text-white mb-3">My Pickup Orders</h2>
-    <div id="myOrdersList" class="space-y-3"><p class="text-sm text-brand-muted">Loading orders...</p></div>
+  <!-- Active / In-Progress Orders -->
+  <section id="activeOrdersSection" class="hidden space-y-3">
+    <div class="flex items-center gap-2">
+      <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+      <h2 class="sf-serif text-xl font-bold" style="color: var(--sf-text-heading);">Current Orders</h2>
+    </div>
+    <div id="activeOrdersList" class="space-y-3"></div>
   </section>
 
-  <section class="rounded-2xl bg-brand-surface border border-slate-800 p-5 space-y-4">
-    <h2 class="text-lg font-bold text-white">Message a Branch</h2>
-    <form id="msgForm" class="flex flex-col sm:flex-row gap-2">
-      <select name="branch_id" id="msgBranch" class="rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white"></select>
-      <input name="body" required placeholder="Question about your pickup order..." class="flex-1 rounded-lg bg-brand-navy border border-slate-700 px-3 py-2 text-sm text-white" />
-      <button class="px-4 py-2 rounded-lg bg-brand-gold text-brand-navy font-bold text-sm">Send</button>
+  <!-- Order History -->
+  <section class="space-y-3">
+    <div class="flex items-center justify-between gap-3">
+      <h2 class="sf-serif text-xl font-bold" style="color: var(--sf-text-heading);">Order History</h2>
+      <a href="/menu" class="text-xs font-bold hover:underline" style="color: var(--sf-color-primary);">+ Start New Order</a>
+    </div>
+    <div id="myOrdersList" class="space-y-3">
+      <p class="text-sm" style="color: var(--sf-text-muted);">Loading your orders...</p>
+    </div>
+  </section>
+
+  <!-- Message a Branch -->
+  <section class="sf-card p-5 sm:p-6 space-y-4">
+    <div>
+      <h2 class="sf-serif text-lg font-bold" style="color: var(--sf-text-heading);">Message a Branch</h2>
+      <p class="text-xs mt-0.5" style="color: var(--sf-text-muted);">Have a question about an order? Send a quick note to the kitchen.</p>
+    </div>
+    <form id="msgForm" class="flex flex-col sm:flex-row gap-2.5">
+      <select name="branch_id" id="msgBranch" class="rounded-xl border px-3 py-2.5 text-sm" style="background: var(--sf-bg-page); border-color: var(--sf-border-card); color: var(--sf-text-heading);"></select>
+      <input name="body" required placeholder="Question about your pickup order..." class="flex-1 rounded-xl border px-3.5 py-2.5 text-sm" style="background: var(--sf-bg-page); border-color: var(--sf-border-card); color: var(--sf-text-heading);" />
+      <button class="sf-btn-primary px-5 py-2.5 text-sm shrink-0">Send</button>
     </form>
     <div id="msgThreads" class="space-y-2 text-sm"></div>
   </section>
@@ -37,58 +63,182 @@
 
 <script>
   const fmt = (n) => '$' + Number(n || 0).toFixed(2);
-  fetch('/api/my-orders').then(r => r.json()).then(d => {
-    const el = document.getElementById('myOrdersList');
-    const orders = d.orders || [];
-    el.innerHTML = orders.length ? orders.map(o => `
-      <div class="rounded-xl bg-brand-surface border border-slate-800 hover:border-brand-gold p-4 flex flex-wrap items-center justify-between gap-4">
-        <a href="/order/${o.order_number}" class="flex-1 min-w-[200px]">
-          <div class="font-bold text-white">${o.order_number} <span class="text-xs text-brand-gold ml-2">#${o.token || '--'}</span></div>
-          <div class="text-xs text-brand-muted">${o.branch_name} · ${new Date(o.created_at).toLocaleString()}</div>
-        </a>
-        <div class="flex items-center gap-3">
-          <div class="text-right">
-            <div class="font-bold text-brand-gold">${fmt(o.total)}</div>
-            <div class="text-xs uppercase text-slate-300">${o.status}</div>
+  const ACTIVE_STATUSES = new Set(['pending', 'accepted', 'preparing', 'ready']);
+  const STATUS_META = {
+    pending:   { label: 'Order Received',    cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+    accepted:  { label: 'Confirmed',         cls: 'bg-sky-100 text-sky-800 border-sky-200' },
+    preparing: { label: 'Preparing',         cls: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+    ready:     { label: 'Ready for Pickup!', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+    completed: { label: 'Completed',         cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+    canceled:  { label: 'Canceled',          cls: 'bg-rose-100 text-rose-700 border-rose-200' },
+    rejected:  { label: 'Rejected',          cls: 'bg-rose-100 text-rose-700 border-rose-200' },
+  };
+
+  function esc(str) {
+    return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function renderOrderCard(o, isActive) {
+    const meta = STATUS_META[o.status] || { label: o.status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+    const itemSummary = (o.items || []).length
+      ? o.items.map((it) => `${it.quantity}× ${esc(it.item_name)}`).join(', ')
+      : '';
+    let etaBadge = '';
+    if (isActive && o.status !== 'ready' && (o.estimated_ready_at || o.prep_minutes)) {
+      const readyDate = o.estimated_ready_at ? new Date(o.estimated_ready_at) : null;
+      const minsLeft = readyDate ? Math.max(1, Math.round((readyDate.getTime() - Date.now()) / 60000)) : Number(o.prep_minutes || 0);
+      const timeStr = readyDate ? readyDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      etaBadge = `<span class="text-xs font-semibold" style="color: var(--sf-color-primary);">Est. ready in ~${minsLeft} min${timeStr ? ` (${timeStr})` : ''}</span>`;
+    }
+
+    return `
+      <div class="sf-card p-4 sm:p-5 space-y-3" style="${isActive ? 'border-color: var(--sf-color-primary);' : ''}">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-[200px] flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <a href="/order/${encodeURIComponent(o.order_number)}" class="font-bold text-base hover:underline" style="color: var(--sf-text-heading);">
+                ${esc(o.order_number)}
+              </a>
+              ${o.token ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full" style="background: var(--sf-cat-active-bg); color: var(--sf-cat-active-text);">#${esc(o.token)}</span>` : ''}
+              <span class="text-[11px] font-bold uppercase tracking-wide px-2.5 py-0.5 rounded-full border ${meta.cls}">${meta.label}</span>
+            </div>
+            <div class="text-xs mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5" style="color: var(--sf-text-muted);">
+              <span>${esc(o.branch_name)}</span>
+              <span>·</span>
+              <span>${new Date(o.created_at).toLocaleString()}</span>
+              ${etaBadge ? `<span>·</span>${etaBadge}` : ''}
+            </div>
+            ${itemSummary ? `<div class="text-xs mt-2 line-clamp-2" style="color: var(--sf-text-body);">${itemSummary}</div>` : ''}
           </div>
-          <button type="button" onclick="reorderPastOrder('${o.order_number}')" class="px-3 py-1.5 rounded-full fk-bg-primary-light fk-text-primary text-xs font-bold hover:opacity-85">↻ Reorder</button>
+          <div class="text-right shrink-0">
+            <div class="text-lg font-extrabold" style="color: var(--sf-text-price);">${fmt(o.total)}</div>
+            <div class="text-[11px] uppercase font-semibold" style="color: var(--sf-text-muted);">${esc(o.payment_method || '')}</div>
+          </div>
         </div>
-      </div>`).join('') : '<div class="rounded-xl bg-brand-surface border border-slate-800 p-5 text-sm text-brand-muted">No orders yet. <a href="/menu" class="text-brand-gold underline">Order now</a></div>';
-  });
-  window.reorderPastOrder = async (orderNo) => {
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t" style="border-color: var(--sf-border-card);">
+          <a href="/order/${encodeURIComponent(o.order_number)}"
+             class="px-3.5 py-2 rounded-xl text-xs font-bold border transition hover:opacity-85"
+             style="${isActive ? 'background: var(--sf-color-primary); color: var(--sf-btn-primary-text); border-color: var(--sf-color-primary);' : 'border-color: var(--sf-border-card); color: var(--sf-text-heading); background: var(--sf-bg-page);'}">
+            ${isActive ? 'Track Live Status →' : 'View Receipt / Details'}
+          </a>
+          <button type="button" onclick="loadOrderIntoBag('${esc(o.order_number)}', 'edit')"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold border transition hover:opacity-85 cursor-pointer"
+            style="border-color: var(--sf-border-card); color: var(--sf-text-heading); background: var(--sf-bg-page);">
+            + Add to Bag &amp; Edit
+          </button>
+          <button type="button" onclick="loadOrderIntoBag('${esc(o.order_number)}', 'checkout')"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold transition hover:opacity-90 cursor-pointer"
+            style="background: var(--sf-cat-active-bg); color: var(--sf-cat-active-text);">
+            ↻ Reorder Now
+          </button>
+        </div>
+      </div>`;
+  }
+
+  async function loadMyOrders() {
+    try {
+      const d = await (await fetch('/api/my-orders')).json();
+      const orders = d.orders || [];
+      const activeOrders = orders.filter((o) => ACTIVE_STATUSES.has(o.status));
+      const pastOrders = orders.filter((o) => !ACTIVE_STATUSES.has(o.status));
+
+      const activeSec = document.getElementById('activeOrdersSection');
+      const activeEl = document.getElementById('activeOrdersList');
+      if (activeOrders.length) {
+        activeSec.classList.remove('hidden');
+        activeEl.innerHTML = activeOrders.map((o) => renderOrderCard(o, true)).join('');
+      } else {
+        activeSec.classList.add('hidden');
+      }
+
+      const listEl = document.getElementById('myOrdersList');
+      if (pastOrders.length) {
+        listEl.innerHTML = pastOrders.map((o) => renderOrderCard(o, false)).join('');
+      } else if (!activeOrders.length) {
+        listEl.innerHTML = `
+          <div class="sf-card p-6 text-center space-y-2">
+            <p class="text-sm" style="color: var(--sf-text-muted);">You haven't placed any orders yet.</p>
+            <a href="/menu" class="sf-btn-primary inline-flex text-xs px-4 py-2.5">Browse Menu</a>
+          </div>`;
+      } else {
+        listEl.innerHTML = `<div class="sf-card p-4 text-xs" style="color: var(--sf-text-muted);">No past completed orders yet.</div>`;
+      }
+    } catch {
+      document.getElementById('myOrdersList').innerHTML = `<div class="sf-card p-4 text-sm text-rose-600">Could not load orders. Please refresh.</div>`;
+    }
+  }
+
+  // mode = 'edit' -> appends items to existing bag and opens Menu + Pickup Bag drawer to add/modify items
+  // mode = 'checkout' -> replaces bag with this order and jumps straight to /checkout
+  window.loadOrderIntoBag = async (orderNo, mode = 'checkout') => {
     const res = await fetch(`/api/orders/${encodeURIComponent(orderNo)}/reorder`);
     const json = await res.json();
     if (!res.ok || !json.items?.length) {
       alert(json.error || 'Items from this order are currently unavailable.');
       return;
     }
-    localStorage.setItem('foodapp_pickup_cart', JSON.stringify(json.items));
-    if (json.unavailable?.length) {
-      alert(`Added available items to cart. Skipped unavailable: ${json.unavailable.join(', ')}`);
+
+    if (mode === 'edit') {
+      let existing = [];
+      try { existing = JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]'); } catch { existing = []; }
+      if (!Array.isArray(existing)) existing = [];
+      const merged = existing.concat(json.items);
+      localStorage.setItem('foodapp_pickup_cart', JSON.stringify(merged));
+    } else {
+      localStorage.setItem('foodapp_pickup_cart', JSON.stringify(json.items));
     }
-    window.location.href = '/checkout';
+
+    if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+    if (json.unavailable?.length) {
+      alert(`Added available items to your bag. Skipped currently unavailable: ${json.unavailable.join(', ')}`);
+    }
+
+    if (mode === 'edit') {
+      const targetBranch = json.branch_id ? `branch_id=${encodeURIComponent(json.branch_id)}&` : '';
+      window.location.href = `/menu?${targetBranch}open_bag=1`;
+    } else {
+      window.location.href = '/checkout';
+    }
   };
-  fetch('/api/loyalty').then(r => r.json()).then(d => {
+
+  fetch('/api/loyalty').then((r) => r.json()).then((d) => {
     if (d.loyalty_points !== undefined) document.getElementById('loyaltyBalance').textContent = `${Number(d.loyalty_points || 0)} pts`;
   }).catch(() => {});
-  fetch('/api/wallet').then(r => r.json()).then(d => { document.getElementById('walletBalance').textContent = fmt(d.balance); });
-  fetch('/api/branches').then(r => r.json()).then(d => {
-    document.getElementById('msgBranch').innerHTML = (d.branches || []).map(b => `<option value="${b.id}">${b.name}</option>`).join('');
-  });
+  fetch('/api/wallet').then((r) => r.json()).then((d) => {
+    document.getElementById('walletBalance').textContent = fmt(d.balance);
+  }).catch(() => {});
+  fetch('/api/branches').then((r) => r.json()).then((d) => {
+    document.getElementById('msgBranch').innerHTML = (d.branches || []).map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
+  }).catch(() => {});
+
   async function loadMsgs() {
-    const d = await (await fetch('/api/messages')).json();
-    document.getElementById('msgThreads').innerHTML = (d.messages || []).map(t => `
-      <div class="rounded-lg bg-brand-navy border border-slate-800 p-3">
-        <div class="text-xs text-brand-gold font-semibold">${t.branch_name} · ${t.subject || 'Inquiry'}</div>
-        ${(t.histories || []).map(h => `<div class="text-xs text-brand-ink mt-1"><b>${h.sender_name}:</b> ${h.body}</div>`).join('')}
-      </div>`).join('') || '<p class="text-xs text-brand-muted">No messages yet.</p>';
+    try {
+      const d = await (await fetch('/api/messages')).json();
+      document.getElementById('msgThreads').innerHTML = (d.messages || []).map((t) => `
+        <div class="rounded-xl border p-3.5" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+          <div class="text-xs font-bold" style="color: var(--sf-color-primary);">${esc(t.branch_name)} · ${esc(t.subject || 'Inquiry')}</div>
+          ${(t.histories || []).map((h) => `<div class="text-xs mt-1" style="color: var(--sf-text-body);"><b>${esc(h.sender_name)}:</b> ${esc(h.body)}</div>`).join('')}
+        </div>`).join('') || `<p class="text-xs" style="color: var(--sf-text-muted);">No messages yet.</p>`;
+    } catch {}
   }
+
   document.getElementById('msgForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target).entries());
     await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
-    e.target.body.value = ''; loadMsgs();
+    e.target.body.value = '';
+    loadMsgs();
   });
+
+  document.getElementById('accountLogoutBtn')?.addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    window.location.href = '/';
+  });
+
+  loadMyOrders();
   loadMsgs();
+  // Auto-refresh active orders every 20s so status updates live on /account too
+  setInterval(loadMyOrders, 20000);
 </script>
 <%- include('../partials/footer') %>

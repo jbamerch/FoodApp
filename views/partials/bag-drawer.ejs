@@ -249,5 +249,14 @@
     overlay?.addEventListener('click', (e) => { if (e.target === overlay) closeBag(); });
 
     renderBag();
+
+    try {
+      const u = new URL(window.location.href);
+      if (u.searchParams.get('open_bag') === '1') {
+        u.searchParams.delete('open_bag');
+        window.history.replaceState({}, '', u.pathname + (u.search || ''));
+        setTimeout(() => window.openFoodAppBagDrawer(), 120);
+      }
+    } catch {}
   })();
 </script>

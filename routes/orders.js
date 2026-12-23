@@ -568,14 +568,35 @@ router.post('/orders/:orderNumber/confirm-stripe', async (req, res, next) => {
 router.get('/my-orders', requireAuth, async (req, res, next) => {
   try {
     const [orders] = await db.query(
-      `SELECT o.id, o.order_number, o.token, o.order_type, o.status, o.payment_status, o.payment_method,
-              o.total, o.created_at, b.name AS branch_name
+      `SELECT o.id, o.order_number, o.token, o.branch_id, o.order_type, o.status, o.payment_status, o.payment_method,
+              o.prep_minutes, o.estimated_ready_at, o.total, o.created_at, b.name AS branch_name
        FROM orders o
        JOIN branches b ON b.id = o.branch_id
        WHERE o.user_id = ?
        ORDER BY o.created_at DESC LIMIT 50`,
       [req.user.id]
     );
+
+    if (orders.length) {
+      const ids = orders.map((o) => o.id);
+      const [allItems] = await db.query(
+        'SELECT order_id, item_name, quantity, total_price FROM order_items WHERE order_id IN (?) ORDER BY id ASC',
+        [ids]
+      );
+      const byOrder = new Map();
+      for (const it of allItems) {
+        if (!byOrder.has(it.order_id)) byOrder.set(it.order_id, []);
+        byOrder.get(it.order_id).push({
+          item_name: it.item_name,
+          quantity: Number(it.quantity || 1),
+          total_price: Number(it.total_price || 0),
+        });
+      }
+      for (const o of orders) {
+        o.items = byOrder.get(o.id) || [];
+      }
+    }
+
     res.json({ orders });
   } catch (err) {
     next(err);

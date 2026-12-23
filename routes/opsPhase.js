@@ -248,29 +248,38 @@ router.get('/orders/:orderNumber/reorder', requireAuth, async (req, res, next) =
         continue;
       }
 
-      let unit = Number(live.effective_price);
+      const basePrice = Number(live.effective_price);
+      let unit = basePrice;
       let vars = [];
       let exts = [];
       try { vars = pi.variations_json ? JSON.parse(pi.variations_json) : []; } catch { vars = []; }
       try { exts = pi.extras_json ? JSON.parse(pi.extras_json) : []; } catch { exts = []; }
-      const varIds = Array.isArray(vars) ? vars.map((v) => Number(v.id)).filter(Boolean) : [];
-      const extIds = Array.isArray(exts) ? exts.map((e) => Number(e.id)).filter(Boolean) : [];
+      const varList = Array.isArray(vars) ? vars : [];
+      const extList = Array.isArray(exts) ? exts : [];
+      const varIds = varList.map((v) => Number(v.id)).filter(Boolean);
+      const extIds = extList.map((e) => Number(e.id)).filter(Boolean);
+      const varDetails = varList.map((v) => ({ id: Number(v.id) || null, name: String(v.name || ''), price: Number(v.price || 0) }));
+      const extDetails = extList.map((e) => ({ id: Number(e.id) || null, name: String(e.name || ''), price: Number(e.price || 0) }));
 
-      for (const v of (Array.isArray(vars) ? vars : [])) unit += Number(v.price || 0);
-      for (const e of (Array.isArray(exts) ? exts : [])) unit += Number(e.price || 0);
+      for (const v of varDetails) unit += v.price;
+      for (const e of extDetails) unit += e.price;
 
+      const qty = Math.max(1, Number(pi.quantity || 1));
       cartItems.push({
         branch_id: String(order.branch_id),
         item_id: live.id,
         name: live.name,
-        qty: Math.max(1, Number(pi.quantity || 1)),
+        base_price: basePrice,
+        qty,
         variation_id: varIds[0] || null,
         variation_ids: varIds,
-        variation: Array.isArray(vars) && vars.length ? vars.map((v) => v.name).join(', ') : null,
+        variation_details: varDetails,
+        variation: varDetails.length ? varDetails.map((v) => v.name).join(', ') : null,
         extra_ids: extIds,
-        extras: Array.isArray(exts) ? exts.map((e) => e.name) : [],
+        extra_details: extDetails,
+        extras: extDetails.map((e) => e.name),
         notes: pi.instructions || '',
-        lineTotal: Math.round(unit * Math.max(1, Number(pi.quantity || 1)) * 100) / 100,
+        lineTotal: Math.round(unit * qty * 100) / 100,
       });
     }
 

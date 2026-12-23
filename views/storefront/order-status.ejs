@@ -172,8 +172,11 @@
         ${Number(order.loyalty_points_earned || 0) > 0 ? `<div class="text-xs text-emerald-600 font-semibold text-right pt-1">★ Earned ${order.loyalty_points_earned} loyalty points!</div>` : ''}
       </div>
 
-      <div class="flex justify-center gap-6 pt-2 text-sm font-semibold">
+      <div class="flex flex-wrap justify-center gap-5 pt-2 text-sm font-semibold">
         <a href="/order/${order.order_number}/receipt" target="_blank" class="hover:underline" style="color: var(--sf-color-primary);">Print / PDF Receipt</a>
+        <% if (user && user.role_name === 'customer') { %>
+          <a href="/account" class="hover:underline" style="color: var(--sf-text-heading);">My Orders</a>
+        <% } %>
         <a href="/menu" class="hover:underline" style="color: var(--sf-text-body);">&larr; Back to Menu</a>
       </div>
     `;

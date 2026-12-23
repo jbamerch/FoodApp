@@ -104,7 +104,7 @@
           <%= t('nav.logout') %>
         </button>
       <% } else { %>
-        <a href="/login" class="hidden sm:inline-flex items-center rounded-full border text-xs font-semibold h-9 px-3.5 transition" style="border-color: var(--fk-border); color: <%= isAdminPage ? 'var(--fk-heading)' : 'var(--sf-text-header)' %>;">
+        <a href="/login" class="inline-flex items-center rounded-full border text-xs font-semibold h-9 px-3 sm:px-3.5 transition" style="border-color: var(--fk-border); color: <%= isAdminPage ? 'var(--fk-heading)' : 'var(--sf-text-header)' %>;">
           <%= t('nav.login') %>
         </a>
       <% } %>
