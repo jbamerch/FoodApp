@@ -626,7 +626,7 @@ router.get('/my-orders', requireAuth, async (req, res, next) => {
     if (orders.length) {
       const ids = orders.map((o) => o.id);
       const [allItems] = await db.query(
-        'SELECT order_id, item_name, quantity, total_price FROM order_items WHERE order_id IN (?) ORDER BY id ASC',
+        'SELECT order_id, item_name, quantity, line_total FROM order_items WHERE order_id IN (?) ORDER BY id ASC',
         [ids]
       );
       const byOrder = new Map();
@@ -635,7 +635,7 @@ router.get('/my-orders', requireAuth, async (req, res, next) => {
         byOrder.get(it.order_id).push({
           item_name: it.item_name,
           quantity: Number(it.quantity || 1),
-          total_price: Number(it.total_price || 0),
+          total_price: Number(it.line_total || 0),
         });
       }
       for (const o of orders) {

@@ -110,8 +110,8 @@
     const el = document.getElementById('ossStoreStatus');
     if (!el || !branch) return;
     if (branch.ordering_paused) {
-      const untilStr = branch.paused_until
-        ? ` until ${new Date(branch.paused_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+      const untilStr = branch.pause_until
+        ? ` until ${new Date(branch.pause_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
         : '';
       el.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border bg-rose-50 text-rose-700 border-rose-300';
       el.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span><span>Paused${esc(untilStr)}${branch.pause_reason ? ` · ${esc(branch.pause_reason)}` : ''}</span>`;

@@ -261,17 +261,17 @@ router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) 
     let branch = null;
     if (branchId) {
       [[branch]] = await db.query(
-        'SELECT id, name, ordering_paused, paused_until, pause_reason FROM branches WHERE id = ? LIMIT 1',
+        'SELECT id, name, ordering_paused, pause_until, pause_reason FROM branches WHERE id = ? LIMIT 1',
         [branchId]
       );
     } else {
       [[branch]] = await db.query(
-        'SELECT id, name, ordering_paused, paused_until, pause_reason FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC LIMIT 1'
+        'SELECT id, name, ordering_paused, pause_until, pause_reason FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC LIMIT 1'
       );
     }
 
     let isPaused = Boolean(branch && Number(branch.ordering_paused));
-    if (isPaused && branch.paused_until && new Date(branch.paused_until).getTime() <= Date.now()) {
+    if (isPaused && branch.pause_until && new Date(branch.pause_until).getTime() <= Date.now()) {
       isPaused = false;
     }
 
@@ -280,7 +280,7 @@ router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) 
         id: branch.id,
         name: branch.name,
         ordering_paused: isPaused,
-        paused_until: isPaused ? branch.paused_until : null,
+        pause_until: isPaused ? branch.pause_until : null,
         pause_reason: isPaused ? (branch.pause_reason || '') : '',
       } : null,
       preparing: enriched.filter((o) => o.status === 'accepted' || o.status === 'preparing'),
