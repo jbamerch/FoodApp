@@ -1,7 +1,38 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
+const { PERMISSIONS } = require('../config/permissions');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_only_replace_in_production';
+
+function getSuperAdminEmail() {
+  return String(process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();
+}
+
+function isGodAdminEmail(email) {
+  const superEmail = getSuperAdminEmail();
+  return Boolean(superEmail && String(email || '').trim().toLowerCase() === superEmail);
+}
+
+function buildGodAdminUser() {
+  return {
+    id: 0,
+    name: String(process.env.SUPER_ADMIN_NAME || 'System Owner').trim(),
+    email: getSuperAdminEmail(),
+    phone: null,
+    phone_verified_at: null,
+    cash_blocked: 0,
+    no_show_count: 0,
+    balance: 0,
+    branch_id: null,
+    preferred_language: 'en',
+    is_active: 1,
+    role_id: 0,
+    role_name: 'admin',
+    role_label: 'System Owner',
+    is_god_admin: true,
+    permissions: [...PERMISSIONS],
+  };
+}
 
 function extractToken(req) {
   if (req.cookies && req.cookies.foodapp_token) return req.cookies.foodapp_token;
@@ -10,7 +41,11 @@ function extractToken(req) {
   return null;
 }
 
-async function loadUserWithPermissions(userId) {
+async function loadUserWithPermissions(subject) {
+  if (subject === 'super_admin') {
+    return getSuperAdminEmail() ? buildGodAdminUser() : null;
+  }
+
   const [users] = await db.query(
     `SELECT u.id, u.name, u.email, u.phone, u.phone_verified_at, u.cash_blocked, u.no_show_count, u.balance,
             u.branch_id, u.preferred_language, u.is_active,
@@ -18,11 +53,18 @@ async function loadUserWithPermissions(userId) {
      FROM users u
      JOIN roles r ON r.id = u.role_id
      WHERE u.id = ? LIMIT 1`,
-    [userId]
+    [subject]
   );
   if (!users.length || !users[0].is_active) return null;
 
   const user = users[0];
+  user.is_god_admin = isGodAdminEmail(user.email);
+  if (user.is_god_admin) {
+    user.role_name = 'admin';
+    user.permissions = [...PERMISSIONS];
+    return user;
+  }
+
   const [perms] = await db.query(
     `SELECT p.name
      FROM role_permissions rp
@@ -36,7 +78,7 @@ async function loadUserWithPermissions(userId) {
 
 function userHasPermission(user, perm) {
   if (!user) return false;
-  if (user.role_name === 'admin') return true;
+  if (user.is_god_admin || user.role_name === 'admin') return true;
   const list = Array.isArray(user.permissions) ? user.permissions : [];
   if (Array.isArray(perm)) {
     return perm.some((p) => list.includes(p));
@@ -55,6 +97,8 @@ async function optionalAuth(req, res, next) {
     req.user = null;
   }
   res.locals.can = (perm) => userHasPermission(req.user, perm);
+  res.locals.isGodAdmin = Boolean(req.user && req.user.is_god_admin);
+  res.locals.godAdminConfigured = Boolean(getSuperAdminEmail());
   next();
 }
 
@@ -75,6 +119,8 @@ async function requireAuth(req, res, next) {
     }
     req.user = user;
     res.locals.can = (perm) => userHasPermission(req.user, perm);
+    res.locals.isGodAdmin = Boolean(req.user && req.user.is_god_admin);
+    res.locals.godAdminConfigured = Boolean(getSuperAdminEmail());
     next();
   } catch {
     return isApiRequest(req)
@@ -104,4 +150,12 @@ function isApiRequest(req) {
   return req.originalUrl.startsWith('/api/') || req.accepts(['html', 'json']) === 'json';
 }
 
-module.exports = { optionalAuth, requireAuth, requirePermission, userHasPermission, extractToken };
+module.exports = {
+  optionalAuth,
+  requireAuth,
+  requirePermission,
+  userHasPermission,
+  extractToken,
+  getSuperAdminEmail,
+  isGodAdminEmail,
+};

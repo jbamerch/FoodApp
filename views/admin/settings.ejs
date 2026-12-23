@@ -579,8 +579,14 @@
       </div>
     </div>
 
-    <!-- TAB: PAYMENTS — STRIPE CONNECT DIRECT CHARGE SPLIT -->
+    <!-- TAB: PAYMENTS — STRIPE CONNECT DIRECT CHARGE SPLIT (Locked to God Admin when SUPER_ADMIN_EMAIL is set) -->
     <div data-tab-panel="payments" class="hidden space-y-5">
+      <% if (godAdminConfigured && !isGodAdmin) { %>
+        <div class="rounded-xl bg-canvas border border-borderline p-5 text-sm text-paragraph">
+          <div class="font-bold text-heading mb-1">Platform Payment Split (Managed by System Owner)</div>
+          Stripe Connect payout splits are locked to the System Owner account. You can still toggle Payment Methods and manage Tax Rules below.
+        </div>
+      <% } else { %>
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 class="font-bold text-heading">Stripe Connect — Direct Charge Payment Split</h3>
@@ -650,6 +656,7 @@
         <div class="text-xs font-bold uppercase tracking-wider text-heading">Live Split Example ($50.00 food + $5.00 tax + $7.50 tip = $62.50 customer charge)</div>
         <div id="splitSimOutput" class="grid gap-2.5 sm:grid-cols-4 text-xs"></div>
       </div>
+      <% } %>
     </div>
 
     <p id="siteSaveMsg" class="text-sm font-semibold hidden"></p>

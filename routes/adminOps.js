@@ -435,12 +435,16 @@ router.delete('/coupons/:id', requirePermission('coupons.manage'), async (req, r
 router.get('/roles', requirePermission(['staff.manage', 'roles.manage']), async (_req, res, next) => {
   try {
     const { PERMISSION_CATALOG } = require('../config/permissions');
+    const { getSuperAdminEmail } = require('../middleware/auth');
+    const superEmail = getSuperAdminEmail();
     const [roles] = await db.query(
-      `SELECT r.id, r.name, r.label, COUNT(DISTINCT u.id) AS user_count
+      `SELECT r.id, r.name, r.label,
+              COUNT(DISTINCT CASE WHEN ? = '' OR LOWER(u.email) != ? THEN u.id END) AS user_count
        FROM roles r
        LEFT JOIN users u ON u.role_id = r.id
        GROUP BY r.id
-       ORDER BY r.id ASC`
+       ORDER BY r.id ASC`,
+      [superEmail, superEmail]
     );
     const [rpRows] = await db.query(
       `SELECT rp.role_id, p.name AS perm_name
@@ -557,6 +561,8 @@ router.delete('/roles/:id', requirePermission(['roles.manage', 'staff.manage']),
 
 router.get('/users', requirePermission('staff.manage'), async (_req, res, next) => {
   try {
+    const { getSuperAdminEmail } = require('../middleware/auth');
+    const superEmail = getSuperAdminEmail();
     const [users] = await db.query(
       `SELECT u.id, u.role_id, u.name, u.email, u.phone, u.phone_verified_at, u.balance, u.cash_blocked, u.no_show_count,
               u.branch_id, u.is_active, u.created_at,
@@ -564,7 +570,9 @@ router.get('/users', requirePermission('staff.manage'), async (_req, res, next) 
        FROM users u
        JOIN roles r ON r.id = u.role_id
        LEFT JOIN branches b ON b.id = u.branch_id
-       ORDER BY u.id DESC LIMIT 200`
+       WHERE (? = '' OR LOWER(u.email) != ?)
+       ORDER BY u.id DESC LIMIT 200`,
+      [superEmail, superEmail]
     );
     res.json({ users });
   } catch (err) {
@@ -574,9 +582,13 @@ router.get('/users', requirePermission('staff.manage'), async (_req, res, next) 
 
 router.patch('/users/:id', requirePermission('staff.manage'), async (req, res, next) => {
   try {
+    const { isGodAdminEmail } = require('../middleware/auth');
     const id = Number(req.params.id);
-    const [[existing]] = await db.query('SELECT id, role_id FROM users WHERE id = ? LIMIT 1', [id]);
+    const [[existing]] = await db.query('SELECT id, email, role_id FROM users WHERE id = ? LIMIT 1', [id]);
     if (!existing) return res.status(404).json({ error: 'User not found' });
+    if (isGodAdminEmail(existing.email)) {
+      return res.status(403).json({ error: 'System owner account cannot be modified' });
+    }
 
     const sets = [];
     const params = [];
@@ -698,9 +710,20 @@ router.get('/site-settings', requirePermission('settings.manage'), async (_req, 
   }
 });
 
-router.put('/site-settings', requirePermission('settings.manage'), async (req, res, next) => {
+router.put('/site-settings', requirePermission(['settings.manage', 'settings.branding', 'settings.payments', 'settings.alerts']), async (req, res, next) => {
   try {
-    const site = { ...(await saveSiteSettings(req.body || {})) };
+    const { getSuperAdminEmail } = require('../middleware/auth');
+    const body = { ...(req.body || {}) };
+    // Lock Stripe Connect platform commission split to God Admin when SUPER_ADMIN_EMAIL is configured
+    if (getSuperAdminEmail() && !req.user?.is_god_admin) {
+      delete body.stripe_connect_enabled;
+      delete body.stripe_connect_account_id;
+      delete body.platform_fee_percent;
+      delete body.platform_fee_fixed;
+      delete body.platform_fee_basis;
+      delete body.platform_keep_tips;
+    }
+    const site = { ...(await saveSiteSettings(body)) };
     if (site.smtp_pass) site.smtp_pass = '••••••••';
     res.json({ ok: true, site });
   } catch (err) {
@@ -839,8 +862,12 @@ router.get('/stripe-connect/status', requirePermission('settings.manage'), async
   }
 });
 
-router.post('/stripe-connect/onboard', requirePermission('settings.manage'), async (req, res, next) => {
+router.post('/stripe-connect/onboard', requirePermission(['settings.manage', 'settings.payments']), async (req, res, next) => {
   try {
+    const { getSuperAdminEmail } = require('../middleware/auth');
+    if (getSuperAdminEmail() && !req.user?.is_god_admin) {
+      return res.status(403).json({ error: 'Only the System Owner (God Admin) can modify Stripe Connect splits.' });
+    }
     const { getSiteSettings, saveSiteSettings } = require('../services/settingsService');
     const { createConnectOnboardingLink } = require('../services/paymentService');
     const site = await getSiteSettings(true);

@@ -11,13 +11,14 @@
   </div>
 
   <!-- Tab Switcher -->
-  <div class="flex gap-2 border-b border-borderline pb-2">
-    <button type="button" data-staff-tab="users" onclick="switchStaffTab('users')" class="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold fk-bg-primary text-white">Staff &amp; Users</button>
+  <div class="flex flex-wrap gap-2 border-b border-borderline pb-2">
+    <button type="button" data-staff-tab="staff" onclick="switchStaffTab('staff')" class="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold fk-bg-primary text-white">Staff (<span id="staffTabCount">0</span>)</button>
+    <button type="button" data-staff-tab="customers" onclick="switchStaffTab('customers')" class="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-borderline bg-white text-paragraph">Customers (<span id="custTabCount">0</span>)</button>
     <button type="button" data-staff-tab="roles" onclick="switchStaffTab('roles')" class="px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-borderline bg-white text-paragraph">Roles &amp; Permissions</button>
   </div>
 
-  <!-- TAB 1: STAFF & USERS -->
-  <section data-staff-panel="users" class="space-y-5">
+  <!-- TAB 1: STAFF ACCOUNTS (Clean — no customer wallet/cash-block clutter) -->
+  <section data-staff-panel="staff" class="space-y-5">
     <form id="staffForm" class="fk-card p-4 grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 items-end">
       <input name="name" required placeholder="Full Name" class="fk-input" />
       <input name="email" type="email" required placeholder="email@domain.com" class="fk-input" />
@@ -27,9 +28,15 @@
         <option value="">All Branches</option>
         <% branches.forEach(function(b) { %><option value="<%= b.id %>"><%= b.name %></option><% }) %>
       </select>
-      <button class="fk-btn-primary text-xs py-2.5">+ Add User</button>
+      <button class="fk-btn-primary text-xs py-2.5">+ Add Staff</button>
     </form>
-    <div id="userList" class="space-y-2.5"></div>
+    <div id="staffList" class="space-y-2.5"></div>
+  </section>
+
+  <!-- TAB 2: CUSTOMERS (Store Credit Wallet, Phone Verified & Cash Block Controls) -->
+  <section data-staff-panel="customers" class="hidden space-y-4">
+    <p class="text-xs text-paragraph">Manage customer accounts, add store credit to their wallet, or block no-show phones from Cash at Pickup.</p>
+    <div id="customerList" class="space-y-2.5"></div>
   </section>
 
   <!-- TAB 2: ROLES & PERMISSIONS MANAGER -->
@@ -91,15 +98,20 @@
     permCatalog = rolesRes.catalog || [];
     const users = usersRes.users || [];
 
-    document.getElementById('roleSelect').innerHTML = rolesCache.map(r => `<option value="${r.id}">${r.label}</option>`).join('');
+    const staffRoles = rolesCache.filter(r => r.name !== 'customer');
+    document.getElementById('roleSelect').innerHTML = (staffRoles.length ? staffRoles : rolesCache).map(r => `<option value="${r.id}">${r.label}</option>`).join('');
 
-    document.getElementById('userList').innerHTML = users.map(u => `
+    const staffUsers = users.filter(u => u.role_name !== 'customer');
+    const customerUsers = users.filter(u => u.role_name === 'customer');
+    document.getElementById('staffTabCount').textContent = staffUsers.length;
+    document.getElementById('custTabCount').textContent = customerUsers.length;
+
+    document.getElementById('staffList').innerHTML = staffUsers.length ? staffUsers.map(u => `
       <div class="fk-card p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
         <div class="space-y-1">
           <div>
             <span class="font-bold text-heading">${u.name}</span>
             <span class="text-paragraph ml-2 text-xs">${u.email}</span>
-            ${u.phone ? `<span class="text-paragraph ml-2 text-xs font-mono">${u.phone}</span>` : ''}
             ${!Number(u.is_active) ? '<span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Disabled</span>' : ''}
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -110,12 +122,31 @@
               <option value="">All Branches</option>
               ${BRANCHES.map(b => `<option value="${b.id}" ${Number(b.id) === Number(u.branch_id) ? 'selected' : ''}>${b.name}</option>`).join('')}
             </select>
-            ${u.phone_verified_at ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">✓ Phone Verified</span>' : ''}
-            ${u.cash_blocked ? `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-semibold">Cash Blocked (${u.no_show_count || 0})</span>` : ''}
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs">
-          <span class="font-bold text-heading mr-1">Wallet: $${Number(u.balance || 0).toFixed(2)}</span>
+          <button onclick="toggleUserActive(${u.id}, ${Number(u.is_active) ? 'false' : 'true'})" class="px-3 py-1.5 rounded-lg border border-borderline text-paragraph font-semibold hover:border-primary">
+            ${Number(u.is_active) ? 'Disable Account' : 'Enable Account'}
+          </button>
+        </div>
+      </div>`).join('') : '<div class="fk-card p-6 text-center text-sm text-paragraph">No staff accounts yet. Add your first team member above.</div>';
+
+    document.getElementById('customerList').innerHTML = customerUsers.length ? customerUsers.map(u => `
+      <div class="fk-card p-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div class="space-y-1">
+          <div>
+            <span class="font-bold text-heading">${u.name}</span>
+            <span class="text-paragraph ml-2 text-xs">${u.email}</span>
+            ${u.phone ? `<span class="text-paragraph ml-2 text-xs font-mono">${u.phone}</span>` : ''}
+            ${!Number(u.is_active) ? '<span class="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700">Disabled</span>' : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            ${u.phone_verified_at ? '<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">✓ Phone Verified</span>' : '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold">Unverified Phone</span>'}
+            ${u.cash_blocked ? `<span class="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold">Cash Blocked (${u.no_show_count || 0} no-shows)</span>` : ''}
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="font-bold text-heading mr-1">Store Credit: $${Number(u.balance || 0).toFixed(2)}</span>
           <button onclick="addCredit(${u.id}, '${String(u.name || '').replace(/'/g, '')}')" class="fk-btn-outline text-xs py-1 px-2.5">+ Credit</button>
           <button onclick="toggleCashBlock(${u.id}, ${u.cash_blocked ? 'false' : 'true'})" class="px-2.5 py-1 rounded-lg border font-semibold ${u.cash_blocked ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-rose-300 bg-rose-50 text-rose-700'}">
             ${u.cash_blocked ? 'Unblock Cash' : 'Block Cash'}
@@ -124,7 +155,7 @@
             ${Number(u.is_active) ? 'Disable' : 'Enable'}
           </button>
         </div>
-      </div>`).join('');
+      </div>`).join('') : '<div class="fk-card p-6 text-center text-sm text-paragraph">No registered customers yet.</div>';
 
     if (activeRoleId === null && rolesCache.length) {
       const firstEditable = rolesCache.find(r => r.name !== 'admin') || rolesCache[0];
@@ -297,7 +328,8 @@
     if (res.ok) { e.target.reset(); loadStaffAndRoles(); }
   });
 
-  if (window.location.hash === '#roles') switchStaffTab('roles');
+  const initHash = window.location.hash.slice(1);
+  if (['staff', 'customers', 'roles'].includes(initHash)) switchStaffTab(initHash);
   loadStaffAndRoles();
 </script>
 <%- include('../partials/footer') %>
