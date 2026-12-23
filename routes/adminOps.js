@@ -801,7 +801,7 @@ router.put('/site-settings', requirePermission(['settings.manage', 'settings.bra
   try {
     const { getSuperAdminEmail } = require('../middleware/auth');
     const body = { ...(req.body || {}) };
-    // Lock Stripe settlement, platform commission split, and enabled feature modules to God Admin when SUPER_ADMIN_EMAIL is configured
+    // Lock Stripe settlement, platform commission split, SMTP/Z-Report system settings, and enabled feature modules to God Admin when SUPER_ADMIN_EMAIL is configured
     if (getSuperAdminEmail() && !req.user?.is_god_admin) {
       delete body.stripe_settlement_mode;
       delete body.stripe_payout_schedule;
@@ -817,6 +817,17 @@ router.put('/site-settings', requirePermission(['settings.manage', 'settings.bra
       delete body.module_tables_enabled;
       delete body.module_extras_enabled;
       delete body.module_printers_enabled;
+      delete body.smtp_enabled;
+      delete body.smtp_provider;
+      delete body.smtp_host;
+      delete body.smtp_port;
+      delete body.smtp_secure;
+      delete body.smtp_user;
+      delete body.smtp_pass;
+      delete body.smtp_from_name;
+      delete body.smtp_from_email;
+      delete body.z_report_enabled;
+      delete body.z_report_hour;
     }
     const site = { ...(await saveSiteSettings(body)) };
     if (site.smtp_pass) site.smtp_pass = '••••••••';
@@ -1115,9 +1126,13 @@ router.post('/payouts/settle', requirePermission(['settings.manage', 'settings.p
   }
 });
 
-// --- Universal SMTP Test Email ---
+// --- Universal SMTP Test Email (Super Admin only when SUPER_ADMIN_EMAIL is set) ---
 router.post('/email/test', requirePermission('settings.manage'), async (req, res) => {
   try {
+    const { getSuperAdminEmail } = require('../middleware/auth');
+    if (getSuperAdminEmail() && !req.user?.is_god_admin) {
+      return res.status(403).json({ error: 'Only the System Owner can test SMTP email settings.' });
+    }
     const { sendTestEmail } = require('../services/notificationService');
     const to = String(req.body.to || '').trim();
     if (!to || !to.includes('@')) return res.status(400).json({ error: 'Valid recipient email address is required.' });

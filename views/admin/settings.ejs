@@ -15,12 +15,12 @@
       { key: 'header-footer', label: '🧭 Header & Footer', perm: ['settings.manage', 'settings.branding'] },
       { key: 'homepage', label: '✨ Homepage & Menu', perm: ['settings.manage', 'settings.branding'] },
       { key: 'alarms', label: '🔔 Kitchen & Alarms', perm: ['settings.manage', 'settings.alerts'] },
-      { key: 'email-reports', label: '✉️ Email & Reports', perm: ['settings.manage', 'settings.alerts'] },
       { key: 'payments-config', label: '💰 Payments, Taxes & Loyalty', perm: ['settings.manage', 'settings.payments'] },
       { key: 'security', label: '🛡️ Cash & Anti-Spam', perm: ['settings.manage', 'settings.payments'] },
       { key: 'pages', label: '📄 Pages', perm: ['settings.manage', 'pages.manage'] },
       ...((!godAdminConfigured || isGodAdmin) ? [
         { key: 'credit-card', label: '💳 Billing & Payouts', perm: ['settings.manage', 'settings.payments'] },
+        { key: 'system-email', label: '⚙️ System & Email', perm: ['settings.manage'] },
         { key: 'modules', label: '🧩 Modules', perm: ['settings.manage'] },
       ] : []),
     ];
@@ -444,136 +444,179 @@
     </div>
     </div><!-- /TAB 3: HOMEPAGE -->
 
-    <!-- TAB 4: KITCHEN & ALARMS -->
+    <!-- TAB 4: KITCHEN & ALARMS (User-Friendly Visual Cards) -->
     <div data-tab-panel="alarms" class="hidden space-y-5">
-      <!-- 1. Kitchen Order & Wi-Fi Alarms -->
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Incoming Order &amp; Wi-Fi Drop Alarms</div>
-        <label class="flex items-center gap-2 text-sm text-heading">
-          <input type="checkbox" name="admin_global_alarm_enabled" checked />
-          Ring incoming order alarm across all Admin screens (Dashboard, Orders, Menu, Settings, Order Receiver)
-        </label>
-        <label class="flex items-center gap-2 text-sm text-heading">
-          <input type="checkbox" name="alarm_allow_silence" checked />
-          Show "Silence 15s" button on incoming orders (uncheck to require Accept/Reject to stop sound)
-        </label>
-        <div class="border-t border-borderline pt-3 space-y-2.5">
-          <label class="flex items-center gap-2 text-sm text-heading">
-            <input type="checkbox" name="wifi_drop_alarm_enabled" checked />
-            Sound repeating error alarm on Order Receiver when Wi-Fi disconnects
+      <!-- Card 1: Incoming Order Sound & Wi-Fi Drop Protection -->
+      <div class="grid gap-4 lg:grid-cols-2">
+        <div class="rounded-2xl bg-canvas border border-borderline p-4 sm:p-5 space-y-3.5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl fk-bg-primary-light fk-text-primary flex items-center justify-center material-symbols-outlined text-lg">notifications_active</span>
+            <div>
+              <h3 class="font-bold text-sm text-heading">Incoming Order Alarm</h3>
+              <p class="text-[11px] text-paragraph">Control how new online orders alert your kitchen staff.</p>
+            </div>
+          </div>
+          <label class="flex items-start gap-3 rounded-xl bg-white border border-borderline p-3 cursor-pointer">
+            <input type="checkbox" name="admin_global_alarm_enabled" checked class="mt-0.5 shrink-0" />
+            <div>
+              <div class="text-xs font-bold text-heading">Ring on all Admin screens</div>
+              <div class="text-[11px] text-paragraph">Sounds the order chime even if staff are viewing Dashboard, Menu, or Settings.</div>
+            </div>
           </label>
-          <div class="flex flex-wrap items-center gap-4">
-            <label class="flex items-center gap-2 text-sm text-heading">
-              <input type="checkbox" name="wifi_drop_allow_silence" checked />
-              Allow Silence button on Wi-Fi drop
-            </label>
-            <label class="flex items-center gap-2 text-xs text-paragraph">
-              Silence duration (sec):
-              <input name="wifi_drop_silence_seconds" type="number" min="5" max="3600" value="60" class="fk-input w-24 py-1.5" />
-            </label>
-            <label class="flex items-center gap-2 text-xs text-paragraph">
-              Wait before offline alarm (sec, 0 = instant):
-              <input name="wifi_drop_grace_seconds" type="number" min="0" max="600" value="0" class="fk-input w-24 py-1.5" />
-            </label>
+          <label class="flex items-start gap-3 rounded-xl bg-white border border-borderline p-3 cursor-pointer">
+            <input type="checkbox" name="alarm_allow_silence" checked class="mt-0.5 shrink-0" />
+            <div>
+              <div class="text-xs font-bold text-heading">Allow "Silence 15s" button</div>
+              <div class="text-[11px] text-paragraph">Turn off to require staff to Accept or Reject the order before the chime stops.</div>
+            </div>
+          </label>
+          <div class="rounded-xl bg-white border border-borderline p-3 space-y-1.5">
+            <label class="block text-xs font-bold text-heading">Highlight unpicked Ready orders after (minutes)</label>
+            <div class="flex items-center gap-2.5">
+              <input name="ready_pickup_alert_minutes" type="number" min="0" max="720" value="30" class="fk-input w-24 py-1.5 text-sm" />
+              <span class="text-[11px] text-paragraph">0 = off. Accepted/Preparing orders also flash red automatically once past prep time.</span>
+            </div>
           </div>
         </div>
-        <div class="border-t border-borderline pt-3">
-          <label class="flex flex-wrap items-center gap-2 text-xs text-paragraph">
-            <span class="font-semibold text-heading">Highlight unpicked Ready orders after (minutes, 0 = off):</span>
-            <input name="ready_pickup_alert_minutes" type="number" min="0" max="720" value="30" class="fk-input w-24 py-1.5" />
-            <span>Accepted/Preparing orders also flash red automatically if they pass their promised prep time.</span>
+
+        <div class="rounded-2xl bg-canvas border border-borderline p-4 sm:p-5 space-y-3.5">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center material-symbols-outlined text-lg">wifi_off</span>
+            <div>
+              <h3 class="font-bold text-sm text-heading">Wi-Fi Disconnect Alarm</h3>
+              <p class="text-[11px] text-paragraph">Warn the kitchen immediately if the tablet loses internet.</p>
+            </div>
+          </div>
+          <label class="flex items-start gap-3 rounded-xl bg-white border border-borderline p-3 cursor-pointer">
+            <input type="checkbox" name="wifi_drop_alarm_enabled" checked class="mt-0.5 shrink-0" />
+            <div>
+              <div class="text-xs font-bold text-heading">Sound error buzzer on Wi-Fi drop</div>
+              <div class="text-[11px] text-paragraph">Plays a distinct repeating alert on the Order Receiver until connection returns.</div>
+            </div>
           </label>
+          <label class="flex items-start gap-3 rounded-xl bg-white border border-borderline p-3 cursor-pointer">
+            <input type="checkbox" name="wifi_drop_allow_silence" checked class="mt-0.5 shrink-0" />
+            <div>
+              <div class="text-xs font-bold text-heading">Show Silence button on Wi-Fi drop</div>
+              <div class="text-[11px] text-paragraph">Lets staff temporarily mute the offline buzzer while fixing Wi-Fi.</div>
+            </div>
+          </label>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl bg-white border border-borderline p-3">
+              <label class="block text-[11px] font-bold text-heading mb-1">Silence Duration (sec)</label>
+              <input name="wifi_drop_silence_seconds" type="number" min="5" max="3600" value="60" class="fk-input py-1.5 text-sm" />
+            </div>
+            <div class="rounded-xl bg-white border border-borderline p-3">
+              <label class="block text-[11px] font-bold text-heading mb-1">Wait Before Alarm (sec)</label>
+              <input name="wifi_drop_grace_seconds" type="number" min="0" max="600" value="0" class="fk-input py-1.5 text-sm" />
+              <div class="text-[10px] text-paragraph mt-0.5">0 = instant; e.g. 15s for patchy Wi-Fi</div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 2. Manager Escalation Alerts -->
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
-        <div>
-          <div class="text-xs font-bold uppercase tracking-wider text-heading">Manager Missed-Order Escalation</div>
-          <p class="text-xs text-paragraph mt-0.5">Automatically text or call the manager if a new order sits unaccepted or the tablet goes offline.</p>
-        </div>
-        <div class="grid gap-3 sm:grid-cols-2">
+      <!-- Card 2: Manager Backup Alerts & Customer Updates -->
+      <div class="rounded-2xl bg-canvas border border-borderline p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center material-symbols-outlined text-lg">phone_in_talk</span>
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Manager Alert Phone (SMS &amp; Call)</label>
+            <h3 class="font-bold text-sm text-heading">Manager Backup Alerts &amp; Notifications</h3>
+            <p class="text-[11px] text-paragraph">Notify the manager if an order sits unaccepted, and keep customers updated by text.</p>
+          </div>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label class="block text-xs font-semibold text-heading mb-1">Manager Alert Phone</label>
             <input name="owner_alert_phone" placeholder="+14165551234" class="fk-input" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Manager Alert Email (Outages &amp; Reports)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Manager Alert Email</label>
             <input name="owner_alert_email" type="email" placeholder="owner@restaurant.com" class="fk-input" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Text Manager if Unaccepted After (sec, 0 = off)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Text Manager After (sec)</label>
             <input name="escalation_sms_seconds" type="number" min="0" value="60" class="fk-input" />
+            <p class="text-[10px] text-paragraph mt-0.5">0 = off</p>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Auto-Call Manager if Still Unaccepted After (sec, 0 = off)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Auto-Call Manager After (sec)</label>
             <input name="escalation_voice_seconds" type="number" min="0" value="120" class="fk-input" />
+            <p class="text-[10px] text-paragraph mt-0.5">0 = off</p>
+          </div>
+        </div>
+        <div class="grid gap-3 md:grid-cols-2 items-center pt-1">
+          <label class="flex items-start gap-3 rounded-xl bg-white border border-borderline p-3 cursor-pointer">
+            <input type="checkbox" name="customer_sms_updates" checked class="mt-0.5 shrink-0" />
+            <div>
+              <div class="text-xs font-bold text-heading">Send Customer SMS Updates</div>
+              <div class="text-[11px] text-paragraph">Text customers when their order is Accepted (with ETA), Ready, or Rejected.</div>
+            </div>
+          </label>
+          <div class="rounded-xl bg-white border border-borderline p-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="text-xs font-bold text-heading">Unavailable Menu Reminder Hour</div>
+              <div class="text-[11px] text-paragraph">Daily email reminder (0–23) if any dish/category is still marked Unavailable.</div>
+            </div>
+            <input name="unavailable_daily_reminder_hour" type="number" min="0" max="23" value="9" class="fk-input w-20 py-1.5 text-sm shrink-0" />
           </div>
         </div>
       </div>
 
-      <!-- 3. Kitchen Screens & Customer Tracker -->
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Customer Order Tracker — Visible Steps</div>
-        <p class="text-xs text-paragraph">Uncheck any status step your kitchen doesn't use (for example, hide "Preparing" if you jump straight from Confirmed to Ready).</p>
-        <div class="flex flex-wrap gap-4 text-sm text-heading">
-          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_pending" checked /> Received</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_accepted" checked /> Confirmed</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_preparing" checked /> Preparing</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_ready" checked /> Ready for Pickup</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_completed" checked /> Picked Up</label>
-        </div>
-      </div>
-
-      <% if (site?.module_oss_enabled !== '0') { %>
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2.5">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Status Screen — Left Column Orders</div>
-        <p class="text-xs text-paragraph">Choose which order statuses appear in the left ("Preparing") column of your Order Status screen.</p>
-        <div class="flex flex-wrap gap-4 text-sm text-heading">
-          <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_pending" /> Received</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_accepted" checked /> Accepted</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_preparing" checked /> Preparing</label>
-        </div>
-      </div>
-      <% } %>
-
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2.5">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Receiver Toolbar — Show / Hide Buttons</div>
-        <p class="text-xs text-paragraph">Keep the kitchen tablet simple by showing only the buttons your staff need.</p>
-        <div class="grid gap-2 sm:grid-cols-2 text-sm text-heading">
-          <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_busy_mode" checked /> Show Busy Mode (+10/+20/+30m)</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_pause_controls" checked /> Show Pause Ordering buttons (30m / 1h / Pause)</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_test_beep" checked /> Show "Test Beep" button</label>
-          <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_quick86" checked /> Show "Sold Out / Unavailable" button</label>
-        </div>
-      </div>
-
-      <details class="rounded-xl bg-canvas border border-borderline p-3.5 text-xs group">
-        <summary class="cursor-pointer list-none flex items-center justify-between font-bold text-heading">
-          <span>🔧 Advanced: External Uptime Monitor URL (UptimeRobot / BetterStack)</span>
-          <span class="fk-text-primary group-open:hidden">Show ▾</span>
-          <span class="fk-text-primary hidden group-open:inline">Hide ▴</span>
-        </summary>
-        <div class="pt-3 mt-2 border-t border-borderline space-y-2">
-          <p class="text-paragraph">Point a free external uptime monitor at this URL every 60s to get alerted if your internet or server goes down completely:</p>
-          <div class="flex flex-wrap items-center gap-2">
-            <code id="healthUrlDisplay" class="px-2.5 py-1 rounded bg-white border border-borderline font-mono text-heading"></code>
-            <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('healthUrlDisplay').textContent)" class="fk-btn-outline text-xs py-1 px-2.5">Copy</button>
+      <!-- Card 3: Kitchen Tablet & Order Status Display Preferences -->
+      <div class="rounded-2xl bg-canvas border border-borderline p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center material-symbols-outlined text-lg">tablet_mac</span>
+          <div>
+            <h3 class="font-bold text-sm text-heading">Kitchen Tablet &amp; Order Status Displays</h3>
+            <p class="text-[11px] text-paragraph">Keep screens clean by showing only the steps and buttons your kitchen uses.</p>
           </div>
         </div>
-      </details>
+
+        <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-2">
+          <div class="text-xs font-bold text-heading">Customer Live Order Tracker — Visible Steps</div>
+          <div class="flex flex-wrap gap-2.5 pt-1 text-xs font-semibold text-heading">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="status_show_pending" checked /> Received</label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="status_show_accepted" checked /> Confirmed</label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="status_show_preparing" checked /> Preparing</label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="status_show_ready" checked /> Ready for Pickup</label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="status_show_completed" checked /> Picked Up</label>
+          </div>
+        </div>
+
+        <% if (site?.module_oss_enabled !== '0') { %>
+        <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-2">
+          <div class="text-xs font-bold text-heading">Order Status Screen — Left Column ("Preparing")</div>
+          <div class="flex flex-wrap gap-2.5 pt-1 text-xs font-semibold text-heading">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="oss_show_pending" /> Received</label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="oss_show_accepted" checked /> Accepted</label>
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="oss_show_preparing" checked /> Preparing</label>
+          </div>
+        </div>
+        <% } %>
+
+        <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-2">
+          <div class="text-xs font-bold text-heading">Order Receiver Toolbar — Visible Buttons</div>
+          <div class="grid gap-2 sm:grid-cols-2 pt-1 text-xs font-semibold text-heading">
+            <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_busy_mode" checked /> Busy Mode (+10 / +20 / +30m)</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_pause_controls" checked /> Pause Ordering (30m / 1h / Pause)</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_test_beep" checked /> "Test Beep" Button</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_quick86" checked /> "Sold Out / Unavailable" Button</label>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- TAB 5: EMAIL & REPORTS -->
-    <div data-tab-panel="email-reports" class="hidden space-y-6">
+    <!-- SUPER ADMIN ONLY TAB: SYSTEM & EMAIL (SMTP, Nightly Z-Report, External Uptime Monitor) -->
+    <% if (!godAdminConfigured || isGodAdmin) { %>
+    <div data-tab-panel="system-email" class="hidden space-y-6">
       <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 space-y-4">
         <div>
-          <div class="text-xs font-bold uppercase tracking-wider text-heading">Outgoing Email Server (SMTP)</div>
-          <p class="text-xs text-paragraph mt-0.5">Connect your Hostinger, Gmail, Brevo, or custom mailbox to send order confirmations, alerts, and daily reports.</p>
+          <div class="text-xs font-bold uppercase tracking-wider text-heading">Outgoing Email Server (SMTP — System Owner Only)</div>
+          <p class="text-xs text-paragraph mt-0.5">Configure Hostinger, Gmail, Brevo, or any custom SMTP mailbox for order emails, alerts, and reports.</p>
         </div>
 
         <label class="flex items-center gap-2 text-sm font-semibold text-heading">
-          <input type="checkbox" name="smtp_enabled" /> Enable Outgoing Emails
+          <input type="checkbox" name="smtp_enabled" /> Enable Outgoing SMTP Emails
         </label>
 
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -629,29 +672,29 @@
         </div>
       </div>
 
-      <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 space-y-4">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Automated Updates &amp; Daily Reminders</div>
-        <label class="flex items-center gap-2 text-sm text-heading">
-          <input type="checkbox" name="customer_sms_updates" checked />
-          Send customer SMS updates when their order is Accepted (with ETA), Ready for Pickup, or Rejected
-        </label>
-        <div class="border-t border-borderline pt-3 flex flex-wrap items-center gap-4">
+      <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 space-y-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Nightly Sales Summary (Auto-Email Z-Report)</div>
+        <div class="flex flex-wrap items-center gap-4">
           <label class="flex items-center gap-2 text-sm text-heading">
-            <input type="checkbox" name="z_report_enabled" /> Auto-email Nightly Sales Summary (Z-Report)
+            <input type="checkbox" name="z_report_enabled" /> Auto-email Z-Report nightly
           </label>
           <label class="flex items-center gap-2 text-xs text-paragraph">
             Send at hour (0–23):
             <input name="z_report_hour" type="number" min="0" max="23" value="23" class="fk-input w-20 py-1.5" />
           </label>
         </div>
-        <div class="border-t border-borderline pt-3">
-          <label class="flex flex-wrap items-center gap-2 text-xs text-paragraph">
-            <span class="font-semibold text-heading">Daily reminder hour (0–23) when any menu item or category is still marked Unavailable:</span>
-            <input name="unavailable_daily_reminder_hour" type="number" min="0" max="23" value="9" class="fk-input w-20 py-1.5" />
-          </label>
+      </div>
+
+      <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 text-xs space-y-2">
+        <div class="font-bold uppercase tracking-wider text-heading">External Uptime Monitor Endpoint (Free UptimeRobot / BetterStack)</div>
+        <p class="text-paragraph">Point an external uptime monitor at this URL every 60s to get SMS/email/call alerts if your server or internet goes down completely:</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <code id="healthUrlDisplay" class="px-2.5 py-1 rounded bg-white border border-borderline font-mono text-heading"></code>
+          <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('healthUrlDisplay').textContent)" class="fk-btn-outline text-xs py-1 px-2.5">Copy</button>
         </div>
       </div>
     </div>
+    <% } %>
 
     <!-- TAB: PAYMENTS CONFIG (Tips & Loyalty form fields; Payment Methods & Tax Rules below) -->
     <div data-tab-panel="payments-config" class="hidden space-y-6">
@@ -1508,15 +1551,15 @@
       : '<p class="text-xs text-paragraph">No SMS or email logs yet.</p>';
   }
 
-  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'email-reports', 'payments-config', 'credit-card', 'security', 'modules']);
+  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'payments-config', 'credit-card', 'system-email', 'security', 'modules']);
   const SETTINGS_TITLES = {
     branding: 'Brand & Style',
     'header-footer': 'Header & Footer',
     homepage: 'Homepage & Menu Display',
     alarms: 'Kitchen & Order Alarms',
-    'email-reports': 'Email Server & Automated Reports',
     'payments-config': 'Tipping & Loyalty Rewards',
     'credit-card': 'Billing & Payouts (System Owner)',
+    'system-email': 'System & Email Infrastructure (System Owner)',
     security: 'Cash & Anti-Spam Rules',
     modules: 'Enabled Restaurant Modules (System Owner)',
   };
@@ -1524,15 +1567,15 @@
     branding: 'Set your restaurant name, logo, fonts, and color palette.',
     'header-footer': 'Control top menu links, contact details, hours, and social links.',
     homepage: 'Customize your hero banner, highlight cards, and menu appearance.',
-    alarms: 'Configure kitchen sound alarms, Wi-Fi drop alerts, and order screens.',
-    'email-reports': 'Connect your email mailbox and schedule automated summaries.',
+    alarms: 'Configure kitchen sound alarms, Wi-Fi drop protection, and display screens.',
     'payments-config': 'Configure checkout tip presets and customer loyalty rewards.',
     'credit-card': 'Choose Instant Split vs. Platform Collects (Monthly/Quarterly) payouts.',
+    'system-email': 'Manage SMTP email server, nightly Z-Report emails, and external uptime monitoring.',
     security: 'Protect your kitchen from fake Pay-at-Pickup orders and no-shows.',
     modules: 'Enable or hide optional pages for this restaurant.',
   };
-  const VALID_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'email-reports', 'payments-config', 'credit-card', 'security', 'pages', 'modules']);
-  const TAB_ALIASES = { alerts: 'alarms', payments: 'credit-card' };
+  const VALID_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'payments-config', 'credit-card', 'system-email', 'security', 'pages', 'modules']);
+  const TAB_ALIASES = { alerts: 'alarms', payments: 'credit-card', 'email-reports': 'system-email' };
   const huEl = document.getElementById('healthUrlDisplay');
   if (huEl) huEl.textContent = `${window.location.origin}/health`;
 
