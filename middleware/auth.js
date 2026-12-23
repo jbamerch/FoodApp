@@ -1,6 +1,6 @@
 const jwt = require('jsonwebtoken');
 const db = require('../config/db');
-const { PERMISSIONS } = require('../config/permissions');
+const { PERMISSIONS, getDisabledModulePermissions } = require('../config/permissions');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'dev_only_replace_in_production';
 
@@ -76,13 +76,19 @@ async function loadUserWithPermissions(subject) {
   return user;
 }
 
-function userHasPermission(user, perm) {
+function userHasPermission(user, perm, site = null) {
   if (!user) return false;
+  const disabledPerms = getDisabledModulePermissions(site);
+  if (Array.isArray(perm)) {
+    const enabledPerms = perm.filter((p) => !disabledPerms.has(p));
+    if (!enabledPerms.length) return false;
+    if (user.is_god_admin || user.role_name === 'admin') return true;
+    const list = Array.isArray(user.permissions) ? user.permissions : [];
+    return enabledPerms.some((p) => list.includes(p));
+  }
+  if (disabledPerms.has(perm)) return false;
   if (user.is_god_admin || user.role_name === 'admin') return true;
   const list = Array.isArray(user.permissions) ? user.permissions : [];
-  if (Array.isArray(perm)) {
-    return perm.some((p) => list.includes(p));
-  }
   return list.includes(perm);
 }
 
@@ -96,7 +102,7 @@ async function optionalAuth(req, res, next) {
   } catch {
     req.user = null;
   }
-  res.locals.can = (perm) => userHasPermission(req.user, perm);
+  res.locals.can = (perm) => userHasPermission(req.user, perm, res.locals.site);
   res.locals.isGodAdmin = Boolean(req.user && req.user.is_god_admin);
   res.locals.godAdminConfigured = Boolean(getSuperAdminEmail());
   next();
@@ -118,7 +124,7 @@ async function requireAuth(req, res, next) {
         : res.redirect('/login');
     }
     req.user = user;
-    res.locals.can = (perm) => userHasPermission(req.user, perm);
+    res.locals.can = (perm) => userHasPermission(req.user, perm, res.locals.site);
     res.locals.isGodAdmin = Boolean(req.user && req.user.is_god_admin);
     res.locals.godAdminConfigured = Boolean(getSuperAdminEmail());
     next();
@@ -136,7 +142,7 @@ function requirePermission(permission) {
         ? res.status(401).json({ error: 'Authentication required' })
         : res.redirect('/login');
     }
-    if (userHasPermission(req.user, permission)) {
+    if (userHasPermission(req.user, permission, res.locals.site)) {
       return next();
     }
     const label = Array.isArray(permission) ? permission.join(' or ') : permission;

@@ -104,4 +104,31 @@ const ROLE_DEFAULT_PERMISSIONS = {
   [ROLES.CUSTOMER]: [],
 };
 
-module.exports = { ROLES, PERMISSIONS, PERMISSION_CATALOG, ROLE_DEFAULT_PERMISSIONS };
+const FEATURE_MODULES = [
+  { key: 'module_pos_enabled', label: 'POS Terminal', desc: 'Walk-in / phone order terminal (/admin/pos)', permissions: ['pos.use'] },
+  { key: 'module_kds_enabled', label: 'Kitchen Display (KDS)', desc: 'Kitchen bump & prep display screen (/admin/kds)', permissions: ['kds.use'] },
+  { key: 'module_oss_enabled', label: 'Order Status Screen (OSS)', desc: 'Customer status & slip display screen (/admin/oss)', permissions: ['oss.view'] },
+  { key: 'module_tables_enabled', label: 'Tables & QR Ordering', desc: 'Dine-in tables & QR ordering (/admin/tables)', permissions: ['tables.manage'] },
+  { key: 'module_extras_enabled', label: 'Offers, Sliders & Extras', desc: 'Promotional offers, sliders & extras (/admin/extras)', permissions: ['offers.manage'] },
+  { key: 'module_printers_enabled', label: 'Kitchen Printers', desc: 'Thermal printers & CloudPRNT setup (/admin/printers)', permissions: ['printers.manage'] },
+];
+
+function getDisabledModulePermissions(site) {
+  const disabled = new Set();
+  if (!site) return disabled;
+  for (const mod of FEATURE_MODULES) {
+    if (site[mod.key] === '0') {
+      for (const p of mod.permissions) disabled.add(p);
+    }
+  }
+  return disabled;
+}
+
+module.exports = {
+  ROLES,
+  PERMISSIONS,
+  PERMISSION_CATALOG,
+  ROLE_DEFAULT_PERMISSIONS,
+  FEATURE_MODULES,
+  getDisabledModulePermissions,
+};

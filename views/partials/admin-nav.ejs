@@ -3,7 +3,7 @@
   const showOrdersGroup = allow(['tablet.use', 'kds.use']) || allow('orders.view') || allow('pos.use') || allow('kds.use') || allow('oss.view');
   const showMenuGroup = allow('menu.manage') || allow('branches.manage') || allow('tables.manage');
   const showPromoGroup = allow('coupons.manage') || allow('offers.manage');
-  const showOpsGroup = allow(['staff.manage', 'roles.manage']) || allow('reports.view') || allow(['printers.manage', 'settings.manage']) || allow(['settings.manage', 'settings.branding', 'settings.payments', 'settings.alerts', 'pages.manage']);
+  const showOpsGroup = allow(['staff.manage', 'roles.manage']) || allow('reports.view') || allow('printers.manage') || allow(['settings.manage', 'settings.branding', 'settings.payments', 'settings.alerts', 'pages.manage']);
 %>
 <!-- Mobile Pinned Admin Drawer Toggle (always stays beneath 66px header) -->
 <div class="admin-mobile-bar lg:hidden sticky top-[66px] z-30 border-b px-4 py-2.5 flex items-center justify-between" style="background: var(--fk-surface); border-color: var(--fk-border);">
@@ -127,7 +127,7 @@
               <span class="material-symbols-outlined text-[19px]">bar_chart</span><span>Sales Reports</span>
             </a>
           <% } %>
-          <% if (allow(['printers.manage', 'settings.manage'])) { %>
+          <% if (allow('printers.manage')) { %>
             <a href="/admin/printers" class="db-sidebar-link <%= activeNav === 'printers' ? 'active' : '' %>">
               <span class="material-symbols-outlined text-[19px]">print</span><span>Printers</span>
             </a>

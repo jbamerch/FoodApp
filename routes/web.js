@@ -205,7 +205,7 @@ router.get('/admin/tablet', requireAuth, requirePermission(['tablet.use', 'kds.u
   }
 });
 
-router.get('/admin/printers', requireAuth, requirePermission(['printers.manage', 'settings.manage']), async (_req, res, next) => {
+router.get('/admin/printers', requireAuth, requirePermission('printers.manage'), async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/printers', { pageTitle: 'Kitchen Printers', activeNav: 'printers', branches });
@@ -277,7 +277,7 @@ router.get('/admin/reports', requireAuth, requirePermission('reports.view'), (_r
   res.render('admin/reports', { pageTitle: 'Sales Reports', activeNav: 'reports' });
 });
 
-router.get('/admin/extras', requireAuth, requirePermission('settings.manage'), async (_req, res, next) => {
+router.get('/admin/extras', requireAuth, requirePermission('offers.manage'), async (_req, res, next) => {
   try {
     const [branches] = await db.query('SELECT id, name FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC');
     res.render('admin/extras', { pageTitle: 'Marketing & Extras', activeNav: 'extras', branches });

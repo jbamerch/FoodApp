@@ -488,8 +488,11 @@ router.delete('/coupons/:id', requirePermission('coupons.manage'), async (req, r
 // --- Users & Roles (Custom Roles & Granular Permissions CRUD) ---
 router.get('/roles', requirePermission(['staff.manage', 'roles.manage']), async (_req, res, next) => {
   try {
-    const { PERMISSION_CATALOG } = require('../config/permissions');
+    const { PERMISSION_CATALOG, getDisabledModulePermissions } = require('../config/permissions');
     const { getSuperAdminEmail } = require('../middleware/auth');
+    const { getSiteSettings } = require('../services/settingsService');
+    const site = await getSiteSettings();
+    const disabledPerms = getDisabledModulePermissions(site);
     const superEmail = getSuperAdminEmail();
     const [roles] = await db.query(
       `SELECT r.id, r.name, r.label,
@@ -510,12 +513,15 @@ router.get('/roles', requirePermission(['staff.manage', 'roles.manage']), async 
       if (!permMap.has(row.role_id)) permMap.set(row.role_id, []);
       permMap.get(row.role_id).push(row.perm_name);
     }
+    const filteredCatalog = PERMISSION_CATALOG
+      .map((grp) => ({ ...grp, items: grp.items.filter((it) => !disabledPerms.has(it.name)) }))
+      .filter((grp) => grp.items.length > 0);
     const enriched = roles.map((r) => ({
       ...r,
       user_count: Number(r.user_count || 0),
-      permissions: permMap.get(r.id) || [],
+      permissions: (permMap.get(r.id) || []).filter((p) => !disabledPerms.has(p)),
     }));
-    res.json({ roles: enriched, catalog: PERMISSION_CATALOG });
+    res.json({ roles: enriched, catalog: filteredCatalog });
   } catch (err) {
     next(err);
   }
@@ -524,7 +530,9 @@ router.get('/roles', requirePermission(['staff.manage', 'roles.manage']), async 
 router.post('/roles', requirePermission(['roles.manage', 'staff.manage']), async (req, res, next) => {
   const conn = await db.getConnection();
   try {
-    const { PERMISSIONS } = require('../config/permissions');
+    const { PERMISSIONS, getDisabledModulePermissions } = require('../config/permissions');
+    const { getSiteSettings } = require('../services/settingsService');
+    const disabledPerms = getDisabledModulePermissions(await getSiteSettings());
     const label = String(req.body.label || '').trim();
     if (!label) return res.status(400).json({ error: 'Role name is required' });
     const slug = String(req.body.name || label)
@@ -534,7 +542,7 @@ router.post('/roles', requirePermission(['roles.manage', 'staff.manage']), async
       .slice(0, 48);
     if (!slug) return res.status(400).json({ error: 'Invalid role name' });
 
-    const allowedSet = new Set(PERMISSIONS);
+    const allowedSet = new Set(PERMISSIONS.filter((p) => !disabledPerms.has(p)));
     const wantedPerms = [...new Set((Array.isArray(req.body.permissions) ? req.body.permissions : []).filter((p) => allowedSet.has(p)))];
 
     await conn.beginTransaction();
@@ -561,7 +569,9 @@ router.post('/roles', requirePermission(['roles.manage', 'staff.manage']), async
 router.put('/roles/:id', requirePermission(['roles.manage', 'staff.manage']), async (req, res, next) => {
   const conn = await db.getConnection();
   try {
-    const { PERMISSIONS } = require('../config/permissions');
+    const { PERMISSIONS, getDisabledModulePermissions } = require('../config/permissions');
+    const { getSiteSettings } = require('../services/settingsService');
+    const disabledPerms = getDisabledModulePermissions(await getSiteSettings());
     const id = Number(req.params.id);
     const [[role]] = await conn.query('SELECT * FROM roles WHERE id = ? LIMIT 1', [id]);
     if (!role) return res.status(404).json({ error: 'Role not found' });
@@ -570,7 +580,7 @@ router.put('/roles/:id', requirePermission(['roles.manage', 'staff.manage']), as
     }
 
     const label = String(req.body.label || role.label).trim();
-    const allowedSet = new Set(PERMISSIONS);
+    const allowedSet = new Set(PERMISSIONS.filter((p) => !disabledPerms.has(p)));
     const wantedPerms = [...new Set((Array.isArray(req.body.permissions) ? req.body.permissions : []).filter((p) => allowedSet.has(p)))];
 
     await conn.beginTransaction();
@@ -788,7 +798,7 @@ router.put('/site-settings', requirePermission(['settings.manage', 'settings.bra
   try {
     const { getSuperAdminEmail } = require('../middleware/auth');
     const body = { ...(req.body || {}) };
-    // Lock Stripe settlement & platform commission split to God Admin when SUPER_ADMIN_EMAIL is configured
+    // Lock Stripe settlement, platform commission split, and enabled feature modules to God Admin when SUPER_ADMIN_EMAIL is configured
     if (getSuperAdminEmail() && !req.user?.is_god_admin) {
       delete body.stripe_settlement_mode;
       delete body.stripe_payout_schedule;
@@ -798,6 +808,12 @@ router.put('/site-settings', requirePermission(['settings.manage', 'settings.bra
       delete body.platform_fee_fixed;
       delete body.platform_fee_basis;
       delete body.platform_keep_tips;
+      delete body.module_pos_enabled;
+      delete body.module_kds_enabled;
+      delete body.module_oss_enabled;
+      delete body.module_tables_enabled;
+      delete body.module_extras_enabled;
+      delete body.module_printers_enabled;
     }
     const site = { ...(await saveSiteSettings(body)) };
     if (site.smtp_pass) site.smtp_pass = '••••••••';

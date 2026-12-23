@@ -263,6 +263,13 @@ const DEFAULTS = {
   smtp_pass: '',
   smtp_from_name: '',
   smtp_from_email: '',
+  // Super Admin Feature Modules (1 = enabled, 0 = hidden & disabled for restaurant)
+  module_pos_enabled: '1',
+  module_kds_enabled: '1',
+  module_oss_enabled: '1',
+  module_tables_enabled: '1',
+  module_extras_enabled: '1',
+  module_printers_enabled: '1',
   // Stripe Credit Card Config (Direct Charge Instant Split vs Platform Collect Periodic Payout)
   stripe_settlement_mode: 'direct_charge', // 'direct_charge' | 'platform_collect'
   stripe_payout_schedule: 'monthly', // 'weekly' | 'biweekly' | 'monthly' | 'quarterly'

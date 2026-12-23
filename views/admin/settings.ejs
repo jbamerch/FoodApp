@@ -19,6 +19,7 @@
       { key: 'credit-card', label: '💳 Credit Card Config', perm: ['settings.manage', 'settings.payments'] },
       { key: 'security', label: '🛡️ Cash & Anti-Spam', perm: ['settings.manage', 'settings.payments'] },
       { key: 'pages', label: '📄 CMS Pages', perm: ['settings.manage', 'pages.manage'] },
+      ...((!godAdminConfigured || isGodAdmin) ? [{ key: 'modules', label: '🧩 Modules (Super Admin)', perm: ['settings.manage'] }] : []),
     ];
     const settingsTabList = allSettingsTabs.filter((tab) => typeof can !== 'function' || can(tab.perm));
     %>
@@ -474,6 +475,7 @@
             <label class="flex items-center gap-2"><input type="checkbox" name="status_show_completed" checked /> Picked Up</label>
           </div>
         </div>
+        <% if (site?.module_oss_enabled !== '0') { %>
         <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
           <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Status Screen (OSS) — Visible Pending / Preparing Orders</div>
           <p class="text-xs text-paragraph">Choose which order statuses appear in the left column on the Order Status Screen (/admin/oss).</p>
@@ -483,6 +485,7 @@
             <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_preparing" checked /> Preparing</label>
           </div>
         </div>
+        <% } %>
         <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
           <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Receiver Screen — Show / Hide Controls</div>
           <p class="text-xs text-paragraph">Choose which toolbar buttons and bars appear on the Kitchen Order Receiver (/admin/tablet).</p>
@@ -737,6 +740,62 @@
       <% } %>
     </div>
 
+    <!-- TAB: SUPER ADMIN FEATURE MODULES -->
+    <% if (!godAdminConfigured || isGodAdmin) { %>
+    <div data-tab-panel="modules" class="hidden space-y-5">
+      <div>
+        <h3 class="font-bold text-heading">Enabled Restaurant Modules (System Owner Only)</h3>
+        <p class="text-xs text-paragraph mt-0.5">
+          Disable any page this restaurant does not use. Disabled pages are hidden from the sidebar, blocked by URL, removed from Settings, and hidden from the Roles &amp; Permissions list so staff cannot be assigned to them.
+        </p>
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label class="rounded-xl bg-canvas border border-borderline p-4 flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" name="module_pos_enabled" checked class="mt-0.5" />
+          <div>
+            <div class="font-bold text-sm text-heading">POS Terminal</div>
+            <div class="text-xs text-paragraph">Walk-in &amp; phone order entry screen (/admin/pos)</div>
+          </div>
+        </label>
+        <label class="rounded-xl bg-canvas border border-borderline p-4 flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" name="module_kds_enabled" checked class="mt-0.5" />
+          <div>
+            <div class="font-bold text-sm text-heading">Kitchen Display (KDS)</div>
+            <div class="text-xs text-paragraph">Kitchen bump &amp; prep screen (/admin/kds)</div>
+          </div>
+        </label>
+        <label class="rounded-xl bg-canvas border border-borderline p-4 flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" name="module_oss_enabled" checked class="mt-0.5" />
+          <div>
+            <div class="font-bold text-sm text-heading">Order Status Screen (OSS)</div>
+            <div class="text-xs text-paragraph">Lobby status TV &amp; slip screen (/admin/oss)</div>
+          </div>
+        </label>
+        <label class="rounded-xl bg-canvas border border-borderline p-4 flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" name="module_tables_enabled" checked class="mt-0.5" />
+          <div>
+            <div class="font-bold text-sm text-heading">Tables &amp; QR Ordering</div>
+            <div class="text-xs text-paragraph">Dine-in tables &amp; QR code generator (/admin/tables)</div>
+          </div>
+        </label>
+        <label class="rounded-xl bg-canvas border border-borderline p-4 flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" name="module_extras_enabled" checked class="mt-0.5" />
+          <div>
+            <div class="font-bold text-sm text-heading">Offers, Sliders &amp; Extras</div>
+            <div class="text-xs text-paragraph">Promotional offers, banners &amp; upsells (/admin/extras)</div>
+          </div>
+        </label>
+        <label class="rounded-xl bg-canvas border border-borderline p-4 flex items-start gap-3 cursor-pointer">
+          <input type="checkbox" name="module_printers_enabled" checked class="mt-0.5" />
+          <div>
+            <div class="font-bold text-sm text-heading">Kitchen Printers</div>
+            <div class="text-xs text-paragraph">Thermal printers &amp; CloudPRNT setup (/admin/printers)</div>
+          </div>
+        </label>
+      </div>
+    </div>
+    <% } %>
+
     <p id="siteSaveMsg" class="text-sm font-semibold hidden"></p>
   </form>
 
@@ -915,6 +974,7 @@
     'status_show_pending', 'status_show_accepted', 'status_show_preparing', 'status_show_ready', 'status_show_completed',
     'tip_enabled', 'loyalty_enabled', 'z_report_enabled', 'smtp_enabled', 'smtp_secure',
     'stripe_connect_enabled', 'platform_keep_tips',
+    'module_pos_enabled', 'module_kds_enabled', 'module_oss_enabled', 'module_tables_enabled', 'module_extras_enabled', 'module_printers_enabled',
   ];
   const TEXT_FIELDS = [
     'brand_name', 'tagline', 'logo_url', 'hero_image_url', 'color_primary', 'menu_variation_style',
@@ -1389,7 +1449,7 @@
       : '<p class="text-xs text-paragraph">No SMS or email logs yet.</p>';
   }
 
-  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'payments-config', 'credit-card', 'security']);
+  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'payments-config', 'credit-card', 'security', 'modules']);
   const SETTINGS_TITLES = {
     branding: 'Branding & Colors',
     'header-footer': 'Header & Footer',
@@ -1398,8 +1458,9 @@
     'payments-config': 'Payments Config (Tips, Loyalty, Methods & Taxes)',
     'credit-card': 'Credit Card Config — Stripe Connect Split',
     security: 'Cash & Anti-Spam Rules',
+    modules: 'Enabled Restaurant Modules (System Owner)',
   };
-  const VALID_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'payments-config', 'credit-card', 'security', 'pages']);
+  const VALID_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'payments-config', 'credit-card', 'security', 'pages', 'modules']);
   const TAB_ALIASES = { alerts: 'alarms', payments: 'credit-card' };
   const huEl = document.getElementById('healthUrlDisplay');
   if (huEl) huEl.textContent = `${window.location.origin}/health`;
