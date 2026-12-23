@@ -240,15 +240,16 @@
     }).join('') : '<div class="col-span-full fk-card p-8 text-center text-sm text-paragraph">No registered customers yet.</div>';
 
     if (activeRoleId === null && rolesCache.length) {
-      const firstEditable = rolesCache.find(r => r.name !== 'admin') || rolesCache[0];
-      activeRoleId = firstEditable.id;
+      const staffRoles = rolesCache.filter(r => r.name !== 'customer');
+      const firstEditable = staffRoles.find(r => r.name !== 'admin') || staffRoles[0];
+      if (firstEditable) activeRoleId = firstEditable.id;
     }
     renderRolesList();
     renderRoleEditor();
   }
 
   function renderRolesList() {
-    document.getElementById('rolesList').innerHTML = rolesCache.map(r => {
+    document.getElementById('rolesList').innerHTML = rolesCache.filter(r => r.name !== 'customer').map(r => {
       const isSelected = Number(r.id) === Number(activeRoleId);
       return `
         <button type="button" onclick="selectRole(${r.id})" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left transition ${isSelected ? 'border-primary bg-primary-light/40' : 'border-borderline bg-canvas hover:border-primary'}">

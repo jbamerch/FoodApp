@@ -78,6 +78,7 @@ async function loadUserWithPermissions(subject) {
 
 function userHasPermission(user, perm, site = null) {
   if (!user) return false;
+  if (!user.is_god_admin && user.role_name === 'customer') return false;
   const disabledPerms = getDisabledModulePermissions(site);
   if (Array.isArray(perm)) {
     const enabledPerms = perm.filter((p) => !disabledPerms.has(p));

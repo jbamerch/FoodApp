@@ -578,6 +578,9 @@ router.put('/roles/:id', requirePermission(['roles.manage', 'staff.manage']), as
     if (role.name === 'admin') {
       return res.status(400).json({ error: 'Super Admin role always keeps full access and cannot be restricted.' });
     }
+    if (role.name === 'customer') {
+      return res.status(400).json({ error: 'Customer role is for storefront accounts only and cannot be granted admin permissions.' });
+    }
 
     const label = String(req.body.label || role.label).trim();
     const allowedSet = new Set(PERMISSIONS.filter((p) => !disabledPerms.has(p)));
