@@ -232,10 +232,18 @@ router.get('/kds/orders', requirePermission('kds.use'), async (req, res, next) =
 
 router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) => {
   try {
+    const { getSiteSettings } = require('../services/settingsService');
+    const site = await getSiteSettings();
+    const leftStatuses = [];
+    if (site.oss_show_pending === '1') leftStatuses.push('pending');
+    if (site.oss_show_accepted !== '0') leftStatuses.push('accepted');
+    if (site.oss_show_preparing !== '0') leftStatuses.push('preparing');
+    const queryStatuses = [...leftStatuses, 'ready'];
+
     const branchId = scopedBranchId(req);
-    const params = [];
+    const params = [queryStatuses];
     let sql = `SELECT id, order_number, token, status, customer_name, order_type, prep_minutes, estimated_ready_at, created_at, updated_at
-               FROM orders WHERE status IN ('accepted', 'preparing', 'ready')`;
+               FROM orders WHERE status IN (?)`;
     if (branchId) { sql += ' AND branch_id = ?'; params.push(branchId); }
     sql += ' ORDER BY updated_at DESC LIMIT 60';
     const [orders] = await db.query(sql, params);
@@ -283,7 +291,7 @@ router.get('/oss/orders', requirePermission('oss.view'), async (req, res, next) 
         pause_until: isPaused ? branch.pause_until : null,
         pause_reason: isPaused ? (branch.pause_reason || '') : '',
       } : null,
-      preparing: enriched.filter((o) => o.status === 'accepted' || o.status === 'preparing'),
+      preparing: enriched.filter((o) => leftStatuses.includes(o.status)),
       ready: enriched.filter((o) => o.status === 'ready'),
     });
   } catch (err) {

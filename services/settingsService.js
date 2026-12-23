@@ -232,6 +232,10 @@ const DEFAULTS = {
   tablet_show_test_beep: '1',
   tablet_show_quick86: '1',
   unavailable_daily_reminder_hour: '9',
+  // Order Status Screen (OSS) — Visible Pending / Preparing Orders
+  oss_show_pending: '0',
+  oss_show_accepted: '1',
+  oss_show_preparing: '1',
   // Customer Order Status Tracker Visibility
   status_show_pending: '1',
   status_show_accepted: '1',

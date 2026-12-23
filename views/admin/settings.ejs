@@ -468,6 +468,15 @@
           </div>
         </div>
         <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Status Screen (OSS) — Visible Pending / Preparing Orders</div>
+          <p class="text-xs text-paragraph">Choose which order statuses appear in the left column on the Order Status Screen (/admin/oss).</p>
+          <div class="flex flex-wrap gap-4 text-sm text-heading">
+            <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_pending" /> Received (Pending)</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_accepted" checked /> Accepted</label>
+            <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_preparing" checked /> Preparing</label>
+          </div>
+        </div>
+        <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
           <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Receiver Screen — Show / Hide Controls</div>
           <p class="text-xs text-paragraph">Choose which toolbar buttons and bars appear on the Kitchen Order Receiver (/admin/tablet).</p>
           <div class="grid gap-2 sm:grid-cols-2 text-sm text-heading">
@@ -895,6 +904,7 @@
     'menu_show_images', 'commitment_enabled', 'customer_sms_updates', 'admin_global_alarm_enabled', 'alarm_allow_silence',
     'wifi_drop_alarm_enabled', 'wifi_drop_allow_silence',
     'tablet_show_busy_mode', 'tablet_show_pause_controls', 'tablet_show_test_beep', 'tablet_show_quick86',
+    'oss_show_pending', 'oss_show_accepted', 'oss_show_preparing',
     'status_show_pending', 'status_show_accepted', 'status_show_preparing', 'status_show_ready', 'status_show_completed',
     'tip_enabled', 'loyalty_enabled', 'z_report_enabled', 'smtp_enabled', 'smtp_secure',
     'stripe_connect_enabled', 'platform_keep_tips',
