@@ -154,15 +154,62 @@ async function runEscalationAndHeartbeatCheck() {
   }
 }
 
-async function resetDailySoldOutItems() {
+async function sendDailyUnavailableReminder() {
   try {
-    const [r] = await db.query('UPDATE items SET sold_out_today = 0 WHERE sold_out_today = 1');
-    if (r.affectedRows) {
-      sse.broadcast('menu.updated', { reset_sold_out: true });
-      console.log(`[ReliabilityWorker] Reset ${r.affectedRows} sold-out items.`);
+    const [unavailCats] = await db.query(
+      `SELECT c.id, COALESCE(ct.name, c.slug) AS name, c.unavailable_since
+       FROM item_categories c
+       LEFT JOIN item_category_translations ct ON ct.category_id = c.id AND ct.language_code = 'en'
+       WHERE c.is_active = 1 AND c.unavailable_today = 1
+       ORDER BY name ASC`
+    );
+    const [unavailItems] = await db.query(
+      `SELECT i.id, COALESCE(it.name, i.slug) AS name, COALESCE(ct.name, c.slug) AS category_name, i.sold_out_since
+       FROM items i
+       JOIN item_categories c ON c.id = i.category_id AND c.is_active = 1
+       LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = 'en'
+       LEFT JOIN item_category_translations ct ON ct.category_id = c.id AND ct.language_code = 'en'
+       WHERE i.is_active = 1 AND i.sold_out_today = 1
+       ORDER BY category_name ASC, name ASC`
+    );
+
+    if (!unavailCats.length && !unavailItems.length) return;
+
+    const site = await getSiteSettings();
+    const recipients = new Set();
+    if (site.owner_alert_email) recipients.add(site.owner_alert_email);
+    const [branches] = await db.query('SELECT alert_email FROM branches WHERE is_active = 1 AND alert_email IS NOT NULL AND alert_email != ""');
+    for (const b of branches) recipients.add(b.alert_email);
+    if (!recipients.size && site.footer_email) recipients.add(site.footer_email);
+    if (!recipients.size) return;
+
+    const lines = [
+      `Daily Menu Availability Reminder — ${site.brand_name || 'Your Restaurant'}`,
+      '',
+      'The following categories/items are still marked UNAVAILABLE on your menu. Please mark them back available in Order Receiver (86 / Unavailable) once back in stock:',
+      '',
+    ];
+    if (unavailCats.length) {
+      lines.push('UNAVAILABLE CATEGORIES:');
+      unavailCats.forEach((c) => lines.push(`  • ${c.name}`));
+      lines.push('');
+    }
+    if (unavailItems.length) {
+      lines.push('UNAVAILABLE ITEMS:');
+      unavailItems.forEach((i) => lines.push(`  • ${i.name} (${i.category_name})`));
+      lines.push('');
+    }
+    lines.push('You will receive this daily reminder until all items/categories are marked available again.');
+
+    const subject = `Reminder: ${unavailCats.length + unavailItems.length} Menu Item(s)/Category Still Marked Unavailable`;
+    const body = lines.join('\n');
+    for (const email of recipients) {
+      await sendEmail(email, subject, body);
     }
   } catch (err) {
-    console.error('[ReliabilityWorker] resetDailySoldOutItems error:', err.message);
+    if (!/Unknown column|doesn't exist/i.test(String(err.message || ''))) {
+      console.error('[ReliabilityWorker] sendDailyUnavailableReminder error:', err.message);
+    }
   }
 }
 
@@ -261,28 +308,32 @@ async function sendNightlyZReports(dateStr = null) {
 function startReliabilityWorker() {
   // Every 30 seconds: escalations, auto-unpause, heartbeat watchdog
   setInterval(runEscalationAndHeartbeatCheck, 30 * 1000);
-  // Daily 4:00 AM reset of Quick-86 sold-out flags
-  cron.schedule('0 4 * * *', () => { resetDailySoldOutItems(); });
-  // Hourly Z-report check
+  // Hourly check for Daily Unavailable Reminder Email + Nightly Z-Report
   cron.schedule('0 * * * *', async () => {
     try {
       const site = await getSiteSettings();
-      if (site.z_report_enabled !== '1') return;
-      const targetHour = parseInt(site.z_report_hour || '23', 10);
-      if (new Date().getHours() === targetHour) {
-        await sendNightlyZReports();
+      const nowHour = new Date().getHours();
+      const reminderHour = parseInt(site.unavailable_daily_reminder_hour || '9', 10);
+      if (nowHour === reminderHour) {
+        await sendDailyUnavailableReminder();
+      }
+      if (site.z_report_enabled === '1') {
+        const targetHour = parseInt(site.z_report_hour || '23', 10);
+        if (nowHour === targetHour) {
+          await sendNightlyZReports();
+        }
       }
     } catch (err) {
-      console.error('[ReliabilityWorker] Z-Report cron error:', err.message);
+      console.error('[ReliabilityWorker] Hourly cron error:', err.message);
     }
   });
-  console.log('[ReliabilityWorker] Escalation, heartbeat, Quick-86 reset & Z-report schedulers started.');
+  console.log('[ReliabilityWorker] Escalation, heartbeat, daily unavailable reminder & Z-report schedulers started.');
 }
 
 module.exports = {
   startReliabilityWorker,
   runEscalationAndHeartbeatCheck,
-  resetDailySoldOutItems,
+  sendDailyUnavailableReminder,
   generateZReport,
   formatZReportText,
   sendNightlyZReports,

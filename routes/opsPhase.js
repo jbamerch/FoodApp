@@ -282,7 +282,7 @@ router.get('/orders/:orderNumber/reorder', requireAuth, async (req, res, next) =
 
 // =================== ADMIN TABLET, HEARTBEAT, PAUSE, QUICK-86 ===================
 
-router.get('/admin/tablet/state', requireAuth, requirePermission('kds.use'), async (req, res, next) => {
+router.get('/admin/tablet/state', requireAuth, requirePermission(['tablet.use', 'kds.use']), async (req, res, next) => {
   try {
     const requestedBranch = req.query.branch_id ? Number(req.query.branch_id) : (req.user.branch_id || null);
     let branch;
@@ -313,7 +313,10 @@ router.get('/admin/tablet/state', requireAuth, requirePermission('kds.use'), asy
     const byOrder = {};
     for (const it of items) (byOrder[it.order_id] = byOrder[it.order_id] || []).push(it);
 
-    const [[soldOutRow]] = await db.query('SELECT COUNT(*) AS count FROM items WHERE sold_out_today = 1');
+    const [[soldOutRow]] = await db.query('SELECT COUNT(*) AS count FROM items WHERE is_active = 1 AND sold_out_today = 1');
+    const [[unavailCatRow]] = await db.query('SELECT COUNT(*) AS count FROM item_categories WHERE is_active = 1 AND unavailable_today = 1');
+    const soldOutCount = Number(soldOutRow?.count || 0);
+    const unavailCatCount = Number(unavailCatRow?.count || 0);
 
     res.json({
       branch: {
@@ -323,14 +326,16 @@ router.get('/admin/tablet/state', requireAuth, requirePermission('kds.use'), asy
         ...availability,
       },
       orders: orders.map((o) => ({ ...o, items: byOrder[o.id] || [] })),
-      sold_out_count: Number(soldOutRow.count || 0),
+      sold_out_count: soldOutCount,
+      unavailable_categories_count: unavailCatCount,
+      total_unavailable_count: soldOutCount + unavailCatCount,
     });
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/admin/tablet/heartbeat', requireAuth, requirePermission('kds.use'), async (req, res, next) => {
+router.post('/admin/tablet/heartbeat', requireAuth, requirePermission(['tablet.use', 'kds.use']), async (req, res, next) => {
   try {
     const branchId = req.body.branch_id ? Number(req.body.branch_id) : (req.user.branch_id || null);
     let branch;
@@ -415,27 +420,46 @@ router.patch('/admin/branches/:id/operations', requireAuth, requirePermission('o
   }
 });
 
-// Quick 86 / Sold Out Today
-router.get('/admin/items/quick-86', requireAuth, requirePermission('orders.view'), async (_req, res, next) => {
+// Quick 86 / Unavailable Items & Categories Manager
+router.get('/admin/items/quick-86', requireAuth, requirePermission(['orders.view', 'tablet.use', 'tablet.quick86', 'menu.manage']), async (_req, res, next) => {
   try {
+    const [categories] = await db.query(
+      `SELECT c.id, c.slug, c.unavailable_today, c.unavailable_since,
+              COALESCE(ct.name, c.slug) AS name,
+              COUNT(i.id) AS item_count
+       FROM item_categories c
+       LEFT JOIN item_category_translations ct ON ct.category_id = c.id AND ct.language_code = 'en'
+       LEFT JOIN items i ON i.category_id = c.id AND i.is_active = 1
+       WHERE c.is_active = 1
+       GROUP BY c.id
+       ORDER BY c.unavailable_today DESC, c.sort_order ASC, name ASC`
+    );
     const [items] = await db.query(
-      `SELECT i.id, i.category_id, i.price, i.sold_out_today, i.is_active,
+      `SELECT i.id, i.category_id, i.price, i.sold_out_today, i.sold_out_since, i.is_active,
               COALESCE(it.name, i.slug) AS name,
-              COALESCE(ct.name, c.slug) AS category_name
+              COALESCE(ct.name, c.slug) AS category_name,
+              c.unavailable_today AS category_unavailable
        FROM items i
-       JOIN item_categories c ON c.id = i.category_id
+       JOIN item_categories c ON c.id = i.category_id AND c.is_active = 1
        LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = 'en'
        LEFT JOIN item_category_translations ct ON ct.category_id = c.id AND ct.language_code = 'en'
        WHERE i.is_active = 1
        ORDER BY i.sold_out_today DESC, c.sort_order ASC, name ASC`
     );
-    res.json({ items: items.map((x) => ({ ...x, sold_out_today: Boolean(Number(x.sold_out_today)) })) });
+    res.json({
+      categories: categories.map((c) => ({ ...c, unavailable_today: Boolean(Number(c.unavailable_today)), item_count: Number(c.item_count || 0) })),
+      items: items.map((x) => ({
+        ...x,
+        sold_out_today: Boolean(Number(x.sold_out_today)),
+        category_unavailable: Boolean(Number(x.category_unavailable)),
+      })),
+    });
   } catch (err) {
     next(err);
   }
 });
 
-router.patch('/admin/items/:id/sold-out', requireAuth, requirePermission('orders.manage'), async (req, res, next) => {
+router.patch('/admin/items/:id/sold-out', requireAuth, requirePermission(['orders.manage', 'tablet.quick86', 'menu.manage']), async (req, res, next) => {
   try {
     const id = Number(req.params.id);
     const [[item]] = await db.query('SELECT id, sold_out_today FROM items WHERE id = ? LIMIT 1', [id]);
@@ -444,9 +468,32 @@ router.patch('/admin/items/:id/sold-out', requireAuth, requirePermission('orders
     const nextSoldOut = req.body.sold_out_today !== undefined
       ? (req.body.sold_out_today ? 1 : 0)
       : (Number(item.sold_out_today) ? 0 : 1);
-    await db.query('UPDATE items SET sold_out_today = ? WHERE id = ?', [nextSoldOut, id]);
+    await db.query(
+      'UPDATE items SET sold_out_today = ?, sold_out_since = ? WHERE id = ?',
+      [nextSoldOut, nextSoldOut ? new Date() : null, id]
+    );
     sse.broadcast('menu.updated', { item_id: id, sold_out_today: Boolean(nextSoldOut) });
     res.json({ ok: true, id, sold_out_today: Boolean(nextSoldOut) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.patch('/admin/categories/:id/unavailable', requireAuth, requirePermission(['orders.manage', 'tablet.quick86', 'menu.manage']), async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const [[cat]] = await db.query('SELECT id, unavailable_today FROM item_categories WHERE id = ? LIMIT 1', [id]);
+    if (!cat) return res.status(404).json({ error: 'Category not found' });
+
+    const nextUnavail = req.body.unavailable_today !== undefined
+      ? (req.body.unavailable_today ? 1 : 0)
+      : (Number(cat.unavailable_today) ? 0 : 1);
+    await db.query(
+      'UPDATE item_categories SET unavailable_today = ?, unavailable_since = ? WHERE id = ?',
+      [nextUnavail, nextUnavail ? new Date() : null, id]
+    );
+    sse.broadcast('menu.updated', { category_id: id, unavailable_today: Boolean(nextUnavail) });
+    res.json({ ok: true, id, unavailable_today: Boolean(nextUnavail) });
   } catch (err) {
     next(err);
   }

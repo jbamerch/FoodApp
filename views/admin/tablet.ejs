@@ -16,6 +16,12 @@
     <% } %>
   </div>
 
+  <%
+    const showBusyBar = can('tablet.busy_mode') && site?.tablet_show_busy_mode !== '0';
+    const showPauseBar = can('tablet.pause_store') && site?.tablet_show_pause_controls !== '0';
+    const showTestBeep = site?.tablet_show_test_beep !== '0';
+    const showQuick86Btn = can('tablet.quick86') && site?.tablet_show_quick86 !== '0';
+  %>
   <!-- Top Controls Bar -->
   <div class="rounded-2xl bg-brand-surface border border-slate-800 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
     <div class="flex flex-wrap items-center gap-3">
@@ -23,8 +29,13 @@
         <h1 class="text-xl sm:text-2xl font-extrabold text-white">Order Receiver (Tablet)</h1>
         <div class="flex flex-wrap items-center gap-2 mt-1 text-xs">
           <span id="tabletStatusPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">● LIVE</span>
+          <span id="pauseStatusText" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">● Accepting Orders</span>
+          <button type="button" id="resumeOrdersBtn" onclick="setPaused(false, 0)" class="hidden px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold">▶ Resume</button>
           <span id="wakeStatusPill" class="px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">Wake Lock: Auto</span>
           <span id="soundStatusPill" class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold">🔊 Alarm: Always On</span>
+          <button type="button" id="unavailableWarningBadge" onclick="openQuick86Modal()" class="hidden px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 font-bold hover:opacity-85 cursor-pointer">
+            ⚠️ <span id="unavailableBadgeText">Items Marked Unavailable</span>
+          </button>
         </div>
       </div>
       <% if (branches.length > 1) { %>
@@ -36,20 +47,24 @@
       <% } %>
     </div>
 
+    <% if (showTestBeep || showQuick86Btn) { %>
     <div class="flex flex-wrap items-center gap-2">
-      <button type="button" id="testAlarmBtn" class="px-3.5 py-2 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">Test Beep</button>
-      <% if (can('tablet.quick86')) { %>
+      <% if (showTestBeep) { %>
+        <button type="button" id="testAlarmBtn" class="px-3.5 py-2 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">Test Beep</button>
+      <% } %>
+      <% if (showQuick86Btn) { %>
         <button type="button" id="openQuick86Btn" class="px-3.5 py-2 rounded-xl bg-brand-navy border border-slate-700 text-xs font-semibold text-white">
-          86 / Sold Out (<span id="soldOutCount">0</span>)
+          86 / Unavailable (<span id="soldOutCount">0</span>)
         </button>
       <% } %>
     </div>
+    <% } %>
   </div>
 
-  <!-- Busy Mode & Pause Ordering Bar (Component-level gated) -->
-  <% if (can('tablet.busy_mode') || can('tablet.pause_store')) { %>
+  <!-- Busy Mode & Pause Ordering Bar (Configurable in Settings & Permissions) -->
+  <% if (showBusyBar || showPauseBar) { %>
   <div class="rounded-2xl bg-brand-surface border border-slate-800 p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-    <% if (can('tablet.busy_mode')) { %>
+    <% if (showBusyBar) { %>
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-xs font-bold uppercase tracking-wider text-brand-muted mr-1">Busy Mode:</span>
         <button type="button" onclick="setBusyExtra(0)" data-busy-btn="0" class="px-3 py-1.5 rounded-lg border border-slate-700 bg-brand-navy text-xs font-bold text-white">Normal</button>
@@ -60,10 +75,8 @@
       </div>
     <% } %>
 
-    <% if (can('tablet.pause_store')) { %>
+    <% if (showPauseBar) { %>
       <div class="flex flex-wrap items-center gap-2">
-        <span id="pauseStatusText" class="text-xs font-semibold text-emerald-300 mr-1">Accepting Orders</span>
-        <button type="button" id="resumeOrdersBtn" onclick="setPaused(false, 0)" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">▶ Resume Orders</button>
         <button type="button" onclick="setPaused(true, 30)" class="px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-300 text-xs font-bold">Pause 30m</button>
         <button type="button" onclick="setPaused(true, 60)" class="px-3 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-amber-300 text-xs font-bold">Pause 1h</button>
         <button type="button" onclick="setPaused(true, 0)" class="px-3 py-1.5 rounded-lg border border-rose-500/40 bg-rose-50 text-rose-700 text-xs font-bold">Pause Until Resume</button>
@@ -92,18 +105,18 @@
     <div id="activeGrid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
   </section>
 
-  <!-- Quick 86 / Sold Out Modal -->
+  <!-- Quick 86 / Unavailable Items & Categories Modal -->
   <div id="quick86Modal" class="fixed inset-0 bg-black/70 hidden items-center justify-center p-3 sm:p-4 z-50">
     <div class="bg-brand-surface border border-slate-700 rounded-2xl p-4 sm:p-6 w-full max-w-2xl max-h-[90vh] flex flex-col gap-4">
       <div class="flex items-start justify-between gap-3">
         <div>
-          <h3 class="text-xl font-bold text-white">Quick 86 / Sold Out Today</h3>
-          <p class="text-xs text-brand-muted">Tap an item to immediately mark it Sold Out. Auto-resets at 4:00 AM daily.</p>
+          <h3 class="text-xl font-bold text-white">Mark Categories or Items Unavailable</h3>
+          <p class="text-xs text-brand-muted">Marked items/categories stay unavailable until restored. A daily email reminder is sent until marked back available.</p>
         </div>
         <button type="button" id="closeQuick86Btn" class="w-8 h-8 rounded-full border border-slate-700 text-brand-muted text-xl leading-none">&times;</button>
       </div>
-      <input id="quick86Search" type="search" placeholder="Search items..." class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3.5 py-2 text-sm text-white" />
-      <div id="quick86List" class="overflow-y-auto flex-1 space-y-2 pr-1"></div>
+      <input id="quick86Search" type="search" placeholder="Search categories or dishes (e.g. fish, naan)..." class="w-full rounded-lg bg-brand-navy border border-slate-700 px-3.5 py-2 text-sm text-white" />
+      <div id="quick86List" class="overflow-y-auto flex-1 space-y-4 pr-1"></div>
     </div>
   </div>
 </main>
@@ -118,6 +131,7 @@
   let lastOkAt = null;
   let es = null;
   let currentPendingCount = 0;
+  let quick86Categories = [];
   let quick86Items = [];
   let branchState = {};
   const WIFI_ALARM_ENABLED = <%- JSON.stringify(site?.wifi_drop_alarm_enabled !== '0') %>;
@@ -235,7 +249,7 @@
     }
   });
 
-  document.getElementById('testAlarmBtn').addEventListener('click', () => {
+  document.getElementById('testAlarmBtn')?.addEventListener('click', () => {
     ensureAudioCtx();
     playBeep();
   });
@@ -271,8 +285,22 @@
 
   function renderState(data) {
     branchState = data.branch || {};
+    const totalUnavail = Number(data.total_unavailable_count ?? data.sold_out_count ?? 0);
     const soEl = document.getElementById('soldOutCount');
-    if (soEl) soEl.textContent = data.sold_out_count || 0;
+    if (soEl) soEl.textContent = totalUnavail;
+    const badgeEl = document.getElementById('unavailableWarningBadge');
+    const badgeTxt = document.getElementById('unavailableBadgeText');
+    if (badgeEl && badgeTxt) {
+      if (totalUnavail > 0) {
+        const parts = [];
+        if (Number(data.unavailable_categories_count || 0) > 0) parts.push(`${data.unavailable_categories_count} Category`);
+        if (Number(data.sold_out_count || 0) > 0) parts.push(`${data.sold_out_count} Item${Number(data.sold_out_count) === 1 ? '' : 's'}`);
+        badgeTxt.textContent = `${parts.join(' & ') || totalUnavail} Marked Unavailable`;
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
+      }
+    }
     const prEl = document.getElementById('prepTimeReadout');
     if (prEl) prEl.textContent = `ETA: ~${branchState.prep_minutes || 20} min`;
 
@@ -287,12 +315,14 @@
     const rBtn = document.getElementById('resumeOrdersBtn');
     if (pText && rBtn) {
       if (branchState.is_paused) {
-        pText.textContent = `PAUSED${branchState.pause_reason ? ': ' + branchState.pause_reason : ''}`;
-        pText.className = 'text-xs font-bold text-rose-400 mr-1';
+        pText.textContent = `● PAUSED${branchState.pause_reason ? ': ' + branchState.pause_reason : ''}`;
+        pText.className = 'px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold';
         rBtn.classList.remove('hidden');
       } else {
-        pText.textContent = branchState.is_open_now ? '● Accepting Orders' : 'Closed (Scheduled Only)';
-        pText.className = branchState.is_open_now ? 'text-xs font-bold text-emerald-300 mr-1' : 'text-xs font-bold text-amber-300 mr-1';
+        pText.textContent = branchState.is_open_now ? '● Accepting Orders' : '● Closed (Scheduled Only)';
+        pText.className = branchState.is_open_now
+          ? 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold'
+          : 'px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-bold';
         rBtn.classList.add('hidden');
       }
     }
@@ -459,28 +489,66 @@
     loadState();
   };
 
-  // Quick 86 Drawer
+  // Quick 86 / Unavailable Categories & Items Drawer
   async function loadQuick86() {
     const data = await (await fetch('/api/admin/items/quick-86')).json();
+    quick86Categories = data.categories || [];
     quick86Items = data.items || [];
     renderQuick86();
   }
 
   function renderQuick86() {
     const q = (document.getElementById('quick86Search').value || '').trim().toLowerCase();
+    const cats = quick86Categories.filter(c => !q || String(c.name || '').toLowerCase().includes(q));
     const list = quick86Items.filter(i => !q || `${i.name} ${i.category_name}`.toLowerCase().includes(q));
-    document.getElementById('quick86List').innerHTML = list.map(i => `
-      <div class="rounded-xl border border-slate-800 bg-brand-navy p-3 flex items-center justify-between gap-3">
-        <div>
-          <div class="font-bold text-sm text-white">${escHtml(i.name)}</div>
-          <div class="text-xs text-brand-muted">${escHtml(i.category_name)} · ${fmt(i.price)}</div>
-        </div>
-        <button type="button" onclick="toggleSoldOut(${i.id}, ${i.sold_out_today ? 'false' : 'true'})"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold ${i.sold_out_today ? 'bg-rose-50 text-rose-700 border border-rose-300' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'}">
-          ${i.sold_out_today ? 'SOLD OUT (Tap to Restore)' : 'In Stock (Tap to 86)'}
-        </button>
-      </div>`).join('') || '<p class="text-sm text-brand-muted text-center py-4">No items match.</p>';
+
+    let html = '';
+    if (cats.length) {
+      html += `
+        <div class="space-y-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-brand-gold">Whole Categories (Toggle All Dishes in Category)</div>
+          ${cats.map(c => `
+            <div class="rounded-xl border border-slate-800 bg-brand-navy p-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="font-bold text-sm text-white">${escHtml(c.name)}</div>
+                <div class="text-xs text-brand-muted">${c.item_count} dish${c.item_count === 1 ? '' : 'es'}</div>
+              </div>
+              <button type="button" onclick="toggleCategoryUnavailable(${c.id}, ${c.unavailable_today ? 'false' : 'true'})"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold ${c.unavailable_today ? 'bg-rose-50 text-rose-700 border border-rose-300' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'}">
+                ${c.unavailable_today ? 'UNAVAILABLE (Tap to Restore)' : 'Available (Mark Unavailable)'}
+              </button>
+            </div>`).join('')}
+        </div>`;
+    }
+
+    html += `
+      <div class="space-y-2">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-brand-gold">Individual Items</div>
+        ${list.map(i => `
+          <div class="rounded-xl border border-slate-800 bg-brand-navy p-3 flex items-center justify-between gap-3">
+            <div>
+              <div class="font-bold text-sm text-white">${escHtml(i.name)}</div>
+              <div class="text-xs text-brand-muted">${escHtml(i.category_name)} · ${fmt(i.price)}${i.category_unavailable ? ' · <span class="text-amber-300 font-semibold">Category Unavailable</span>' : ''}</div>
+            </div>
+            <button type="button" onclick="toggleSoldOut(${i.id}, ${i.sold_out_today ? 'false' : 'true'})"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold ${i.sold_out_today ? 'bg-rose-50 text-rose-700 border border-rose-300' : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40'}">
+              ${i.sold_out_today ? 'UNAVAILABLE (Tap to Restore)' : 'Available (Mark Unavailable)'}
+            </button>
+          </div>`).join('') || '<p class="text-sm text-brand-muted text-center py-4">No items match.</p>'}
+      </div>`;
+
+    document.getElementById('quick86List').innerHTML = html;
   }
+
+  window.toggleCategoryUnavailable = async (id, nextVal) => {
+    await fetch(`/api/admin/categories/${id}/unavailable`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ unavailable_today: nextVal }),
+    });
+    await loadQuick86();
+    loadState();
+  };
 
   window.toggleSoldOut = async (id, nextVal) => {
     await fetch(`/api/admin/items/${id}/sold-out`, {
@@ -492,11 +560,13 @@
     loadState();
   };
 
-  document.getElementById('openQuick86Btn')?.addEventListener('click', () => {
+  window.openQuick86Modal = () => {
     loadQuick86();
     const m = document.getElementById('quick86Modal');
     m.classList.remove('hidden'); m.classList.add('flex');
-  });
+  };
+
+  document.getElementById('openQuick86Btn')?.addEventListener('click', window.openQuick86Modal);
   document.getElementById('closeQuick86Btn').addEventListener('click', () => {
     const m = document.getElementById('quick86Modal');
     m.classList.add('hidden'); m.classList.remove('flex');

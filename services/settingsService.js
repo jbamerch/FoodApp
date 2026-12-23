@@ -226,6 +226,11 @@ const DEFAULTS = {
   wifi_drop_alarm_enabled: '1',
   wifi_drop_allow_silence: '1',
   wifi_drop_silence_seconds: '60',
+  tablet_show_busy_mode: '1',
+  tablet_show_pause_controls: '1',
+  tablet_show_test_beep: '1',
+  tablet_show_quick86: '1',
+  unavailable_daily_reminder_hour: '9',
   // Customer Order Status Tracker Visibility
   status_show_pending: '1',
   status_show_accepted: '1',
@@ -364,9 +369,9 @@ async function saveSiteSettings(input = {}) {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 1 ? String(n) : '100';
     }
-    if (k === 'z_report_hour') {
+    if (k === 'z_report_hour' || k === 'unavailable_daily_reminder_hour') {
       const n = parseInt(val, 10);
-      val = Number.isFinite(n) && n >= 0 && n <= 23 ? String(n) : '23';
+      val = Number.isFinite(n) && n >= 0 && n <= 23 ? String(n) : (k === 'z_report_hour' ? '23' : '9');
     }
     if (k === 'stripe_currency' && !['usd', 'cad'].includes(val.toLowerCase())) val = 'usd';
     if (k === 'stripe_currency') val = val.toLowerCase();

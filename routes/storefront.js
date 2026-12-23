@@ -65,7 +65,7 @@ router.get('/menu', async (req, res, next) => {
     const branchId = req.query.branch_id ? Number(req.query.branch_id) : null;
 
     const [categories] = await db.query(
-      `SELECT c.id, c.slug, c.image_url, c.sort_order,
+      `SELECT c.id, c.slug, c.image_url, c.sort_order, c.unavailable_today,
               COALESCE(ct.name, cten.name, c.slug) AS name,
               COALESCE(ct.description, cten.description, '') AS description
        FROM item_categories c
@@ -77,7 +77,8 @@ router.get('/menu', async (req, res, next) => {
     );
 
     const [items] = await db.query(
-      `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.image_url, i.is_featured, i.sold_out_today,
+      `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.image_url, i.is_featured,
+              (i.sold_out_today = 1 OR c.unavailable_today = 1) AS sold_out_today,
               COALESCE(bi.price_override, i.price) AS price,
               COALESCE(it.name, iten.name, i.slug) AS name,
               COALESCE(it.description, iten.description, '') AS description,
