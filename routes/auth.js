@@ -30,6 +30,58 @@ const loginLimiter = rateLimit({
   message: { error: 'Too many failed login attempts. Please wait 15 minutes and try again.' },
 });
 
+// Track last admin alert per IP (1-hour cooldown so repeat hits don't flood owner inbox/SMS)
+const registerAlertCooldown = new Map();
+
+async function alertAdminOnSignupSpike(req) {
+  try {
+    const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
+    const now = Date.now();
+    const lastSent = registerAlertCooldown.get(ip) || 0;
+    if (now - lastSent < 60 * 60 * 1000) return;
+    registerAlertCooldown.set(ip, now);
+
+    // Prune stale entries so map stays tiny
+    if (registerAlertCooldown.size > 500) {
+      for (const [k, ts] of registerAlertCooldown.entries()) {
+        if (now - ts > 60 * 60 * 1000) registerAlertCooldown.delete(k);
+      }
+    }
+
+    const site = await getSiteSettings();
+    const brand = site.brand_name || 'FoodApp';
+    const attemptedEmail = String(req.body?.email || '').trim().toLowerCase() || '(none)';
+    const msg = `[${brand} Security Alert] IP ${ip} hit the signup limit (10 accounts / 5 hours). Latest attempted email: ${attemptedEmail}. Time: ${new Date().toLocaleString()}`;
+    console.warn(msg);
+
+    if (site.owner_alert_email) {
+      await notificationService.sendEmail(
+        site.owner_alert_email,
+        `[${brand}] Security Alert: Suspicious Account Signups from ${ip}`,
+        msg
+      );
+    }
+    if (site.owner_alert_phone) {
+      await notificationService.sendSms(site.owner_alert_phone, msg);
+    }
+  } catch (err) {
+    console.error('[Register Alert Error]', err.message);
+  }
+}
+
+const registerLimiter = rateLimit({
+  windowMs: 5 * 60 * 60 * 1000, // 5 hours
+  max: 10, // max 10 accounts per IP per 5 hours
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler(req, res) {
+    alertAdminOnSignupSpike(req);
+    res.status(429).json({
+      error: 'Too many accounts created from this network. Please try again in a few hours.',
+    });
+  },
+});
+
 function setAuthCookie(res, token) {
   res.cookie('foodapp_token', token, {
     httpOnly: true,
@@ -108,7 +160,7 @@ router.post('/otp/verify', optionalAuth, async (req, res, next) => {
   }
 });
 
-router.post('/register', async (req, res, next) => {
+router.post('/register', registerLimiter, async (req, res, next) => {
   try {
     const name = String(req.body.name || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
