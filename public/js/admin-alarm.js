@@ -1,5 +1,5 @@
 /**
- * Global Always-On Admin Order Alarm Engine
+ * Global Always-On Admin Order Alarm & Connection Error Engine
  * Runs on every /admin/* screen so incoming pending orders ring immediately
  * even when staff are on Dashboard, Menu, Settings, POS, or Orders.
  */
@@ -15,15 +15,14 @@
   let snoozeUntil = 0;
   let pendingOrders = [];
   let es = null;
-  let fallbackAudio = null;
+  let orderFallbackAudio = null;
+  let errorFallbackAudio = null;
 
-  // Generate a crisp 0.35s 960Hz PCM WAV data URI once for HTML5 <audio> fallback
-  function getFallbackAudio() {
-    if (fallbackAudio) return fallbackAudio;
+  // Helper: build an in-memory PCM WAV data URI (works offline with zero network requests)
+  function buildWavAudio(durationSec, sampleFn) {
     try {
       const sampleRate = 8000;
-      const duration = 0.32;
-      const numSamples = Math.floor(sampleRate * duration);
+      const numSamples = Math.floor(sampleRate * durationSec);
       const buffer = new ArrayBuffer(44 + numSamples);
       const view = new DataView(buffer);
       const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
@@ -41,21 +40,46 @@
       writeStr(36, 'data');
       view.setUint32(40, numSamples, true);
       for (let i = 0; i < numSamples; i++) {
-        const freq = i < numSamples / 2 ? 880 : 1175;
-        const t = i / sampleRate;
-        const env = Math.min(1, i / 120) * Math.min(1, (numSamples - i) / 160);
-        const val = 128 + Math.round(92 * env * Math.sign(Math.sin(2 * Math.PI * freq * t)));
-        view.setUint8(44 + i, Math.max(0, Math.min(255, val)));
+        const v = sampleFn(i, numSamples, sampleRate);
+        view.setUint8(44 + i, Math.max(0, Math.min(255, Math.round(128 + v * 110))));
       }
       const bytes = new Uint8Array(buffer);
       let bin = '';
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      fallbackAudio = new Audio('data:audio/wav;base64,' + btoa(bin));
-      fallbackAudio.volume = 1.0;
-      return fallbackAudio;
+      const a = new Audio('data:audio/wav;base64,' + btoa(bin));
+      a.volume = 1.0;
+      return a;
     } catch {
       return null;
     }
+  }
+
+  function getOrderFallbackAudio() {
+    if (!orderFallbackAudio) {
+      // Bright rising 2-tone order chime (880Hz -> 1175Hz)
+      orderFallbackAudio = buildWavAudio(0.36, (i, n, sr) => {
+        const freq = i < n / 2 ? 880 : 1175;
+        const env = Math.min(1, i / 80) * Math.min(1, (n - i) / 120);
+        return env * Math.sign(Math.sin(2 * Math.PI * freq * (i / sr)));
+      });
+    }
+    return orderFallbackAudio;
+  }
+
+  function getErrorFallbackAudio() {
+    if (!errorFallbackAudio) {
+      // Distinct triple error buzzer (BZZ-BZZ-BZZ descending 620Hz -> 440Hz)
+      errorFallbackAudio = buildWavAudio(0.72, (i, n, sr) => {
+        const t = i / sr;
+        const pulse = Math.floor(t / 0.24); // 3 pulses
+        const localT = t - pulse * 0.24;
+        if (localT > 0.16) return 0; // crisp gap between buzzes
+        const freq = pulse === 2 ? 440 : 620;
+        const wave = 0.7 * Math.sign(Math.sin(2 * Math.PI * freq * t)) + 0.3 * Math.sin(2 * Math.PI * (freq * 1.5) * t);
+        return wave * 0.95;
+      });
+    }
+    return errorFallbackAudio;
   }
 
   function getAudioCtx() {
@@ -64,6 +88,57 @@
       if (AC) audioCtx = new AC();
     }
     return audioCtx;
+  }
+
+  function playOrderTones(ctx) {
+    try {
+      const now = ctx.currentTime;
+      const tones = [[880, 0], [1175, 0.18], [880, 0.36], [1175, 0.54]];
+      tones.forEach(([freq, delay]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(freq, now + delay);
+        gain.gain.setValueAtTime(0.28, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + 0.17);
+      });
+    } catch {}
+  }
+
+  function playErrorBuzzerTones(ctx) {
+    try {
+      const now = ctx.currentTime;
+      // Distinct triple descending error buzzer: BZZ (620Hz) - BZZ (620Hz) - BZZZ (420Hz)
+      const pulses = [
+        [620, 0, 0.16],
+        [620, 0.22, 0.16],
+        [420, 0.44, 0.28],
+      ];
+      pulses.forEach(([freq, delay, dur]) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now + delay);
+        gain.gain.setValueAtTime(0.36, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + delay + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + dur + 0.02);
+      });
+    } catch {}
+  }
+
+  function playHtmlAudio(el) {
+    if (!el) return;
+    try {
+      el.currentTime = 0;
+      el.play().catch(() => {});
+    } catch {}
   }
 
   function ensureAudioUnlocked() {
@@ -81,65 +156,34 @@
 
   function playBeep() {
     const ctx = getAudioCtx();
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
     if (ctx && ctx.state === 'running') {
-      try {
-        const now = ctx.currentTime;
-        const tones = [[880, 0], [1175, 0.18], [880, 0.36], [1175, 0.54]];
-        tones.forEach(([freq, delay]) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(freq, now + delay);
-          gain.gain.setValueAtTime(0.28, now + delay);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.16);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + delay);
-          osc.stop(now + delay + 0.17);
-        });
-        return;
-      } catch {}
+      playOrderTones(ctx);
+      return;
     }
-    // Fallback to HTML5 <audio> element (works immediately when site is whitelisted for sound in Chrome)
-    const el = getFallbackAudio();
-    if (el) {
-      try {
-        el.currentTime = 0;
-        el.play().catch(() => {});
-      } catch {}
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        if (ctx.state === 'running') playOrderTones(ctx);
+        else playHtmlAudio(getOrderFallbackAudio());
+      }).catch(() => playHtmlAudio(getOrderFallbackAudio()));
+      return;
     }
+    playHtmlAudio(getOrderFallbackAudio());
   }
 
   function playWifiDropBeep() {
     const ctx = getAudioCtx();
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
     if (ctx && ctx.state === 'running') {
-      try {
-        const now = ctx.currentTime;
-        // Distinct loud alternating high-low siren for Wi-Fi / connection drop (audible on small tablet speakers)
-        const tones = [[960, 0], [720, 0.2], [960, 0.4], [720, 0.6]];
-        tones.forEach(([freq, delay]) => {
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = 'square';
-          osc.frequency.setValueAtTime(freq, now + delay);
-          gain.gain.setValueAtTime(0.32, now + delay);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.18);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(now + delay);
-          osc.stop(now + delay + 0.19);
-        });
-        return;
-      } catch {}
+      playErrorBuzzerTones(ctx);
+      return;
     }
-    const el = getFallbackAudio();
-    if (el) {
-      try { el.currentTime = 0; el.play().catch(() => {}); } catch {}
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        if (ctx.state === 'running') playErrorBuzzerTones(ctx);
+        else playHtmlAudio(getErrorFallbackAudio());
+      }).catch(() => playHtmlAudio(getErrorFallbackAudio()));
+      return;
     }
+    playHtmlAudio(getErrorFallbackAudio());
   }
 
   // Silently unlock audio on the very first interaction anywhere on any admin screen
