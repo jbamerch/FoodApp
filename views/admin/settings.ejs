@@ -4,22 +4,25 @@
 
 <main class="px-4 sm:px-8 py-8 w-full space-y-8">
   <div>
-    <h1 class="text-2xl font-bold text-heading">Settings & Site Customizer</h1>
-    <p class="text-sm text-paragraph mt-1">Organize your storefront layout, header/footer, homepage boxes, anti-spam rules, payments, and CMS pages.</p>
+    <h1 class="text-2xl font-bold text-heading">Settings</h1>
+    <p class="text-sm text-paragraph mt-1">Customize your storefront look, kitchen alerts, emails, checkout options, and pages.</p>
   </div>
 
-  <!-- Horizontal Tab Navigation (Component-level gated per role) -->
+  <!-- Horizontal Tab Navigation (Component-level gated per role; System Owner tabs hidden from clients) -->
   <nav id="settingsTabs" class="flex gap-2 overflow-x-auto whitespace-nowrap pb-1 border-b border-borderline">
     <% const allSettingsTabs = [
-      { key: 'branding', label: '🎨 Branding & Colors', perm: ['settings.manage', 'settings.branding'] },
+      { key: 'branding', label: '🎨 Brand & Style', perm: ['settings.manage', 'settings.branding'] },
       { key: 'header-footer', label: '🧭 Header & Footer', perm: ['settings.manage', 'settings.branding'] },
       { key: 'homepage', label: '✨ Homepage & Menu', perm: ['settings.manage', 'settings.branding'] },
-      { key: 'alarms', label: '🔔 Alarms', perm: ['settings.manage', 'settings.alerts'] },
-      { key: 'payments-config', label: '💰 Payments Config', perm: ['settings.manage', 'settings.payments'] },
-      { key: 'credit-card', label: '💳 Credit Card Config', perm: ['settings.manage', 'settings.payments'] },
+      { key: 'alarms', label: '🔔 Kitchen & Alarms', perm: ['settings.manage', 'settings.alerts'] },
+      { key: 'email-reports', label: '✉️ Email & Reports', perm: ['settings.manage', 'settings.alerts'] },
+      { key: 'payments-config', label: '💰 Payments, Taxes & Loyalty', perm: ['settings.manage', 'settings.payments'] },
       { key: 'security', label: '🛡️ Cash & Anti-Spam', perm: ['settings.manage', 'settings.payments'] },
-      { key: 'pages', label: '📄 CMS Pages', perm: ['settings.manage', 'pages.manage'] },
-      ...((!godAdminConfigured || isGodAdmin) ? [{ key: 'modules', label: '🧩 Modules (Super Admin)', perm: ['settings.manage'] }] : []),
+      { key: 'pages', label: '📄 Pages', perm: ['settings.manage', 'pages.manage'] },
+      ...((!godAdminConfigured || isGodAdmin) ? [
+        { key: 'credit-card', label: '💳 Billing & Payouts', perm: ['settings.manage', 'settings.payments'] },
+        { key: 'modules', label: '🧩 Modules', perm: ['settings.manage'] },
+      ] : []),
     ];
     const settingsTabList = allSettingsTabs.filter((tab) => typeof can !== 'function' || can(tab.perm));
     %>
@@ -31,79 +34,85 @@
     <% }) %>
   </nav>
 
-  <!-- SITE DESIGN & THEME CUSTOMIZER (shared form across tabs 1-4) -->
+  <!-- Payment Methods & Tax Rules (shown FIRST in Payments, Taxes & Loyalty tab) -->
+  <section data-tab-panel="payments-config" class="hidden fk-card p-6 space-y-3">
+    <div>
+      <h2 class="font-bold text-heading">Accepted Payment Methods</h2>
+      <p class="text-xs text-paragraph mt-0.5">Choose which payment options customers can use at checkout.</p>
+    </div>
+    <div id="pmList" class="grid gap-3 sm:grid-cols-3"></div>
+  </section>
+
+  <section data-tab-panel="payments-config" class="hidden fk-card p-6 space-y-4">
+    <div>
+      <h2 class="font-bold text-heading">Sales Tax Rules</h2>
+      <p class="text-xs text-paragraph mt-0.5">Taxes are automatically calculated and displayed at checkout.</p>
+    </div>
+    <form id="taxForm" class="flex flex-wrap gap-3">
+      <input name="name" required placeholder="e.g. Sales Tax / HST" class="fk-input w-44" />
+      <input name="rate" type="number" step="0.01" required placeholder="8.25" class="fk-input w-24" />
+      <select name="type" class="fk-input w-36">
+        <option value="percentage">% Percent</option><option value="fixed">$ Fixed</option>
+      </select>
+      <button class="fk-btn-primary text-xs">+ Add Tax</button>
+    </form>
+    <div id="taxList" class="space-y-1.5 text-sm text-heading"></div>
+  </section>
+
+  <!-- MAIN SETTINGS FORM (shared across tabs) -->
   <form id="siteForm" class="fk-card p-4 sm:p-6 space-y-6">
     <div id="siteFormHeader" class="flex flex-wrap items-center justify-between gap-3 border-b border-borderline pb-4">
-      <h2 id="siteFormTitle" class="font-bold text-lg text-heading">Branding & Layout</h2>
+      <div>
+        <h2 id="siteFormTitle" class="font-bold text-lg text-heading">Brand &amp; Style</h2>
+        <p id="siteFormSubtitle" class="text-xs text-paragraph mt-0.5">Set your restaurant name, logo, fonts, and color theme.</p>
+      </div>
       <div class="flex items-center gap-2">
         <a href="/" target="_blank" class="fk-btn-outline text-xs">Preview Site ↗</a>
         <button type="submit" class="fk-btn-primary text-xs">Save Settings</button>
       </div>
     </div>
 
-    <!-- TAB 1: BRANDING & COLORS -->
+    <!-- TAB 1: BRAND & STYLE -->
     <div data-tab-panel="branding" class="space-y-6">
-    <!-- 1. Brand Name, Hero Copy, Logo & Hero Photo -->
-    <div class="grid gap-4 md:grid-cols-2">
-      <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Restaurant / Brand Name (also sets browser tab title)</label>
-        <input name="brand_name" class="fk-input" placeholder="e.g. Saffron House" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Hero Eyebrow Badge</label>
-        <input name="sf_hero_eyebrow" class="fk-input" placeholder="Fresh Pickup Daily" />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Hero Headline</label>
-        <input name="sf_hero_title" class="fk-input" placeholder="Order Fresh. Pick Up Hot." />
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Tagline / Hero Subtitle</label>
-        <input name="tagline" class="fk-input" placeholder="Freshly prepared dishes crafted to order for fast pickup." />
+    <div class="grid gap-4 md:grid-cols-2 items-start">
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Restaurant / Brand Name</label>
+          <input name="brand_name" class="fk-input" placeholder="e.g. Saffron House" />
+          <p class="text-[11px] text-paragraph mt-1">Displayed in your header, footer, emails, and browser tab title.</p>
+        </div>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="block text-xs font-semibold text-heading mb-1">Font Style</label>
+            <select name="sf_font_pairing" class="fk-input text-sm">
+              <option value="fraunces_jakarta">Warm Modern (Default)</option>
+              <option value="dmserif_inter">Editorial Clean</option>
+              <option value="space_dm">Bold Modern / Pizza</option>
+              <option value="cormorant_inter">Fine Dining</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-heading mb-1">Button &amp; Card Corners</label>
+            <select name="sf_radius_style" class="fk-input text-sm">
+              <option value="modern">Modern Rounded (Default)</option>
+              <option value="sharp">Crisp Sharp</option>
+              <option value="soft">Soft Pill</option>
+            </select>
+          </div>
+        </div>
       </div>
 
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2">
-        <label class="block text-xs font-semibold text-heading">Logo Upload</label>
+      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2.5">
+        <label class="block text-xs font-semibold text-heading">Restaurant Logo</label>
         <input type="hidden" name="logo_url" />
         <div class="flex items-center gap-3">
           <img id="logoPreview" src="" alt="" class="h-14 w-14 object-contain rounded-lg bg-white border border-borderline hidden" crossorigin="anonymous" />
           <input type="file" id="logoFileInput" accept="image/jpeg,image/png,image/webp" class="text-xs text-paragraph" />
         </div>
         <div class="flex flex-wrap items-center gap-2 pt-1">
-          <button type="button" id="extractColorsBtn" class="fk-btn-outline text-xs py-1.5">🎨 Extract Palette from Logo</button>
+          <button type="button" id="extractColorsBtn" class="fk-btn-outline text-xs py-1.5">🎨 Match Colors from Logo</button>
           <div id="logoSwatches" class="flex items-center gap-1.5"></div>
         </div>
-      </div>
-
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2">
-        <label class="block text-xs font-semibold text-heading">Home Hero Photo (Split Card Right Side)</label>
-        <input type="hidden" name="hero_image_url" />
-        <div class="flex items-center gap-3">
-          <img id="heroPreview" src="" alt="" class="h-14 w-24 object-cover rounded-lg bg-white border border-borderline hidden" />
-          <input type="file" id="heroFileInput" accept="image/jpeg,image/png,image/webp" class="text-xs text-paragraph" />
-        </div>
-        <button type="button" id="clearHeroBtn" class="text-[11px] text-rose-500 hover:underline">Clear hero photo</button>
-      </div>
-    </div>
-
-    <!-- 2. Typography & Corner Style -->
-    <div class="grid gap-4 md:grid-cols-2 rounded-xl bg-canvas border border-borderline p-4">
-      <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Font Pairing</label>
-        <select name="sf_font_pairing" class="fk-input text-sm">
-          <option value="fraunces_jakarta">Fraunces + Plus Jakarta Sans (Warm Modern Default)</option>
-          <option value="dmserif_inter">DM Serif Display + Inter (Editorial Clean)</option>
-          <option value="space_dm">Space Grotesk + DM Sans (Bold Modern / Pizza)</option>
-          <option value="cormorant_inter">Cormorant Garamond + Inter (Fine Dining)</option>
-        </select>
-      </div>
-      <div>
-        <label class="block text-xs font-semibold text-heading mb-1">Card &amp; Button Corner Style</label>
-        <select name="sf_radius_style" class="fk-input text-sm">
-          <option value="modern">Modern Rounded (Default — 15px)</option>
-          <option value="sharp">Crisp Editorial (6px)</option>
-          <option value="soft">Soft Pill (22px)</option>
-        </select>
       </div>
     </div>
 
@@ -214,25 +223,31 @@
         },
       ];
     %>
-    <div class="space-y-4">
-      <div class="text-xs font-bold uppercase tracking-wider text-heading">Customize Individual Page Colors</div>
-      <% colorGroups.forEach(function(grp) { %>
-        <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
-          <div class="text-xs font-bold text-heading"><%= grp.title %></div>
-          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <% grp.items.forEach(function([key, label]) { %>
-              <div>
-                <label class="block text-[11px] font-semibold text-paragraph mb-1"><%= label %></label>
-                <div class="flex items-center gap-1.5">
-                  <input type="color" data-sf-picker="<%= key %>" class="h-9 w-10 rounded cursor-pointer border border-borderline shrink-0" value="#EA580C" />
-                  <input name="<%= key %>" data-sf-hex="<%= key %>" class="fk-input py-1.5 text-xs font-mono" value="#EA580C" />
+    <details class="rounded-xl bg-canvas border border-borderline p-4 group">
+      <summary class="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-heading">
+        <span>🎨 Advanced: Fine-Tune Individual Page Colors (30 elements)</span>
+        <span class="text-[11px] font-semibold fk-text-primary group-open:hidden">Expand ▾</span>
+        <span class="text-[11px] font-semibold fk-text-primary hidden group-open:inline">Hide ▴</span>
+      </summary>
+      <div class="space-y-4 pt-4 mt-3 border-t border-borderline">
+        <% colorGroups.forEach(function(grp) { %>
+          <div class="rounded-xl bg-white border border-borderline p-4 space-y-3">
+            <div class="text-xs font-bold text-heading"><%= grp.title %></div>
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <% grp.items.forEach(function([key, label]) { %>
+                <div>
+                  <label class="block text-[11px] font-semibold text-paragraph mb-1"><%= label %></label>
+                  <div class="flex items-center gap-1.5">
+                    <input type="color" data-sf-picker="<%= key %>" class="h-9 w-10 rounded cursor-pointer border border-borderline shrink-0" value="#EA580C" />
+                    <input name="<%= key %>" data-sf-hex="<%= key %>" class="fk-input py-1.5 text-xs font-mono" value="#EA580C" />
+                  </div>
                 </div>
-              </div>
-            <% }) %>
+              <% }) %>
+            </div>
           </div>
-        </div>
-      <% }) %>
-    </div>
+        <% }) %>
+      </div>
+    </details>
 
     <!-- Hidden legacy fields kept for compatibility -->
     <input type="hidden" name="theme_layout" value="saffron" />
@@ -321,31 +336,60 @@
     </div>
     </div><!-- /TAB 4: CASH & ANTI-SPAM (form fields) -->
 
-    <!-- TAB 3: HOMEPAGE -->
-    <div data-tab-panel="homepage" class="hidden space-y-4">
-    <!-- 7. Homepage Hero Animations & Commitment Section (4 Boxes) -->
-    <div class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+    <!-- TAB 3: HOMEPAGE & MENU -->
+    <div data-tab-panel="homepage" class="hidden space-y-6">
+    <!-- Hero Banner (moved here from Brand & Style so all homepage content lives in one place) -->
+    <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 space-y-4">
+      <div>
+        <h3 class="font-bold text-heading">Homepage Hero Banner</h3>
+        <p class="text-xs text-paragraph">The main welcome headline, short subtitle, and featured photo visitors see first.</p>
+      </div>
+      <div class="grid gap-3 md:grid-cols-2">
         <div>
-          <h3 class="font-bold text-heading">Hero Animations & "Our Commitment" Section</h3>
-          <p class="text-xs text-paragraph">Toggle floating hero animations and customize the 4-box commitment section shown on the homepage.</p>
+          <label class="block text-xs font-semibold text-heading mb-1">Small Top Label</label>
+          <input name="sf_hero_eyebrow" class="fk-input" placeholder="Fresh Pickup Daily" />
         </div>
+        <div>
+          <label class="block text-xs font-semibold text-heading mb-1">Main Headline</label>
+          <input name="sf_hero_title" class="fk-input" placeholder="Order Fresh. Pick Up Hot." />
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-xs font-semibold text-heading mb-1">Subtitle / Tagline</label>
+          <input name="tagline" class="fk-input" placeholder="Freshly prepared dishes crafted to order for fast pickup." />
+        </div>
+        <div class="md:col-span-2 rounded-xl bg-white border border-borderline p-3.5 space-y-2">
+          <label class="block text-xs font-semibold text-heading">Hero Feature Photo</label>
+          <input type="hidden" name="hero_image_url" />
+          <div class="flex flex-wrap items-center gap-3">
+            <img id="heroPreview" src="" alt="" class="h-14 w-24 object-cover rounded-lg bg-canvas border border-borderline hidden" />
+            <input type="file" id="heroFileInput" accept="image/jpeg,image/png,image/webp" class="text-xs text-paragraph" />
+            <button type="button" id="clearHeroBtn" class="text-[11px] text-rose-500 hover:underline ml-auto">Clear photo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Homepage Sections & "Why Guests Love Us" Cards -->
+    <div class="space-y-4">
+      <div>
+        <h3 class="font-bold text-heading">Homepage Sections &amp; "Why Guests Love Us" Cards</h3>
+        <p class="text-xs text-paragraph">Choose which blocks appear on your homepage and customize the 4 highlight cards.</p>
       </div>
 
       <div class="flex flex-wrap gap-5 text-sm text-heading">
-        <label class="flex items-center gap-2"><input type="checkbox" name="sf_home_show_categories" /> Show Category Jump Grid on Home</label>
-        <label class="flex items-center gap-2"><input type="checkbox" name="sf_home_show_featured" /> Show Customer Favorites on Home</label>
-        <label class="flex items-center gap-2"><input type="checkbox" name="commitment_enabled" /> Show Craft / Commitment Pillars</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="sf_home_show_categories" /> Show Category Jump Grid</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="sf_home_show_featured" /> Show Customer Favorites</label>
+        <label class="flex items-center gap-2"><input type="checkbox" name="commitment_enabled" /> Show 4 Highlight Cards</label>
         <label class="flex items-center gap-2"><input type="checkbox" name="sf_home_show_location" /> Show Visit &amp; Hours Card</label>
       </div>
 
       <div class="grid gap-3 md:grid-cols-2">
         <div>
-          <label class="block text-xs font-semibold text-heading mb-1">Eyebrow Label</label>
+          <label class="block text-xs font-semibold text-heading mb-1">Small Section Label</label>
           <input name="commitment_eyebrow" class="fk-input" placeholder="Our Craft" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-heading mb-1">Section Title</label>
+          <label class="block text-xs font-semibold text-heading mb-1">Section Heading</label>
           <input name="commitment_title" class="fk-input" placeholder="Why Guests Love Us" />
         </div>
       </div>
@@ -400,127 +444,141 @@
     </div>
     </div><!-- /TAB 3: HOMEPAGE -->
 
-    <!-- TAB: ALARMS & KITCHEN ALERTS -->
-    <div data-tab-panel="alarms" class="hidden space-y-6">
-      <div class="space-y-3">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Missed-Order &amp; Outage Alerts</div>
+    <!-- TAB 4: KITCHEN & ALARMS -->
+    <div data-tab-panel="alarms" class="hidden space-y-5">
+      <!-- 1. Kitchen Order & Wi-Fi Alarms -->
+      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Incoming Order &amp; Wi-Fi Drop Alarms</div>
+        <label class="flex items-center gap-2 text-sm text-heading">
+          <input type="checkbox" name="admin_global_alarm_enabled" checked />
+          Ring incoming order alarm across all Admin screens (Dashboard, Orders, Menu, Settings, Order Receiver)
+        </label>
+        <label class="flex items-center gap-2 text-sm text-heading">
+          <input type="checkbox" name="alarm_allow_silence" checked />
+          Show "Silence 15s" button on incoming orders (uncheck to require Accept/Reject to stop sound)
+        </label>
+        <div class="border-t border-borderline pt-3 space-y-2.5">
+          <label class="flex items-center gap-2 text-sm text-heading">
+            <input type="checkbox" name="wifi_drop_alarm_enabled" checked />
+            Sound repeating error alarm on Order Receiver when Wi-Fi disconnects
+          </label>
+          <div class="flex flex-wrap items-center gap-4">
+            <label class="flex items-center gap-2 text-sm text-heading">
+              <input type="checkbox" name="wifi_drop_allow_silence" checked />
+              Allow Silence button on Wi-Fi drop
+            </label>
+            <label class="flex items-center gap-2 text-xs text-paragraph">
+              Silence duration (sec):
+              <input name="wifi_drop_silence_seconds" type="number" min="5" max="3600" value="60" class="fk-input w-24 py-1.5" />
+            </label>
+            <label class="flex items-center gap-2 text-xs text-paragraph">
+              Wait before offline alarm (sec, 0 = instant):
+              <input name="wifi_drop_grace_seconds" type="number" min="0" max="600" value="0" class="fk-input w-24 py-1.5" />
+            </label>
+          </div>
+        </div>
+        <div class="border-t border-borderline pt-3">
+          <label class="flex flex-wrap items-center gap-2 text-xs text-paragraph">
+            <span class="font-semibold text-heading">Highlight unpicked Ready orders after (minutes, 0 = off):</span>
+            <input name="ready_pickup_alert_minutes" type="number" min="0" max="720" value="30" class="fk-input w-24 py-1.5" />
+            <span>Accepted/Preparing orders also flash red automatically if they pass their promised prep time.</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- 2. Manager Escalation Alerts -->
+      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-heading">Manager Missed-Order Escalation</div>
+          <p class="text-xs text-paragraph mt-0.5">Automatically text or call the manager if a new order sits unaccepted or the tablet goes offline.</p>
+        </div>
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
-            <label class="block text-xs text-paragraph mb-1">Owner / Manager Alert Phone (SMS & Voice)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Manager Alert Phone (SMS &amp; Call)</label>
             <input name="owner_alert_phone" placeholder="+14165551234" class="fk-input" />
           </div>
           <div>
-            <label class="block text-xs text-paragraph mb-1">Owner Alert Email (Offline & Z-Report)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Manager Alert Email (Outages &amp; Reports)</label>
             <input name="owner_alert_email" type="email" placeholder="owner@restaurant.com" class="fk-input" />
           </div>
           <div>
-            <label class="block text-xs text-paragraph mb-1">SMS Escalation After (seconds, 0 = off)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Text Manager if Unaccepted After (sec, 0 = off)</label>
             <input name="escalation_sms_seconds" type="number" min="0" value="60" class="fk-input" />
           </div>
           <div>
-            <label class="block text-xs text-paragraph mb-1">Twilio Voice Call After (seconds, 0 = off)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Auto-Call Manager if Still Unaccepted After (sec, 0 = off)</label>
             <input name="escalation_voice_seconds" type="number" min="0" value="120" class="fk-input" />
           </div>
         </div>
-        <label class="flex items-center gap-2 text-sm text-heading">
-          <input type="checkbox" name="customer_sms_updates" checked />
-          Send customer SMS updates when order is Accepted (with ETA), Ready, or Rejected
-        </label>
-        <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
-          <div class="text-xs font-bold uppercase tracking-wider text-heading">Kitchen Order Alarm Behavior</div>
-          <label class="flex items-center gap-2 text-sm text-heading">
-            <input type="checkbox" name="admin_global_alarm_enabled" checked />
-            Ring incoming order alarm automatically across ALL Admin screens (Dashboard, Orders, Menu, Settings, Tablet)
-          </label>
-          <label class="flex items-center gap-2 text-sm text-heading">
-            <input type="checkbox" name="alarm_allow_silence" checked />
-            Show "Silence 15s" button on incoming order alarm (uncheck to require Accept/Reject to stop alarm)
-          </label>
-          <div class="border-t border-borderline pt-2.5 mt-2 space-y-2">
-            <label class="flex items-center gap-2 text-sm text-heading">
-              <input type="checkbox" name="wifi_drop_alarm_enabled" checked />
-              Ring repeating alarm on Order Receiver when Wi-Fi / connection drops
-            </label>
-            <div class="flex flex-wrap items-center gap-4">
-              <label class="flex items-center gap-2 text-sm text-heading">
-                <input type="checkbox" name="wifi_drop_allow_silence" checked />
-                Show Silence button on Wi-Fi Drop alarm
-              </label>
-              <label class="flex items-center gap-2 text-xs text-paragraph">
-                Silence duration (seconds):
-                <input name="wifi_drop_silence_seconds" type="number" min="5" max="3600" value="60" class="fk-input w-24 py-1.5" />
-              </label>
-              <label class="flex items-center gap-2 text-xs text-paragraph">
-                Wait before offline alarm (seconds, 0 = default):
-                <input name="wifi_drop_grace_seconds" type="number" min="0" max="600" value="0" class="fk-input w-24 py-1.5" />
-              </label>
-            </div>
-          </div>
-          <div class="border-t border-borderline pt-2.5 mt-2">
-            <label class="flex flex-wrap items-center gap-2 text-xs text-paragraph">
-              <span class="font-semibold text-heading">Ready for Pickup highlight threshold (minutes, 0 = off):</span>
-              <input name="ready_pickup_alert_minutes" type="number" min="0" max="720" value="30" class="fk-input w-24 py-1.5" />
-              <span>Highlights orders still sitting in Ready after this many minutes. (Accepted/Preparing orders flash red automatically once past their prep time.)</span>
-            </label>
-          </div>
+      </div>
+
+      <!-- 3. Kitchen Screens & Customer Tracker -->
+      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Customer Order Tracker — Visible Steps</div>
+        <p class="text-xs text-paragraph">Uncheck any status step your kitchen doesn't use (for example, hide "Preparing" if you jump straight from Confirmed to Ready).</p>
+        <div class="flex flex-wrap gap-4 text-sm text-heading">
+          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_pending" checked /> Received</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_accepted" checked /> Confirmed</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_preparing" checked /> Preparing</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_ready" checked /> Ready for Pickup</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="status_show_completed" checked /> Picked Up</label>
         </div>
-        <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
-          <div class="text-xs font-bold uppercase tracking-wider text-heading">Customer Order Tracker — Visible Status Steps</div>
-          <p class="text-xs text-paragraph">Choose which status steps appear on the customer's live order tracking screen (uncheck any step your kitchen doesn't use, e.g. Preparing).</p>
-          <div class="flex flex-wrap gap-4 text-sm text-heading">
-            <label class="flex items-center gap-2"><input type="checkbox" name="status_show_pending" checked /> Received</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="status_show_accepted" checked /> Confirmed</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="status_show_preparing" checked /> Preparing</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="status_show_ready" checked /> Ready for Pickup</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="status_show_completed" checked /> Picked Up</label>
-          </div>
+      </div>
+
+      <% if (site?.module_oss_enabled !== '0') { %>
+      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2.5">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Status Screen — Left Column Orders</div>
+        <p class="text-xs text-paragraph">Choose which order statuses appear in the left ("Preparing") column of your Order Status screen.</p>
+        <div class="flex flex-wrap gap-4 text-sm text-heading">
+          <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_pending" /> Received</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_accepted" checked /> Accepted</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_preparing" checked /> Preparing</label>
         </div>
-        <% if (site?.module_oss_enabled !== '0') { %>
-        <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
-          <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Status Screen (OSS) — Visible Pending / Preparing Orders</div>
-          <p class="text-xs text-paragraph">Choose which order statuses appear in the left column on the Order Status Screen (/admin/oss).</p>
-          <div class="flex flex-wrap gap-4 text-sm text-heading">
-            <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_pending" /> Received (Pending)</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_accepted" checked /> Accepted</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="oss_show_preparing" checked /> Preparing</label>
-          </div>
+      </div>
+      <% } %>
+
+      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2.5">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Receiver Toolbar — Show / Hide Buttons</div>
+        <p class="text-xs text-paragraph">Keep the kitchen tablet simple by showing only the buttons your staff need.</p>
+        <div class="grid gap-2 sm:grid-cols-2 text-sm text-heading">
+          <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_busy_mode" checked /> Show Busy Mode (+10/+20/+30m)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_pause_controls" checked /> Show Pause Ordering buttons (30m / 1h / Pause)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_test_beep" checked /> Show "Test Beep" button</label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_quick86" checked /> Show "Sold Out / Unavailable" button</label>
         </div>
-        <% } %>
-        <div class="rounded-xl bg-canvas border border-borderline p-3.5 space-y-2.5">
-          <div class="text-xs font-bold uppercase tracking-wider text-heading">Order Receiver Screen — Show / Hide Controls</div>
-          <p class="text-xs text-paragraph">Choose which toolbar buttons and bars appear on the Kitchen Order Receiver (/admin/tablet).</p>
-          <div class="grid gap-2 sm:grid-cols-2 text-sm text-heading">
-            <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_busy_mode" checked /> Show Busy Mode (+10/+20/+30m &amp; ETA)</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_pause_controls" checked /> Show Pause Ordering buttons (30m / 1h / Pause)</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_test_beep" checked /> Show "Test Beep" button</label>
-            <label class="flex items-center gap-2"><input type="checkbox" name="tablet_show_quick86" checked /> Show "86 / Unavailable" button</label>
-          </div>
-          <label class="flex items-center gap-2 text-xs text-paragraph pt-1">
-            Daily reminder email hour (0–23) when any item/category is still marked Unavailable:
-            <input name="unavailable_daily_reminder_hour" type="number" min="0" max="23" value="9" class="fk-input w-20 py-1" />
-          </label>
-        </div>
-        <div class="rounded-xl bg-canvas border border-borderline p-3.5 text-xs space-y-1.5">
-          <div class="font-bold text-heading">External Uptime Monitor Endpoint (Free UptimeRobot / BetterStack)</div>
-          <p class="text-paragraph">Point an external monitor at this URL every 60s to get SMS/email/call alerts if your server or internet goes down completely:</p>
+      </div>
+
+      <details class="rounded-xl bg-canvas border border-borderline p-3.5 text-xs group">
+        <summary class="cursor-pointer list-none flex items-center justify-between font-bold text-heading">
+          <span>🔧 Advanced: External Uptime Monitor URL (UptimeRobot / BetterStack)</span>
+          <span class="fk-text-primary group-open:hidden">Show ▾</span>
+          <span class="fk-text-primary hidden group-open:inline">Hide ▴</span>
+        </summary>
+        <div class="pt-3 mt-2 border-t border-borderline space-y-2">
+          <p class="text-paragraph">Point a free external uptime monitor at this URL every 60s to get alerted if your internet or server goes down completely:</p>
           <div class="flex flex-wrap items-center gap-2">
             <code id="healthUrlDisplay" class="px-2.5 py-1 rounded bg-white border border-borderline font-mono text-heading"></code>
             <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('healthUrlDisplay').textContent)" class="fk-btn-outline text-xs py-1 px-2.5">Copy</button>
           </div>
         </div>
-      </div>
+      </details>
+    </div>
 
-      <div class="border-t border-borderline pt-5 space-y-3">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Email / SMTP Integration (Hostinger, Gmail, Brevo, Custom)</div>
-        <p class="text-xs text-paragraph">Send branded order confirmation emails, offline alerts, and nightly Z-Reports using any SMTP mailbox (or override via <code>SMTP_*</code> in <code>.env</code>).</p>
+    <!-- TAB 5: EMAIL & REPORTS -->
+    <div data-tab-panel="email-reports" class="hidden space-y-6">
+      <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 space-y-4">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-heading">Outgoing Email Server (SMTP)</div>
+          <p class="text-xs text-paragraph mt-0.5">Connect your Hostinger, Gmail, Brevo, or custom mailbox to send order confirmations, alerts, and daily reports.</p>
+        </div>
 
         <label class="flex items-center gap-2 text-sm font-semibold text-heading">
-          <input type="checkbox" name="smtp_enabled" /> Enable SMTP Email Sending
+          <input type="checkbox" name="smtp_enabled" /> Enable Outgoing Emails
         </label>
 
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Provider Preset</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Email Provider</label>
             <select name="smtp_provider" id="smtpProviderSelect" class="fk-input text-sm">
               <option value="hostinger">Hostinger Email</option>
               <option value="gmail">Gmail / Google Workspace</option>
@@ -547,39 +605,49 @@
 
         <div class="grid gap-3 sm:grid-cols-2">
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">SMTP Username / Mailbox Email</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Mailbox Email / Username</label>
             <input name="smtp_user" type="email" placeholder="orders@yourdomain.com" class="fk-input" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">SMTP Password / App Password</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Mailbox Password / App Password</label>
             <input name="smtp_pass" type="password" autocomplete="new-password" placeholder="Leave blank to keep existing password" class="fk-input" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">From Name (shown in customer inbox)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Sender Name (shown in customer inbox)</label>
             <input name="smtp_from_name" placeholder="e.g. Saffron House" class="fk-input" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">From Email (optional — defaults to Username)</label>
+            <label class="block text-xs font-semibold text-heading mb-1">Sender Email (optional — defaults to Mailbox Email)</label>
             <input name="smtp_from_email" type="email" placeholder="orders@yourdomain.com" class="fk-input" />
           </div>
         </div>
 
-        <div class="rounded-xl bg-canvas border border-borderline p-3.5 flex flex-wrap items-center gap-2">
+        <div class="rounded-xl bg-white border border-borderline p-3.5 flex flex-wrap items-center gap-2">
           <input type="email" id="testEmailRecipient" placeholder="you@example.com" class="fk-input flex-1 min-w-[200px] py-2 text-xs" />
           <button type="button" id="sendTestEmailBtn" class="fk-btn-outline text-xs py-2 px-4">✉️ Send Test Email</button>
           <span id="testEmailStatus" class="text-xs font-semibold hidden w-full"></span>
         </div>
       </div>
 
-      <div class="border-t border-borderline pt-5 space-y-3">
-        <div class="text-xs font-bold uppercase tracking-wider text-heading">Nightly Z-Report Email (Phase 4)</div>
-        <div class="flex flex-wrap items-center gap-4">
+      <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 space-y-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Automated Updates &amp; Daily Reminders</div>
+        <label class="flex items-center gap-2 text-sm text-heading">
+          <input type="checkbox" name="customer_sms_updates" checked />
+          Send customer SMS updates when their order is Accepted (with ETA), Ready for Pickup, or Rejected
+        </label>
+        <div class="border-t border-borderline pt-3 flex flex-wrap items-center gap-4">
           <label class="flex items-center gap-2 text-sm text-heading">
-            <input type="checkbox" name="z_report_enabled" /> Auto-email Z-Report nightly
+            <input type="checkbox" name="z_report_enabled" /> Auto-email Nightly Sales Summary (Z-Report)
           </label>
           <label class="flex items-center gap-2 text-xs text-paragraph">
-            Hour (0–23):
+            Send at hour (0–23):
             <input name="z_report_hour" type="number" min="0" max="23" value="23" class="fk-input w-20 py-1.5" />
+          </label>
+        </div>
+        <div class="border-t border-borderline pt-3">
+          <label class="flex flex-wrap items-center gap-2 text-xs text-paragraph">
+            <span class="font-semibold text-heading">Daily reminder hour (0–23) when any menu item or category is still marked Unavailable:</span>
+            <input name="unavailable_daily_reminder_hour" type="number" min="0" max="23" value="9" class="fk-input w-20 py-1.5" />
           </label>
         </div>
       </div>
@@ -864,41 +932,32 @@
     <div id="blockedPhonesList" class="space-y-2 text-sm"></div>
   </section>
 
-  <!-- Recent SMS / Email Logs (Test OTP Viewer) -->
-  <section data-tab-panel="security" class="hidden fk-card p-6 space-y-3">
-    <div class="flex items-center justify-between">
-      <div>
-        <h2 class="font-bold text-heading">Recent SMS / Email Logs (Test OTP Viewer)</h2>
-        <p class="text-xs text-paragraph">When Twilio keys are not configured, 6-digit SMS OTP codes appear here for testing.</p>
+  <!-- Recent SMS / Email Logs (Collapsible Troubleshooting Drawer) -->
+  <section data-tab-panel="security" class="hidden fk-card p-5">
+    <details class="group">
+      <summary class="cursor-pointer list-none flex items-center justify-between gap-2">
+        <div>
+          <h2 class="font-bold text-heading text-sm">🔧 Troubleshooting: Recent SMS &amp; Email Logs</h2>
+          <p class="text-xs text-paragraph">View test verification codes and recent outbound messages.</p>
+        </div>
+        <span class="text-xs font-semibold fk-text-primary group-open:hidden">Show Logs ▾</span>
+        <span class="text-xs font-semibold fk-text-primary hidden group-open:inline">Hide ▴</span>
+      </summary>
+      <div class="pt-4 mt-3 border-t border-borderline space-y-3">
+        <div class="flex justify-end">
+          <button type="button" onclick="loadNotificationLogs()" class="fk-btn-outline text-xs py-1.5">Refresh Logs</button>
+        </div>
+        <div id="notificationLogsList" class="space-y-1.5 text-xs overflow-x-auto"></div>
       </div>
-      <button type="button" onclick="loadNotificationLogs()" class="fk-btn-outline text-xs py-1.5">Refresh</button>
-    </div>
-    <div id="notificationLogsList" class="space-y-1.5 text-xs overflow-x-auto"></div>
+    </details>
   </section>
 
-  <!-- Payment Methods -->
-  <section data-tab-panel="payments-config" class="hidden fk-card p-6">
-    <h2 class="font-bold text-heading mb-3">Payment Methods (Stripe / PayPal / Pay at Pickup)</h2>
-    <div id="pmList" class="grid gap-3 sm:grid-cols-3"></div>
-  </section>
-
-  <!-- Tax Rules -->
-  <section data-tab-panel="payments-config" class="hidden fk-card p-6 space-y-4">
-    <h2 class="font-bold text-heading">Tax Rules</h2>
-    <form id="taxForm" class="flex flex-wrap gap-3">
-      <input name="name" required placeholder="HST / GST" class="fk-input w-40" />
-      <input name="rate" type="number" step="0.01" required placeholder="13" class="fk-input w-24" />
-      <select name="type" class="fk-input w-36">
-        <option value="percentage">% Percent</option><option value="fixed">$ Fixed</option>
-      </select>
-      <button class="fk-btn-primary text-xs">+ Add Tax</button>
-    </form>
-    <div id="taxList" class="space-y-1.5 text-sm text-heading"></div>
-  </section>
-
-  <!-- CMS Pages -->
+  <!-- Custom Storefront Pages -->
   <section data-tab-panel="pages" class="hidden fk-card p-6 space-y-4">
-    <h2 class="font-bold text-heading">CMS Pages</h2>
+    <div>
+      <h2 class="font-bold text-heading">Custom Storefront Pages</h2>
+      <p class="text-xs text-paragraph mt-0.5">Create pages like About Us, Catering Info, or Privacy Policy.</p>
+    </div>
     <form id="pageForm" class="space-y-3">
       <input type="hidden" name="id" />
       <div class="grid sm:grid-cols-2 gap-2">
@@ -1449,18 +1508,30 @@
       : '<p class="text-xs text-paragraph">No SMS or email logs yet.</p>';
   }
 
-  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'payments-config', 'credit-card', 'security', 'modules']);
+  const SETTINGS_FORM_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'email-reports', 'payments-config', 'credit-card', 'security', 'modules']);
   const SETTINGS_TITLES = {
-    branding: 'Branding & Colors',
+    branding: 'Brand & Style',
     'header-footer': 'Header & Footer',
     homepage: 'Homepage & Menu Display',
-    alarms: 'Alarms, Outage Guard & Email Notifications',
-    'payments-config': 'Payments Config (Tips, Loyalty, Methods & Taxes)',
-    'credit-card': 'Credit Card Config — Stripe Connect Split',
+    alarms: 'Kitchen & Order Alarms',
+    'email-reports': 'Email Server & Automated Reports',
+    'payments-config': 'Tipping & Loyalty Rewards',
+    'credit-card': 'Billing & Payouts (System Owner)',
     security: 'Cash & Anti-Spam Rules',
     modules: 'Enabled Restaurant Modules (System Owner)',
   };
-  const VALID_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'payments-config', 'credit-card', 'security', 'pages', 'modules']);
+  const SETTINGS_SUBTITLES = {
+    branding: 'Set your restaurant name, logo, fonts, and color palette.',
+    'header-footer': 'Control top menu links, contact details, hours, and social links.',
+    homepage: 'Customize your hero banner, highlight cards, and menu appearance.',
+    alarms: 'Configure kitchen sound alarms, Wi-Fi drop alerts, and order screens.',
+    'email-reports': 'Connect your email mailbox and schedule automated summaries.',
+    'payments-config': 'Configure checkout tip presets and customer loyalty rewards.',
+    'credit-card': 'Choose Instant Split vs. Platform Collects (Monthly/Quarterly) payouts.',
+    security: 'Protect your kitchen from fake Pay-at-Pickup orders and no-shows.',
+    modules: 'Enable or hide optional pages for this restaurant.',
+  };
+  const VALID_TABS = new Set(['branding', 'header-footer', 'homepage', 'alarms', 'email-reports', 'payments-config', 'credit-card', 'security', 'pages', 'modules']);
   const TAB_ALIASES = { alerts: 'alarms', payments: 'credit-card' };
   const huEl = document.getElementById('healthUrlDisplay');
   if (huEl) huEl.textContent = `${window.location.origin}/health`;
@@ -1687,6 +1758,8 @@
     sf.classList.toggle('hidden', !showSiteForm);
     if (showSiteForm) {
       document.getElementById('siteFormTitle').textContent = SETTINGS_TITLES[key] || 'Settings';
+      const subEl = document.getElementById('siteFormSubtitle');
+      if (subEl) subEl.textContent = SETTINGS_SUBTITLES[key] || '';
     }
     history.replaceState(null, '', '#' + key);
   };
