@@ -633,15 +633,83 @@ router.get('/users', requirePermission('staff.manage'), async (_req, res, next) 
     const [users] = await db.query(
       `SELECT u.id, u.role_id, u.name, u.email, u.phone, u.phone_verified_at, u.balance, u.cash_blocked, u.no_show_count,
               u.branch_id, u.is_active, u.created_at,
-              r.name AS role_name, r.label AS role_label, b.name AS branch_name
+              r.name AS role_name, r.label AS role_label, b.name AS branch_name,
+              COALESCE(os.total_orders, 0) AS total_orders,
+              COALESCE(os.total_spent, 0) AS total_spent,
+              os.last_order_at
        FROM users u
        JOIN roles r ON r.id = u.role_id
        LEFT JOIN branches b ON b.id = u.branch_id
+       LEFT JOIN (
+         SELECT user_id,
+                COUNT(*) AS total_orders,
+                COALESCE(SUM(total), 0) AS total_spent,
+                MAX(created_at) AS last_order_at
+         FROM orders
+         WHERE user_id IS NOT NULL AND status NOT IN ('canceled', 'rejected')
+         GROUP BY user_id
+       ) os ON os.user_id = u.id
        WHERE (? = '' OR LOWER(u.email) != ?)
        ORDER BY u.id DESC LIMIT 200`,
       [superEmail, superEmail]
     );
     res.json({ users });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Customer Order History & Spend Summary for Admin Customer Profile Modal
+router.get('/users/:id/orders', requirePermission(['staff.manage', 'customers.view']), async (req, res, next) => {
+  try {
+    const userId = Number(req.params.id);
+    const [[summary]] = await db.query(
+      `SELECT COUNT(*) AS total_orders,
+              COALESCE(SUM(total), 0) AS total_spent,
+              MAX(created_at) AS last_order_at
+       FROM orders
+       WHERE user_id = ? AND status NOT IN ('canceled', 'rejected')`,
+      [userId]
+    );
+    const [orders] = await db.query(
+      `SELECT o.id, o.order_number, o.token, o.status, o.payment_method, o.payment_status,
+              o.total, o.created_at, b.name AS branch_name
+       FROM orders o
+       JOIN branches b ON b.id = o.branch_id
+       WHERE o.user_id = ?
+       ORDER BY o.created_at DESC LIMIT 50`,
+      [userId]
+    );
+
+    if (orders.length) {
+      const ids = orders.map((o) => o.id);
+      const [allItems] = await db.query(
+        'SELECT order_id, item_name, quantity, line_total FROM order_items WHERE order_id IN (?) ORDER BY id ASC',
+        [ids]
+      );
+      const byOrder = new Map();
+      for (const it of allItems) {
+        if (!byOrder.has(it.order_id)) byOrder.set(it.order_id, []);
+        byOrder.get(it.order_id).push({
+          item_name: it.item_name,
+          quantity: Number(it.quantity || 1),
+          line_total: Number(it.line_total || 0),
+        });
+      }
+      for (const o of orders) o.items = byOrder.get(o.id) || [];
+    }
+
+    const totalOrders = Number(summary?.total_orders || 0);
+    const totalSpent = Number(summary?.total_spent || 0);
+    res.json({
+      summary: {
+        total_orders: totalOrders,
+        total_spent: totalSpent,
+        avg_order: totalOrders > 0 ? Number((totalSpent / totalOrders).toFixed(2)) : 0,
+        last_order_at: summary?.last_order_at || null,
+      },
+      orders,
+    });
   } catch (err) {
     next(err);
   }
