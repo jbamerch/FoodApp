@@ -258,7 +258,9 @@ const DEFAULTS = {
   smtp_pass: '',
   smtp_from_name: '',
   smtp_from_email: '',
-  // Stripe Connect Direct Charge Payment Split
+  // Stripe Credit Card Config (Direct Charge Instant Split vs Platform Collect Periodic Payout)
+  stripe_settlement_mode: 'direct_charge', // 'direct_charge' | 'platform_collect'
+  stripe_payout_schedule: 'monthly', // 'weekly' | 'biweekly' | 'monthly' | 'quarterly'
   stripe_connect_enabled: '0',
   stripe_connect_account_id: '',
   stripe_currency: 'usd',
@@ -378,6 +380,8 @@ async function saveSiteSettings(input = {}) {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 0 && n <= 23 ? String(n) : (k === 'z_report_hour' ? '23' : '9');
     }
+    if (k === 'stripe_settlement_mode' && !['direct_charge', 'platform_collect'].includes(val)) val = 'direct_charge';
+    if (k === 'stripe_payout_schedule' && !['weekly', 'biweekly', 'monthly', 'quarterly'].includes(val)) val = 'monthly';
     if (k === 'stripe_currency' && !['usd', 'cad'].includes(val.toLowerCase())) val = 'usd';
     if (k === 'stripe_currency') val = val.toLowerCase();
     if (k === 'platform_fee_basis' && !['subtotal', 'subtotal_tax'].includes(val)) val = 'subtotal';

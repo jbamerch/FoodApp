@@ -734,8 +734,10 @@ router.put('/site-settings', requirePermission(['settings.manage', 'settings.bra
   try {
     const { getSuperAdminEmail } = require('../middleware/auth');
     const body = { ...(req.body || {}) };
-    // Lock Stripe Connect platform commission split to God Admin when SUPER_ADMIN_EMAIL is configured
+    // Lock Stripe settlement & platform commission split to God Admin when SUPER_ADMIN_EMAIL is configured
     if (getSuperAdminEmail() && !req.user?.is_god_admin) {
+      delete body.stripe_settlement_mode;
+      delete body.stripe_payout_schedule;
       delete body.stripe_connect_enabled;
       delete body.stripe_connect_account_id;
       delete body.platform_fee_percent;
@@ -907,6 +909,136 @@ router.post('/stripe-connect/onboard', requirePermission(['settings.manage', 'se
     res.json({ account_id: accountId, onboarding_url: onboardingUrl });
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// --- Platform-Collect Periodic Payout Ledger (Monthly / Quarterly Restaurant Settlements) ---
+router.get('/payouts/summary', requirePermission(['settings.manage', 'settings.payments']), async (req, res, next) => {
+  try {
+    const from = String(req.query.from || '').trim();
+    const to = String(req.query.to || '').trim();
+
+    let where = `WHERE o.payment_method = 'stripe'
+                 AND o.payment_status = 'paid'
+                 AND o.status NOT IN ('canceled', 'rejected')
+                 AND o.stripe_settlement_mode = 'platform_collect'
+                 AND o.payout_settlement_id IS NULL`;
+    const params = [];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(from)) { where += ' AND DATE(o.created_at) >= ?'; params.push(from); }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(to)) { where += ' AND DATE(o.created_at) <= ?'; params.push(to); }
+
+    const [[agg]] = await db.query(
+      `SELECT COUNT(*) AS orders_count,
+              COALESCE(SUM(o.total), 0) AS gross_sales,
+              COALESCE(SUM(o.platform_fee_amount), 0) AS platform_commission,
+              COALESCE(SUM(o.stripe_fee_estimate), 0) AS stripe_fee_estimate,
+              COALESCE(SUM(o.restaurant_payout_amount), 0) AS restaurant_payout_due
+       FROM orders o ${where}`,
+      params
+    );
+
+    const [recentOrders] = await db.query(
+      `SELECT o.id, o.order_number, o.total, o.platform_fee_amount, o.stripe_fee_estimate,
+              o.restaurant_payout_amount, o.created_at, b.name AS branch_name
+       FROM orders o
+       JOIN branches b ON b.id = o.branch_id
+       ${where}
+       ORDER BY o.created_at DESC LIMIT 50`,
+      params
+    );
+
+    const [settlements] = await db.query(
+      'SELECT * FROM restaurant_payout_settlements ORDER BY id DESC LIMIT 25'
+    );
+
+    const platformCommission = Number(agg?.platform_commission || 0);
+    const stripeFeeEst = Number(agg?.stripe_fee_estimate || 0);
+    res.json({
+      unsettled: {
+        orders_count: Number(agg?.orders_count || 0),
+        gross_sales: Number(agg?.gross_sales || 0),
+        platform_commission: platformCommission,
+        stripe_fee_estimate: stripeFeeEst,
+        platform_net_profit: Number((platformCommission - stripeFeeEst).toFixed(2)),
+        restaurant_payout_due: Number(agg?.restaurant_payout_due || 0),
+      },
+      recent_orders: recentOrders,
+      settlements,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/payouts/settle', requirePermission(['settings.manage', 'settings.payments']), async (req, res, next) => {
+  try {
+    const { getSuperAdminEmail } = require('../middleware/auth');
+    if (getSuperAdminEmail() && !req.user?.is_god_admin) {
+      return res.status(403).json({ error: 'Only the System Owner can record restaurant payouts.' });
+    }
+    const from = String(req.body.from || '').trim();
+    const to = String(req.body.to || '').trim();
+    const referenceNote = String(req.body.reference_note || '').trim().slice(0, 255);
+    const periodLabel = String(req.body.period_label || '').trim().slice(0, 120)
+      || (from || to ? `Payout (${from || 'start'} to ${to || 'now'})` : `Payout on ${new Date().toISOString().slice(0, 10)}`);
+
+    let where = `WHERE payment_method = 'stripe'
+                 AND payment_status = 'paid'
+                 AND status NOT IN ('canceled', 'rejected')
+                 AND stripe_settlement_mode = 'platform_collect'
+                 AND payout_settlement_id IS NULL`;
+    const params = [];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(from)) { where += ' AND DATE(created_at) >= ?'; params.push(from); }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(to)) { where += ' AND DATE(created_at) <= ?'; params.push(to); }
+
+    const [[agg]] = await db.query(
+      `SELECT COUNT(*) AS orders_count,
+              COALESCE(SUM(total), 0) AS gross_sales,
+              COALESCE(SUM(platform_fee_amount), 0) AS platform_commission,
+              COALESCE(SUM(stripe_fee_estimate), 0) AS stripe_fee_estimate,
+              COALESCE(SUM(restaurant_payout_amount), 0) AS restaurant_payout_amount
+       FROM orders ${where}`,
+      params
+    );
+
+    if (!agg || Number(agg.orders_count) === 0) {
+      return res.status(400).json({ error: 'No unpaid orders found in this date range to settle.' });
+    }
+
+    const commission = Number(agg.platform_commission || 0);
+    const stripeFee = Number(agg.stripe_fee_estimate || 0);
+    const netProfit = Number((commission - stripeFee).toFixed(2));
+    const payoutAmt = Number(agg.restaurant_payout_amount || 0);
+
+    const [ins] = await db.query(
+      `INSERT INTO restaurant_payout_settlements
+        (period_label, date_from, date_to, orders_count, gross_sales, platform_commission,
+         stripe_fee_estimate, platform_net_profit, restaurant_payout_amount, reference_note, settled_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        periodLabel,
+        /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : null,
+        /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : null,
+        Number(agg.orders_count),
+        Number(agg.gross_sales),
+        commission,
+        stripeFee,
+        netProfit,
+        payoutAmt,
+        referenceNote || null,
+        req.user?.email || req.user?.name || 'System Owner',
+      ]
+    );
+
+    await db.query(
+      `UPDATE orders SET payout_settlement_id = ? ${where}`,
+      [ins.insertId, ...params]
+    );
+
+    const [[settlement]] = await db.query('SELECT * FROM restaurant_payout_settlements WHERE id = ?', [ins.insertId]);
+    res.json({ ok: true, settlement });
+  } catch (err) {
+    next(err);
   }
 });
 

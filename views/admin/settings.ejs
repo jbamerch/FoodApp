@@ -601,41 +601,80 @@
       </div>
     </div>
 
-    <!-- TAB: CREDIT CARD CONFIG — STRIPE CONNECT DIRECT CHARGE SPLIT (Locked to God Admin when SUPER_ADMIN_EMAIL is set) -->
+    <!-- TAB: CREDIT CARD CONFIG — STRIPE SETTLEMENT MODE & SPLIT (Locked to God Admin when SUPER_ADMIN_EMAIL is set) -->
     <div data-tab-panel="credit-card" class="hidden space-y-5">
       <% if (godAdminConfigured && !isGodAdmin) { %>
         <div class="rounded-xl bg-canvas border border-borderline p-5 text-sm text-paragraph">
-          <div class="font-bold text-heading mb-1">Platform Payment Split (Managed by System Owner)</div>
-          Stripe Connect payout splits are locked to the System Owner account. You can still toggle Payment Methods and manage Tax Rules below.
+          <div class="font-bold text-heading mb-1">Credit Card Settlement &amp; Commission (Managed by System Owner)</div>
+          Stripe settlement mode and platform commission settings are locked to the System Owner account. You can still toggle Payment Methods and manage Tax Rules in the <strong>Payments Config</strong> tab.
         </div>
       <% } else { %>
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3 class="font-bold text-heading">Stripe Connect — Direct Charge Payment Split</h3>
-          <p class="text-xs text-paragraph mt-0.5">
-            Customers see <strong>1 single charge</strong> from the restaurant. Stripe charges the restaurant's Connected Account directly (restaurant pays Stripe's 2.9% + $0.30 fee) and automatically deposits your platform fee into your Stripe account.
-          </p>
+      <div class="space-y-2">
+        <h3 class="font-bold text-heading">Card Settlement &amp; Payout Mode</h3>
+        <p class="text-xs text-paragraph">Choose how card payments are collected and who absorbs Stripe's 2.9% + $0.30 processing fee.</p>
+        <div class="grid gap-3 md:grid-cols-2 pt-1">
+          <label id="modeCardDirect" class="rounded-xl border-2 border-borderline bg-canvas p-4 cursor-pointer space-y-1 transition">
+            <div class="flex items-center gap-2 font-bold text-sm text-heading">
+              <input type="radio" name="stripe_settlement_mode" value="direct_charge" checked />
+              <span>⚡ Instant Split (Stripe Connect)</span>
+            </div>
+            <p class="text-xs text-paragraph pl-5">
+              Restaurant gets paid directly by Stripe on their own Connected Account. <strong>Restaurant pays Stripe's 2.9% + $0.30 fee</strong>; your platform commission is deducted automatically per order.
+            </p>
+          </label>
+          <label id="modeCardPlatform" class="rounded-xl border-2 border-borderline bg-canvas p-4 cursor-pointer space-y-1 transition">
+            <div class="flex items-center gap-2 font-bold text-sm text-heading">
+              <input type="radio" name="stripe_settlement_mode" value="platform_collect" />
+              <span>🏦 Platform Collects &amp; Pays Out Periodically</span>
+            </div>
+            <p class="text-xs text-paragraph pl-5">
+              Your Stripe account collects 100% of card payments. <strong>You pay Stripe's 2.9% + $0.30 fee from your commission</strong> and send the restaurant their balance (Total − Commission) monthly or quarterly.
+            </p>
+          </label>
         </div>
-        <span id="stripeConnectStatusBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-200 text-slate-700">Not Connected</span>
       </div>
 
-      <label class="flex items-center gap-2.5 text-sm font-semibold text-heading">
-        <input type="checkbox" name="stripe_connect_enabled" />
-        Enable Direct Charge Splitting on Stripe Orders
-      </label>
+      <!-- Mode 1 Controls: Stripe Connect Direct Charge -->
+      <div id="directChargeBlock" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <label class="flex items-center gap-2.5 text-sm font-semibold text-heading">
+            <input type="checkbox" name="stripe_connect_enabled" />
+            Enable Direct Charge Splitting on Stripe Orders
+          </label>
+          <span id="stripeConnectStatusBadge" class="text-xs font-bold px-3 py-1 rounded-full bg-slate-200 text-slate-700">Not Connected</span>
+        </div>
 
-      <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
+        <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-3">
+          <div class="grid gap-3 md:grid-cols-2 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-heading mb-1">Restaurant Stripe Connected Account ID</label>
+              <input name="stripe_connect_account_id" placeholder="acct_1Q..." class="fk-input font-mono text-xs" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="startStripeConnectBtn" class="fk-btn-primary text-xs py-2.5 px-4">Connect Restaurant Bank via Stripe ↗</button>
+              <button type="button" id="refreshStripeConnectBtn" class="fk-btn-outline text-xs py-2.5 px-3">Check Status</button>
+            </div>
+          </div>
+          <p id="stripeConnectMsg" class="text-xs text-paragraph hidden"></p>
+        </div>
+      </div>
+
+      <!-- Mode 2 Controls: Platform Collects & Pays Out Periodically -->
+      <div id="platformCollectBlock" class="hidden rounded-xl bg-canvas border border-borderline p-4 space-y-3">
         <div class="grid gap-3 md:grid-cols-2 items-end">
           <div>
-            <label class="block text-xs font-semibold text-heading mb-1">Restaurant Stripe Connected Account ID</label>
-            <input name="stripe_connect_account_id" placeholder="acct_1Q..." class="fk-input font-mono text-xs" />
+            <label class="block text-xs font-semibold text-heading mb-1">Restaurant Payout Schedule</label>
+            <select name="stripe_payout_schedule" class="fk-input text-sm">
+              <option value="weekly">Weekly</option>
+              <option value="biweekly">Bi-Weekly (Every 2 Weeks)</option>
+              <option value="monthly">Monthly</option>
+              <option value="quarterly">Quarterly (Every 3 Months)</option>
+            </select>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" id="startStripeConnectBtn" class="fk-btn-primary text-xs py-2.5 px-4">Connect Restaurant Bank via Stripe ↗</button>
-            <button type="button" id="refreshStripeConnectBtn" class="fk-btn-outline text-xs py-2.5 px-3">Check Status</button>
+          <div class="text-xs text-paragraph">
+            No Stripe Connect account needed for the restaurant. All card payments go into your main Stripe account (`STRIPE_SECRET_KEY`), and the Payout Ledger below tracks exactly what you owe the restaurant for each period.
           </div>
         </div>
-        <p id="stripeConnectMsg" class="text-xs text-paragraph hidden"></p>
       </div>
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -666,23 +705,77 @@
       <div class="rounded-xl bg-canvas border border-borderline p-4 space-y-2">
         <label class="flex items-center gap-2.5 text-sm font-semibold text-heading">
           <input type="checkbox" name="platform_keep_tips" />
-          Route Customer Tips to Platform Account (include tips in application fee)
+          Route Customer Tips to Platform Account (include tips in platform cut)
         </label>
         <p class="text-[11px] text-paragraph">
-          Unchecked (Recommended): 100% of customer tips stay with the restaurant's Connected Account. Check only if your legal/payroll agreement routes tips through the platform account.
+          Unchecked (Recommended): 100% of customer tips go to the restaurant. Check only if your legal/payroll agreement routes tips through the platform account.
         </p>
       </div>
 
-      <!-- Live Direct Charge Split Simulator -->
+      <!-- Live Split Simulator -->
       <div class="rounded-xl border border-borderline bg-canvas p-4 space-y-2">
         <div class="text-xs font-bold uppercase tracking-wider text-heading">Live Split Example ($50.00 food + $5.00 tax + $7.50 tip = $62.50 customer charge)</div>
         <div id="splitSimOutput" class="grid gap-2.5 sm:grid-cols-4 text-xs"></div>
+        <p id="splitSimWarn" class="text-xs font-semibold text-amber-700 hidden"></p>
       </div>
       <% } %>
     </div>
 
     <p id="siteSaveMsg" class="text-sm font-semibold hidden"></p>
   </form>
+
+  <!-- Platform-Collect Restaurant Payout Ledger (Monthly / Quarterly Settlements) -->
+  <% if (!godAdminConfigured || isGodAdmin) { %>
+  <section id="payoutLedgerSection" data-tab-panel="credit-card" class="hidden fk-card p-6 space-y-5">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h2 class="font-bold text-heading">Restaurant Payout Statement &amp; Settlement Ledger</h2>
+        <p class="text-xs text-paragraph mt-0.5">
+          Tracks paid card orders collected under <strong>Platform Collects</strong> mode so you know the exact balance owed to the restaurant each month or quarter.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" onclick="applyPayoutPreset('all')" class="fk-btn-outline text-[11px] py-1 px-2.5">All Unpaid</button>
+        <button type="button" onclick="applyPayoutPreset('this_month')" class="fk-btn-outline text-[11px] py-1 px-2.5">This Month</button>
+        <button type="button" onclick="applyPayoutPreset('last_month')" class="fk-btn-outline text-[11px] py-1 px-2.5">Last Month</button>
+        <button type="button" onclick="applyPayoutPreset('this_quarter')" class="fk-btn-outline text-[11px] py-1 px-2.5">This Quarter</button>
+        <button type="button" onclick="applyPayoutPreset('last_quarter')" class="fk-btn-outline text-[11px] py-1 px-2.5">Last Quarter</button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-end gap-3">
+      <div>
+        <label class="block text-[11px] font-semibold text-paragraph mb-1">From Date</label>
+        <input type="date" id="payoutFrom" class="fk-input text-xs py-2" />
+      </div>
+      <div>
+        <label class="block text-[11px] font-semibold text-paragraph mb-1">To Date</label>
+        <input type="date" id="payoutTo" class="fk-input text-xs py-2" />
+      </div>
+      <button type="button" onclick="loadPayoutLedger()" class="fk-btn-outline text-xs py-2 px-4">Refresh Statement</button>
+    </div>
+
+    <div id="payoutSummaryGrid" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 text-xs"></div>
+
+    <div class="rounded-xl bg-canvas border border-borderline p-4 flex flex-wrap items-end gap-3">
+      <div class="flex-1 min-w-[180px]">
+        <label class="block text-[11px] font-semibold text-heading mb-1">Period Label (optional)</label>
+        <input id="payoutLabelInput" placeholder="e.g. December 2026 Monthly Payout" class="fk-input text-xs py-2" />
+      </div>
+      <div class="flex-1 min-w-[200px]">
+        <label class="block text-[11px] font-semibold text-heading mb-1">Transfer Reference / Note</label>
+        <input id="payoutRefInput" placeholder="e.g. ACH #1042, E-Transfer, Check #501" class="fk-input text-xs py-2" />
+      </div>
+      <button type="button" id="settlePayoutBtn" class="fk-btn-primary text-xs py-2.5 px-4">✓ Mark Period Settled</button>
+      <p id="payoutActionMsg" class="text-xs font-semibold w-full hidden"></p>
+    </div>
+
+    <div class="space-y-2">
+      <div class="text-xs font-bold uppercase tracking-wider text-heading">Past Recorded Payouts</div>
+      <div id="payoutHistoryList" class="space-y-1.5 text-xs"></div>
+    </div>
+  </section>
+  <% } %>
 
   <!-- Blocked Phones (No-Shows) -->
   <section data-tab-panel="security" class="hidden fk-card p-6 space-y-3">
@@ -821,7 +914,7 @@
     'tip_presets', 'loyalty_points_per_dollar', 'loyalty_redeem_points_unit', 'loyalty_redeem_dollar_value',
     'z_report_hour', 'unavailable_daily_reminder_hour',
     'smtp_provider', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from_name', 'smtp_from_email',
-    'stripe_connect_account_id', 'stripe_currency', 'platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis',
+    'stripe_settlement_mode', 'stripe_payout_schedule', 'stripe_connect_account_id', 'stripe_currency', 'platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis',
   ];
 
   function getHex(key, fallback) {
@@ -995,6 +1088,7 @@
     const { site } = await (await fetch('/api/admin/site-settings')).json();
     if (!site) return;
     TEXT_FIELDS.forEach(k => { if (sf[k]) sf[k].value = site[k] || ''; });
+    if (sf.stripe_settlement_mode && !site.stripe_settlement_mode) sf.stripe_settlement_mode.value = 'direct_charge';
     SF_COLOR_KEYS.forEach(k => { if (site[k]) setColorField(k, site[k]); });
     BOOL_FIELDS.forEach(k => { if (sf[k]) sf[k].checked = site[k] !== '0'; });
     if (site.logo_url) { const lp = document.getElementById('logoPreview'); lp.src = site.logo_url; lp.classList.remove('hidden'); }
@@ -1293,9 +1387,28 @@
   const huEl = document.getElementById('healthUrlDisplay');
   if (huEl) huEl.textContent = `${window.location.origin}/health`;
 
+  function getSelectedSettlementMode() {
+    const checked = sf.querySelector('input[name="stripe_settlement_mode"]:checked');
+    return checked ? checked.value : 'direct_charge';
+  }
+
+  function syncSettlementModeUI() {
+    const mode = getSelectedSettlementMode();
+    const isPlatform = mode === 'platform_collect';
+    document.getElementById('directChargeBlock')?.classList.toggle('hidden', isPlatform);
+    document.getElementById('platformCollectBlock')?.classList.toggle('hidden', !isPlatform);
+    const directCard = document.getElementById('modeCardDirect');
+    const platCard = document.getElementById('modeCardPlatform');
+    if (directCard) directCard.style.borderColor = !isPlatform ? 'var(--fk-primary)' : '';
+    if (platCard) platCard.style.borderColor = isPlatform ? 'var(--fk-primary)' : '';
+    updateSplitSimulator();
+  }
+
   function updateSplitSimulator() {
     const out = document.getElementById('splitSimOutput');
+    const warn = document.getElementById('splitSimWarn');
     if (!out) return;
+    const mode = getSelectedSettlementMode();
     const food = 50.00, tax = 5.00, tip = 7.50, total = 62.50;
     const pct = Math.max(0, Math.min(50, Number(sf.platform_fee_percent?.value || 0)));
     const fixed = Math.max(0, Number(sf.platform_fee_fixed?.value || 0));
@@ -1303,18 +1416,137 @@
     const keepTips = Boolean(sf.platform_keep_tips?.checked);
     const platformFee = Math.min(total - 0.01, (basis * (pct / 100)) + fixed + (keepTips ? tip : 0));
     const stripeFee = (total * 0.029) + 0.30;
-    const restNet = Math.max(0, total - platformFee - stripeFee);
-    out.innerHTML = `
-      <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Customer Pays (1 charge)</div><div class="font-bold text-heading text-sm">$${total.toFixed(2)}</div></div>
-      <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Your Platform Cut</div><div class="font-bold fk-text-primary text-sm">$${platformFee.toFixed(2)}</div></div>
-      <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Stripe Fee (Restaurant pays)</div><div class="font-bold text-heading text-sm">~$${stripeFee.toFixed(2)}</div></div>
-      <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Restaurant Net Payout</div><div class="font-bold text-emerald-600 text-sm">~$${restNet.toFixed(2)}</div></div>
-    `;
+
+    if (mode === 'platform_collect') {
+      const platformNet = platformFee - stripeFee;
+      const restOwed = Math.max(0, total - platformFee);
+      const sched = sf.stripe_payout_schedule?.value || 'monthly';
+      out.innerHTML = `
+        <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Customer Pays</div><div class="font-bold text-heading text-sm">$${total.toFixed(2)}</div></div>
+        <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Platform Commission</div><div class="font-bold fk-text-primary text-sm">$${platformFee.toFixed(2)}</div></div>
+        <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Platform Net (after ~$${stripeFee.toFixed(2)} Stripe fee)</div><div class="font-bold ${platformNet >= 0 ? 'text-heading' : 'text-rose-600'} text-sm">$${platformNet.toFixed(2)}</div></div>
+        <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Owed to Restaurant (${sched})</div><div class="font-bold text-emerald-600 text-sm">$${restOwed.toFixed(2)}</div></div>
+      `;
+      if (warn) {
+        if (platformNet < 0) {
+          warn.textContent = `Heads up: At ${pct}% + $${fixed.toFixed(2)}, your commission ($${platformFee.toFixed(2)}) is less than Stripe's ~2.9% + $0.30 fee ($${stripeFee.toFixed(2)}). Consider raising your commission above 3.5% when you absorb card fees.`;
+          warn.classList.remove('hidden');
+        } else {
+          warn.classList.add('hidden');
+        }
+      }
+    } else {
+      const restNet = Math.max(0, total - platformFee - stripeFee);
+      out.innerHTML = `
+        <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Customer Pays (1 charge)</div><div class="font-bold text-heading text-sm">$${total.toFixed(2)}</div></div>
+        <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Your Platform Cut</div><div class="font-bold fk-text-primary text-sm">$${platformFee.toFixed(2)}</div></div>
+        <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Stripe Fee (Restaurant pays)</div><div class="font-bold text-heading text-sm">~$${stripeFee.toFixed(2)}</div></div>
+        <div class="rounded-lg bg-white border border-borderline p-2.5"><div class="text-paragraph">Restaurant Net Payout</div><div class="font-bold text-emerald-600 text-sm">~$${restNet.toFixed(2)}</div></div>
+      `;
+      if (warn) warn.classList.add('hidden');
+    }
   }
 
-  ['platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis', 'platform_keep_tips'].forEach((name) => {
+  sf.querySelectorAll('input[name="stripe_settlement_mode"]').forEach((r) => r.addEventListener('change', syncSettlementModeUI));
+  ['platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis', 'platform_keep_tips', 'stripe_payout_schedule'].forEach((name) => {
     sf[name]?.addEventListener('input', updateSplitSimulator);
     sf[name]?.addEventListener('change', updateSplitSimulator);
+  });
+
+  window.applyPayoutPreset = (preset) => {
+    const now = new Date();
+    const y = now.getFullYear(), m = now.getMonth();
+    const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    let from = '', to = '';
+    if (preset === 'this_month') {
+      from = fmtDate(new Date(y, m, 1));
+      to = fmtDate(new Date(y, m + 1, 0));
+    } else if (preset === 'last_month') {
+      from = fmtDate(new Date(y, m - 1, 1));
+      to = fmtDate(new Date(y, m, 0));
+    } else if (preset === 'this_quarter') {
+      const qStart = Math.floor(m / 3) * 3;
+      from = fmtDate(new Date(y, qStart, 1));
+      to = fmtDate(new Date(y, qStart + 3, 0));
+    } else if (preset === 'last_quarter') {
+      const qStart = Math.floor(m / 3) * 3 - 3;
+      from = fmtDate(new Date(y, qStart, 1));
+      to = fmtDate(new Date(y, qStart + 3, 0));
+    }
+    const fEl = document.getElementById('payoutFrom');
+    const tEl = document.getElementById('payoutTo');
+    if (fEl) fEl.value = from;
+    if (tEl) tEl.value = to;
+    loadPayoutLedger();
+  };
+
+  window.loadPayoutLedger = async () => {
+    const grid = document.getElementById('payoutSummaryGrid');
+    const hist = document.getElementById('payoutHistoryList');
+    if (!grid) return;
+    const from = document.getElementById('payoutFrom')?.value || '';
+    const to = document.getElementById('payoutTo')?.value || '';
+    const qs = new URLSearchParams();
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+    try {
+      const d = await (await fetch('/api/admin/payouts/summary?' + qs.toString())).json();
+      const u = d.unsettled || {};
+      grid.innerHTML = `
+        <div class="rounded-xl bg-canvas border border-borderline p-3"><div class="text-paragraph">Unpaid Orders</div><div class="font-bold text-heading text-base mt-0.5">${u.orders_count || 0}</div></div>
+        <div class="rounded-xl bg-canvas border border-borderline p-3"><div class="text-paragraph">Gross Card Sales</div><div class="font-bold text-heading text-base mt-0.5">$${Number(u.gross_sales || 0).toFixed(2)}</div></div>
+        <div class="rounded-xl bg-canvas border border-borderline p-3"><div class="text-paragraph">Platform Commission</div><div class="font-bold fk-text-primary text-base mt-0.5">$${Number(u.platform_commission || 0).toFixed(2)}</div></div>
+        <div class="rounded-xl bg-canvas border border-borderline p-3"><div class="text-paragraph">Est. Stripe Fees (You Pay)</div><div class="font-bold text-heading text-base mt-0.5">-$${Number(u.stripe_fee_estimate || 0).toFixed(2)} <span class="text-[11px] font-semibold text-paragraph">(Net: $${Number(u.platform_net_profit || 0).toFixed(2)})</span></div></div>
+        <div class="rounded-xl border-2 border-emerald-300 bg-emerald-50 p-3"><div class="text-emerald-800 font-semibold">Owed to Restaurant</div><div class="font-extrabold text-emerald-700 text-lg mt-0.5">$${Number(u.restaurant_payout_due || 0).toFixed(2)}</div></div>
+      `;
+      const settlements = d.settlements || [];
+      if (hist) {
+        hist.innerHTML = settlements.length
+          ? settlements.map((s) => `
+              <div class="rounded-xl bg-canvas border border-borderline p-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-heading">${s.period_label} <span class="font-normal text-paragraph">(${s.orders_count} orders)</span></div>
+                  <div class="text-[11px] text-paragraph">Gross: $${Number(s.gross_sales).toFixed(2)} · Commission: $${Number(s.platform_commission).toFixed(2)} · Est. Stripe Fee: $${Number(s.stripe_fee_estimate).toFixed(2)}${s.reference_note ? ` · Ref: ${s.reference_note}` : ''}</div>
+                </div>
+                <div class="text-right">
+                  <div class="font-extrabold text-emerald-600 text-sm">Paid $${Number(s.restaurant_payout_amount).toFixed(2)}</div>
+                  <div class="text-[10px] text-paragraph">${new Date(s.created_at).toLocaleDateString()}</div>
+                </div>
+              </div>`).join('')
+          : '<p class="text-xs text-paragraph">No payouts recorded yet.</p>';
+      }
+    } catch {}
+  };
+
+  document.getElementById('settlePayoutBtn')?.addEventListener('click', async () => {
+    const msg = document.getElementById('payoutActionMsg');
+    if (!confirm('Mark all unpaid Platform-Collect card orders in the selected date range as settled/paid to the restaurant?')) return;
+    try {
+      const res = await fetch('/api/admin/payouts/settle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: document.getElementById('payoutFrom')?.value || '',
+          to: document.getElementById('payoutTo')?.value || '',
+          period_label: document.getElementById('payoutLabelInput')?.value || '',
+          reference_note: document.getElementById('payoutRefInput')?.value || '',
+        }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Could not settle payout');
+      if (msg) {
+        msg.className = 'text-xs font-semibold text-emerald-600 w-full';
+        msg.textContent = `✓ Recorded payout of $${Number(d.settlement?.restaurant_payout_amount || 0).toFixed(2)} (${d.settlement?.orders_count || 0} orders).`;
+      }
+      if (document.getElementById('payoutLabelInput')) document.getElementById('payoutLabelInput').value = '';
+      if (document.getElementById('payoutRefInput')) document.getElementById('payoutRefInput').value = '';
+      loadPayoutLedger();
+    } catch (err) {
+      if (msg) {
+        msg.className = 'text-xs font-semibold text-rose-600 w-full';
+        msg.textContent = '✗ ' + err.message;
+      }
+    }
   });
 
   async function loadStripeConnectStatus() {
@@ -1426,7 +1658,7 @@
   });
 
   switchSettingsTab(window.location.hash.slice(1) || 'branding');
-  loadSiteSettings().then(() => { updateSplitSimulator(); loadStripeConnectStatus(); syncSmtpHint(); });
+  loadSiteSettings().then(() => { syncSettlementModeUI(); loadStripeConnectStatus(); loadPayoutLedger(); syncSmtpHint(); });
   loadOtherSettings();
   loadBlockedPhones();
   loadNotificationLogs();
