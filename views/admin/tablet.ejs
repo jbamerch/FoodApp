@@ -675,6 +675,8 @@
   }
 
   branchSel?.addEventListener('change', () => { loadState(); connectSse(); sendHeartbeat(); });
+  window.addEventListener('pagehide', () => { try { if (es) es.close(); } catch {} });
+  window.addEventListener('beforeunload', () => { try { if (es) es.close(); } catch {} });
 
   // Dual resilience: Instant SSE + 10s HTTP fallback poll + 30s heartbeat
   loadState();

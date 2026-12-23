@@ -67,5 +67,7 @@
   const es = new EventSource('/api/admin/events');
   es.addEventListener('order.created', loadOrders);
   es.addEventListener('order.updated', loadOrders);
+  window.addEventListener('pagehide', () => { try { es.close(); } catch {} });
+  window.addEventListener('beforeunload', () => { try { es.close(); } catch {} });
 </script>
 <%- include('../partials/footer') %>

@@ -277,9 +277,20 @@
     } catch {}
   }
 
+  function closeGlobalSse() {
+    if (es) {
+      try { es.close(); } catch {}
+      es = null;
+    }
+  }
+
+  // Pages that already open their own EventSource don't need a duplicate SSE socket
+  const pageHasOwnSse = ['tablet', 'orders', 'kds', 'oss'].includes(cfg.activeNav);
+
   function connectGlobalSse() {
+    if (pageHasOwnSse || document.hidden) return;
     try {
-      if (es) es.close();
+      closeGlobalSse();
       es = new EventSource('/api/admin/events');
       es.addEventListener('order.created', () => {
         snoozeUntil = 0;
@@ -290,6 +301,19 @@
       });
     } catch {}
   }
+
+  // Release SSE socket immediately when tab is backgrounded or navigated away
+  // Prevents exhausting HTTP/1.1's 6-connection-per-origin browser limit!
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      closeGlobalSse();
+    } else {
+      pollPending();
+      connectGlobalSse();
+    }
+  });
+  window.addEventListener('pagehide', closeGlobalSse);
+  window.addEventListener('beforeunload', closeGlobalSse);
 
   pollPending();
   connectGlobalSse();

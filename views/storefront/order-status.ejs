@@ -257,6 +257,8 @@
     };
   }
   connectOrderSse();
+  window.addEventListener('pagehide', () => { try { if (orderEs) orderEs.close(); } catch {} });
+  window.addEventListener('beforeunload', () => { try { if (orderEs) orderEs.close(); } catch {} });
 
   // Refresh status & countdown every 15s (also catches kitchen communication error automatically)
   setInterval(() => {
