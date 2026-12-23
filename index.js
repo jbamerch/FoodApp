@@ -35,7 +35,29 @@ app.set('views', path.join(__dirname, 'views'));
 app.set('trust proxy', 1);
 
 app.use(helmet({ contentSecurityPolicy: false }));
-app.use(cors({ origin: true, credentials: true }));
+
+// Smart CORS: allow same-origin (no Origin header), configured APP_URL / CORS_ORIGINS,
+// and LAN/localhost origins during development; block unrelated third-party sites.
+const allowedOrigins = new Set();
+[process.env.APP_URL, ...(process.env.CORS_ORIGINS || '').split(',')].forEach((raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return;
+  try { allowedOrigins.add(new URL(s).origin); } catch {}
+});
+const isLocalOrLanOrigin = (origin) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+)(:\d+)?$/i.test(origin);
+
+app.use(cors({
+  origin(origin, cb) {
+    if (!origin) return cb(null, true);
+    if (allowedOrigins.has(origin)) return cb(null, true);
+    if (process.env.NODE_ENV !== 'production' && (isLocalOrLanOrigin(origin) || allowedOrigins.size === 0)) {
+      return cb(null, true);
+    }
+    return cb(null, false);
+  },
+  credentials: true,
+}));
 app.use(cookieParser());
 
 // Stripe webhook MUST receive raw body before express.json()

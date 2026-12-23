@@ -575,13 +575,19 @@ router.post('/orders/:orderNumber/confirm-stripe', async (req, res, next) => {
     if (!stripe) return res.status(503).json({ error: 'Stripe is not configured' });
     if (!sessionId) return res.status(400).json({ error: 'session_id is required' });
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const [[order]] = await db.query('SELECT * FROM orders WHERE order_number = ? LIMIT 1', [orderNumber]);
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+
+    const retrieveOpts = order.stripe_connect_account_id
+      ? { stripeAccount: order.stripe_connect_account_id }
+      : undefined;
+    const session = retrieveOpts
+      ? await stripe.checkout.sessions.retrieve(sessionId, retrieveOpts)
+      : await stripe.checkout.sessions.retrieve(sessionId);
+
     if (session.payment_status !== 'paid' || session.metadata?.order_number !== orderNumber) {
       return res.status(400).json({ error: 'Payment not completed or session mismatch' });
     }
-
-    const [[order]] = await db.query('SELECT * FROM orders WHERE order_number = ? LIMIT 1', [orderNumber]);
-    if (!order) return res.status(404).json({ error: 'Order not found' });
 
     if (order.payment_status === 'unpaid') {
       await db.query("UPDATE orders SET payment_status = 'paid' WHERE id = ? AND payment_status = 'unpaid'", [order.id]);

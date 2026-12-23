@@ -21,6 +21,15 @@ const otpSendLimiter = rateLimit({
   message: { error: 'Too many OTP requests. Please wait before trying again.' },
 });
 
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many failed login attempts. Please wait 15 minutes and try again.' },
+});
+
 function setAuthCookie(res, token) {
   res.cookie('foodapp_token', token, {
     httpOnly: true,
@@ -162,7 +171,7 @@ router.post('/register', async (req, res, next) => {
   }
 });
 
-router.post('/login', async (req, res, next) => {
+router.post('/login', loginLimiter, async (req, res, next) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
