@@ -128,6 +128,7 @@
   let snoozeUntil = 0;
   let wifiSnoozeUntil = 0;
   let isConnLost = false;
+  let wifiGraceTimer = null;
   let lastOkAt = null;
   let es = null;
   let currentPendingCount = 0;
@@ -136,6 +137,7 @@
   let branchState = {};
   const WIFI_ALARM_ENABLED = <%- JSON.stringify(site?.wifi_drop_alarm_enabled !== '0') %>;
   const WIFI_SILENCE_MS = <%- JSON.stringify(Math.max(5, parseInt(site?.wifi_drop_silence_seconds || '60', 10) || 60) * 1000) %>;
+  const WIFI_GRACE_MS = <%- JSON.stringify(Math.max(0, parseInt(site?.wifi_drop_grace_seconds || '0', 10) || 0) * 1000) %>;
 
   const branchSel = document.getElementById('tabletBranchSelect');
   const getBranchId = () => branchSel ? Number(branchSel.value || 0) : 0;
@@ -190,19 +192,38 @@
     }
   }
 
+  function activateConnectionLostAlarm() {
+    isConnLost = true;
+    document.getElementById('connLostBanner').classList.remove('hidden');
+    document.getElementById('connLastOk').textContent = lastOkAt ? `Last OK: ${lastOkAt.toLocaleTimeString()}` : '';
+    if (WIFI_ALARM_ENABLED && !wifiAlarmInterval) {
+      if (Date.now() >= wifiSnoozeUntil) playWifiBeep();
+      wifiAlarmInterval = setInterval(() => {
+        if (isConnLost && Date.now() >= wifiSnoozeUntil) playWifiBeep();
+      }, 4000);
+    }
+  }
+
   function setConnectionLost(lost) {
-    isConnLost = Boolean(lost);
-    document.getElementById('connLostBanner').classList.toggle('hidden', !isConnLost);
-    if (isConnLost) {
-      document.getElementById('connLastOk').textContent = lastOkAt ? `Last OK: ${lastOkAt.toLocaleTimeString()}` : '';
-      if (WIFI_ALARM_ENABLED && !wifiAlarmInterval) {
-        if (Date.now() >= wifiSnoozeUntil) playWifiBeep();
-        wifiAlarmInterval = setInterval(() => {
-          if (isConnLost && Date.now() >= wifiSnoozeUntil) playWifiBeep();
-        }, 4000);
+    if (lost) {
+      if (isConnLost || wifiGraceTimer) return;
+      if (WIFI_GRACE_MS > 0) {
+        // Wait grace period before sounding offline alarm (prevents false alarms on patchy Wi-Fi)
+        wifiGraceTimer = setTimeout(() => {
+          wifiGraceTimer = null;
+          activateConnectionLostAlarm();
+        }, WIFI_GRACE_MS);
+      } else {
+        activateConnectionLostAlarm();
       }
     } else {
+      if (wifiGraceTimer) {
+        clearTimeout(wifiGraceTimer);
+        wifiGraceTimer = null;
+      }
+      isConnLost = false;
       wifiSnoozeUntil = 0;
+      document.getElementById('connLostBanner').classList.add('hidden');
       if (wifiAlarmInterval) {
         clearInterval(wifiAlarmInterval);
         wifiAlarmInterval = null;

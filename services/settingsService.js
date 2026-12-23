@@ -226,6 +226,7 @@ const DEFAULTS = {
   wifi_drop_alarm_enabled: '1',
   wifi_drop_allow_silence: '1',
   wifi_drop_silence_seconds: '60',
+  wifi_drop_grace_seconds: '0',
   tablet_show_busy_mode: '1',
   tablet_show_pause_controls: '1',
   tablet_show_test_beep: '1',
@@ -356,6 +357,10 @@ async function saveSiteSettings(input = {}) {
     if (k === 'wifi_drop_silence_seconds') {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 5 ? String(Math.min(3600, n)) : '60';
+    }
+    if (k === 'wifi_drop_grace_seconds') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 0 ? String(Math.min(600, n)) : '0';
     }
     if (k === 'tip_presets') {
       const nums = [...new Set(val.split(',').map((s) => Number(s.trim())).filter((n) => Number.isFinite(n) && n > 0 && n <= 100))];

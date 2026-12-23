@@ -448,6 +448,10 @@
                 Silence duration (seconds):
                 <input name="wifi_drop_silence_seconds" type="number" min="5" max="3600" value="60" class="fk-input w-24 py-1.5" />
               </label>
+              <label class="flex items-center gap-2 text-xs text-paragraph">
+                Wait before offline alarm (seconds, 0 = default):
+                <input name="wifi_drop_grace_seconds" type="number" min="0" max="600" value="0" class="fk-input w-24 py-1.5" />
+              </label>
             </div>
           </div>
         </div>
@@ -809,7 +813,7 @@
     'commitment_box2_icon', 'commitment_box2_title', 'commitment_box2_desc',
     'commitment_box3_icon', 'commitment_box3_title', 'commitment_box3_desc',
     'commitment_box4_icon', 'commitment_box4_title', 'commitment_box4_desc',
-    'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds', 'wifi_drop_silence_seconds',
+    'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds', 'wifi_drop_silence_seconds', 'wifi_drop_grace_seconds',
     'tip_presets', 'loyalty_points_per_dollar', 'loyalty_redeem_points_unit', 'loyalty_redeem_dollar_value',
     'z_report_hour', 'unavailable_daily_reminder_hour',
     'smtp_provider', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from_name', 'smtp_from_email',
