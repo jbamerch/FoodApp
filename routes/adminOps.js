@@ -592,6 +592,22 @@ router.patch('/users/:id', requirePermission('staff.manage'), async (req, res, n
 
     const sets = [];
     const params = [];
+    if (req.body.name !== undefined && String(req.body.name).trim()) {
+      sets.push('name = ?');
+      params.push(String(req.body.name).trim());
+    }
+    if (req.body.email !== undefined && String(req.body.email).trim()) {
+      const nextEmail = String(req.body.email).trim().toLowerCase();
+      if (isGodAdminEmail(nextEmail)) {
+        return res.status(403).json({ error: 'This email is reserved for the System Owner' });
+      }
+      sets.push('email = ?');
+      params.push(nextEmail);
+    }
+    if (req.body.phone !== undefined) {
+      sets.push('phone = ?');
+      params.push(String(req.body.phone || '').trim() || null);
+    }
     if (req.body.role_id !== undefined && Number(req.body.role_id) > 0) {
       sets.push('role_id = ?');
       params.push(Number(req.body.role_id));
@@ -604,7 +620,10 @@ router.patch('/users/:id', requirePermission('staff.manage'), async (req, res, n
       sets.push('is_active = ?');
       params.push(req.body.is_active ? 1 : 0);
     }
-    if (req.body.password && String(req.body.password).length >= 8) {
+    if (req.body.password !== undefined && String(req.body.password).length > 0) {
+      if (String(req.body.password).length < 8) {
+        return res.status(400).json({ error: 'New password must be at least 8 characters' });
+      }
       const hash = await bcrypt.hash(String(req.body.password), 12);
       sets.push('password_hash = ?');
       params.push(hash);
@@ -615,6 +634,7 @@ router.patch('/users/:id', requirePermission('staff.manage'), async (req, res, n
     await db.query(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`, params);
     res.json({ ok: true });
   } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'That email is already used by another account' });
     next(err);
   }
 });
