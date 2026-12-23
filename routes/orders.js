@@ -589,7 +589,7 @@ router.get('/orders/:orderNumber', async (req, res, next) => {
     const [[order]] = await db.query(
       `SELECT o.id, o.order_number, o.token, o.branch_id, o.order_type, o.status, o.payment_status,
               o.payment_method, o.customer_name, o.scheduled_pickup_at,
-              o.prep_minutes, o.estimated_ready_at, o.reject_reason,
+              o.prep_minutes, o.estimated_ready_at,
               o.subtotal, o.discount_total, o.loyalty_discount, o.loyalty_points_earned,
               o.tax_total, o.tip_amount, o.total, o.notes, o.created_at,
               b.name AS branch_name, b.address AS branch_address, b.city AS branch_city, b.phone AS branch_phone,

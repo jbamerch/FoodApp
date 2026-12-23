@@ -180,14 +180,17 @@
   }
 
   async function loadOrder() {
-    const res = await fetch(`/api/orders/${encodeURIComponent(ORDER_NO)}`);
-    const box = document.getElementById('orderBox');
-    if (!res.ok) {
-      box.innerHTML = '<h1 class="text-xl font-bold text-rose-500">Order not found</h1><a href="/menu" class="underline text-sm" style="color: var(--sf-color-primary);">Back to Menu</a>';
-      return;
-    }
-    const { order } = await res.json();
-    renderOrder(order);
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(ORDER_NO)}`);
+      const box = document.getElementById('orderBox');
+      if (res.status === 404) {
+        box.innerHTML = '<h1 class="text-xl font-bold text-rose-500">Order not found</h1><a href="/menu" class="underline text-sm" style="color: var(--sf-color-primary);">Back to Menu</a>';
+        return;
+      }
+      if (!res.ok) return;
+      const { order } = await res.json();
+      if (order) renderOrder(order);
+    } catch {}
   }
 
   (async () => {
