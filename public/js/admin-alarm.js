@@ -119,19 +119,19 @@
     if (ctx && ctx.state === 'running') {
       try {
         const now = ctx.currentTime;
-        // Distinct urgent alternating low-high siren for Wi-Fi / connection drop
-        const tones = [[520, 0], [390, 0.22], [520, 0.44]];
+        // Distinct loud alternating high-low siren for Wi-Fi / connection drop (audible on small tablet speakers)
+        const tones = [[960, 0], [720, 0.2], [960, 0.4], [720, 0.6]];
         tones.forEach(([freq, delay]) => {
           const osc = ctx.createOscillator();
           const gain = ctx.createGain();
-          osc.type = 'sawtooth';
+          osc.type = 'square';
           osc.frequency.setValueAtTime(freq, now + delay);
-          gain.gain.setValueAtTime(0.28, now + delay);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.19);
+          gain.gain.setValueAtTime(0.32, now + delay);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + delay + 0.18);
           osc.connect(gain);
           gain.connect(ctx.destination);
           osc.start(now + delay);
-          osc.stop(now + delay + 0.2);
+          osc.stop(now + delay + 0.19);
         });
         return;
       } catch {}

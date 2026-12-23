@@ -398,9 +398,12 @@
   }
 
   async function loadState() {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
     try {
       const bid = getBranchId();
-      const res = await fetch(`/api/admin/tablet/state${bid ? '?branch_id=' + bid : ''}`);
+      const res = await fetch(`/api/admin/tablet/state${bid ? '?branch_id=' + bid : ''}`, { signal: controller.signal, cache: 'no-store' });
+      clearTimeout(timer);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       lastOkAt = new Date();
@@ -409,6 +412,7 @@
       document.getElementById('tabletStatusPill').className = 'px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 font-bold';
       renderState(data);
     } catch {
+      clearTimeout(timer);
       document.getElementById('tabletStatusPill').textContent = '● OFFLINE';
       document.getElementById('tabletStatusPill').className = 'px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 font-bold';
       setConnectionLost(true);
