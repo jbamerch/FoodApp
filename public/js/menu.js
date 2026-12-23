@@ -334,33 +334,42 @@
       const inBagQty = bagCounts.get(Number(i.id)) || 0;
       const isFav = state.favorites.has(Number(i.id));
       return `
-        <div ${soldOut ? '' : `data-open-item="${i.id}" role="button" tabindex="0"`} class="sf-card ${soldOut ? 'opacity-55 cursor-not-allowed' : 'sf-card-interactive cursor-pointer'} p-3.5 sm:p-4 flex items-center justify-between gap-3.5">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-start justify-between gap-2 mb-1">
-              <div class="font-bold text-[15px] leading-snug" style="color: var(--sf-text-heading);">${i.name}</div>
-              <button type="button" data-fav-item="${i.id}" aria-label="${isFav ? 'Remove from favorites' : 'Save to favorites'}" title="${isFav ? 'Saved in Favorites' : 'Save to Favorites'}"
-                class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-base leading-none transition hover:scale-110 cursor-pointer"
-                style="color: ${isFav ? '#e11d48' : 'var(--sf-text-muted)'};">
-                ${isFav ? '♥' : '♡'}
-              </button>
+        <div ${soldOut ? '' : `data-open-item="${i.id}" role="button" tabindex="0"`} class="sf-card ${soldOut ? 'opacity-55 cursor-not-allowed' : 'sf-card-interactive cursor-pointer'} p-3.5 sm:p-4 flex items-stretch justify-between gap-3.5">
+          <div class="min-w-0 flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-1">
+                <div class="font-bold text-[15px] leading-snug" style="color: var(--sf-text-heading);">${i.name}</div>
+                <button type="button" data-fav-item="${i.id}" aria-label="${isFav ? 'Remove from favorites' : 'Save to favorites'}" title="${isFav ? 'Saved in Favorites' : 'Save to Favorites'}"
+                  class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-base leading-none transition hover:scale-110 cursor-pointer"
+                  style="color: ${isFav ? '#e11d48' : 'var(--sf-text-muted)'};">
+                  ${isFav ? '♥' : '♡'}
+                </button>
+              </div>
+              ${i.description ? `<p class="sf-dish-desc text-xs sm:text-[13px] leading-relaxed mb-2.5" style="color: var(--sf-text-body);">${i.description}</p>` : ''}
             </div>
-            ${i.description ? `<p class="sf-dish-desc text-xs sm:text-[13px] leading-relaxed mb-2.5" style="color: var(--sf-text-body);">${i.description}</p>` : ''}
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-bold text-sm" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
-              <span data-in-bag-badge="${i.id}" class="${inBagQty > 0 ? '' : 'hidden'} text-[10.5px] font-extrabold px-2 py-0.5 rounded-full" style="background: var(--sf-color-primary); color: var(--sf-btn-primary-text);">${inBagQty > 0 ? `${inBagQty} in bag` : ''}</span>
               ${soldOut ? '<span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700">Sold Out</span>' : ''}
               ${!soldOut && isVeg ? `<span class="sf-badge-veg text-[10.5px] font-bold px-2 py-0.5 rounded-md">${i.dietary_type === 'vegan' ? 'Vegan' : 'Veg'}</span>` : ''}
               ${!soldOut && i.is_featured ? '<span class="sf-badge-pop text-[10.5px] font-bold px-2 py-0.5 rounded-md">Popular</span>' : ''}
             </div>
           </div>
-          ${hasPhoto ? `
-            <div class="relative w-[86px] h-[86px] shrink-0 rounded-xl overflow-hidden" style="background: var(--sf-bg-page);">
-              <img src="${i.image_url}" alt="${i.name}" loading="lazy" class="w-full h-full object-cover ${soldOut ? 'grayscale' : ''}" />
-              ${soldOut ? '' : `<button type="button" data-quick-add="${i.id}" aria-label="Add ${i.name}" class="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-white text-stone-900 font-bold text-base shadow-md flex items-center justify-center hover:scale-105 transition">+</button>`}
+          ${soldOut ? (hasPhoto ? `
+            <div class="relative w-[86px] h-[86px] shrink-0 rounded-xl overflow-hidden self-center" style="background: var(--sf-bg-page);">
+              <img src="${i.image_url}" alt="${i.name}" loading="lazy" class="w-full h-full object-cover grayscale" />
+            </div>` : '') : `
+            <div class="flex flex-col items-end justify-between shrink-0 gap-2">
+              ${hasPhoto ? `
+                <div class="relative w-[86px] h-[86px] shrink-0 rounded-xl overflow-hidden" style="background: var(--sf-bg-page);">
+                  <img src="${i.image_url}" alt="${i.name}" loading="lazy" class="w-full h-full object-cover" />
+                  <button type="button" data-quick-add="${i.id}" aria-label="Add ${i.name}" class="absolute bottom-1.5 right-1.5 w-7 h-7 rounded-full bg-white text-stone-900 font-bold text-base shadow-md flex items-center justify-center hover:scale-105 transition">+</button>
+                </div>
+              ` : `
+                <button type="button" data-quick-add="${i.id}" class="sf-text-add-btn shrink-0 px-3.5 py-2 text-xs font-bold">+ Add</button>
+              `}
+              <span data-in-bag-badge="${i.id}" class="${inBagQty > 0 ? '' : 'hidden'} text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full shadow-sm whitespace-nowrap" style="background: var(--sf-color-primary); color: var(--sf-btn-primary-text);">${inBagQty > 0 ? `${inBagQty} in bag` : ''}</span>
             </div>
-          ` : (soldOut ? '' : `
-            <button type="button" data-quick-add="${i.id}" class="sf-text-add-btn shrink-0 px-3.5 py-2 text-xs font-bold">+ Add</button>
-          `)}
+          `}
         </div>`;
     }).join('');
 
