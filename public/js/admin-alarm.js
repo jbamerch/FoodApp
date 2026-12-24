@@ -172,42 +172,9 @@
     return ctx.state === 'running';
   }
 
-  function playBeep() {
-    const ctx = getAudioCtx();
-    if (ctx && ctx.state === 'running') {
-      playOrderTones(ctx);
-      return;
-    }
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().then(() => {
-        if (ctx.state === 'running') playOrderTones(ctx);
-        else playHtmlAudio(getOrderFallbackAudio());
-      }).catch(() => playHtmlAudio(getOrderFallbackAudio()));
-      return;
-    }
-    playHtmlAudio(getOrderFallbackAudio());
-  }
-
-  function playWifiDropBeep() {
-    const ctx = getAudioCtx();
-    if (ctx && ctx.state === 'running') {
-      playErrorBuzzerTones(ctx);
-      return;
-    }
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().then(() => {
-        if (ctx.state === 'running') playErrorBuzzerTones(ctx);
-        else playHtmlAudio(getErrorFallbackAudio());
-      }).catch(() => playHtmlAudio(getErrorFallbackAudio()));
-      return;
-    }
-    playHtmlAudio(getErrorFallbackAudio());
-  }
-
   function playDoorbellTones(ctx) {
     try {
       const now = ctx.currentTime;
-      // Classic double "Ding-Dong... Ding-Dong" tubular doorbell (E5 -> C5)
       const ringOnce = (start) => {
         const notes = [
           { freq: 659.25, overtone: 1318.5, delay: 0, dur: 0.55 },
@@ -240,21 +207,64 @@
     } catch {}
   }
 
-  function playDoorbell() {
+  // Sequential sound queue so Order Chime, Doorbell, and Wi-Fi Buzzer NEVER overlap
+  const SOUND_DURATIONS = { order: 900, wifi: 950, doorbell: 2550 };
+  const SOUND_PRIORITY = { order: 1, doorbell: 2, wifi: 3 };
+  const soundQueue = [];
+  let soundBusyUntil = 0;
+  let soundFlushTimer = null;
+
+  function playSoundNow(kind) {
     const ctx = getAudioCtx();
+    const runSynth = () => {
+      if (kind === 'order') playOrderTones(ctx);
+      else if (kind === 'doorbell') playDoorbellTones(ctx);
+      else if (kind === 'wifi') playErrorBuzzerTones(ctx);
+    };
+    const runFallback = () => {
+      if (kind === 'order') playHtmlAudio(getOrderFallbackAudio());
+      else if (kind === 'doorbell') playHtmlAudio(getDoorbellFallbackAudio());
+      else if (kind === 'wifi') playHtmlAudio(getErrorFallbackAudio());
+    };
     if (ctx && ctx.state === 'running') {
-      playDoorbellTones(ctx);
+      runSynth();
       return;
     }
     if (ctx && ctx.state === 'suspended') {
       ctx.resume().then(() => {
-        if (ctx.state === 'running') playDoorbellTones(ctx);
-        else playHtmlAudio(getDoorbellFallbackAudio());
-      }).catch(() => playHtmlAudio(getDoorbellFallbackAudio()));
+        if (ctx.state === 'running') runSynth();
+        else runFallback();
+      }).catch(runFallback);
       return;
     }
-    playHtmlAudio(getDoorbellFallbackAudio());
+    runFallback();
   }
+
+  function flushSoundQueue() {
+    if (soundFlushTimer) { clearTimeout(soundFlushTimer); soundFlushTimer = null; }
+    if (!soundQueue.length) return;
+    const now = Date.now();
+    if (now < soundBusyUntil) {
+      soundFlushTimer = setTimeout(flushSoundQueue, soundBusyUntil - now + 80);
+      return;
+    }
+    soundQueue.sort((a, b) => (SOUND_PRIORITY[a] || 9) - (SOUND_PRIORITY[b] || 9));
+    const nextKind = soundQueue.shift();
+    soundBusyUntil = now + (SOUND_DURATIONS[nextKind] || 900);
+    playSoundNow(nextKind);
+    if (soundQueue.length) {
+      soundFlushTimer = setTimeout(flushSoundQueue, (SOUND_DURATIONS[nextKind] || 900) + 120);
+    }
+  }
+
+  function enqueueSound(kind) {
+    if (!soundQueue.includes(kind)) soundQueue.push(kind);
+    flushSoundQueue();
+  }
+
+  function playBeep() { enqueueSound('order'); }
+  function playWifiDropBeep() { enqueueSound('wifi'); }
+  function playDoorbell() { enqueueSound('doorbell'); }
 
   function showArrivalToast(data) {
     let el = document.getElementById('globalArrivalToast');
