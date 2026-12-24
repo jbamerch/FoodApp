@@ -772,7 +772,13 @@
     es.addEventListener('order.updated', loadState);
     es.addEventListener('order.arrived', () => {
       loadState();
-      try { playBeep(); } catch {}
+      try {
+        if (window.FoodAppAdminAlarm && window.FoodAppAdminAlarm.playDoorbell) {
+          window.FoodAppAdminAlarm.playDoorbell();
+        } else {
+          playBeep();
+        }
+      } catch {}
     });
     es.addEventListener('branch.updated', loadState);
   }

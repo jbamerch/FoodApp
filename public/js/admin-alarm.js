@@ -17,6 +17,7 @@
   let es = null;
   let orderFallbackAudio = null;
   let errorFallbackAudio = null;
+  let doorbellFallbackAudio = null;
 
   // Helper: build an in-memory PCM WAV data URI (works offline with zero network requests)
   function buildWavAudio(durationSec, sampleFn) {
@@ -80,6 +81,23 @@
       });
     }
     return errorFallbackAudio;
+  }
+
+  function getDoorbellFallbackAudio() {
+    if (!doorbellFallbackAudio) {
+      // Classic tubular doorbell "Ding-Dong" (E5 659.25Hz -> C5 523.25Hz with warm bell decay)
+      doorbellFallbackAudio = buildWavAudio(1.15, (i, n, sr) => {
+        const t = i / sr;
+        if (t < 0.5) {
+          const env = Math.exp(-t * 5.2);
+          return env * (0.72 * Math.sin(2 * Math.PI * 659.25 * t) + 0.28 * Math.sin(2 * Math.PI * 1318.5 * t));
+        }
+        const t2 = t - 0.5;
+        const env = Math.exp(-t2 * 4.0);
+        return env * (0.72 * Math.sin(2 * Math.PI * 523.25 * t2) + 0.28 * Math.sin(2 * Math.PI * 1046.5 * t2));
+      });
+    }
+    return doorbellFallbackAudio;
   }
 
   function getAudioCtx() {
@@ -186,6 +204,81 @@
     playHtmlAudio(getErrorFallbackAudio());
   }
 
+  function playDoorbellTones(ctx) {
+    try {
+      const now = ctx.currentTime;
+      // Classic double "Ding-Dong... Ding-Dong" tubular doorbell (E5 -> C5)
+      const ringOnce = (start) => {
+        const notes = [
+          { freq: 659.25, overtone: 1318.5, delay: 0, dur: 0.55 },
+          { freq: 523.25, overtone: 1046.5, delay: 0.42, dur: 0.78 },
+        ];
+        notes.forEach(({ freq, overtone, delay, dur }) => {
+          const t0 = start + delay;
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const g1 = ctx.createGain();
+          const g2 = ctx.createGain();
+          osc1.type = 'sine';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq, t0);
+          osc2.frequency.setValueAtTime(overtone, t0);
+          g1.gain.setValueAtTime(0.001, t0);
+          g1.gain.exponentialRampToValueAtTime(0.45, t0 + 0.015);
+          g1.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+          g2.gain.setValueAtTime(0.001, t0);
+          g2.gain.exponentialRampToValueAtTime(0.14, t0 + 0.01);
+          g2.gain.exponentialRampToValueAtTime(0.001, t0 + dur * 0.65);
+          osc1.connect(g1); g1.connect(ctx.destination);
+          osc2.connect(g2); g2.connect(ctx.destination);
+          osc1.start(t0); osc1.stop(t0 + dur + 0.02);
+          osc2.start(t0); osc2.stop(t0 + dur + 0.02);
+        });
+      };
+      ringOnce(now);
+      ringOnce(now + 1.25);
+    } catch {}
+  }
+
+  function playDoorbell() {
+    const ctx = getAudioCtx();
+    if (ctx && ctx.state === 'running') {
+      playDoorbellTones(ctx);
+      return;
+    }
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        if (ctx.state === 'running') playDoorbellTones(ctx);
+        else playHtmlAudio(getDoorbellFallbackAudio());
+      }).catch(() => playHtmlAudio(getDoorbellFallbackAudio()));
+      return;
+    }
+    playHtmlAudio(getDoorbellFallbackAudio());
+  }
+
+  function showArrivalToast(data) {
+    let el = document.getElementById('globalArrivalToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'globalArrivalToast';
+      el.className = 'fixed top-20 right-4 z-[65] max-w-sm rounded-2xl bg-cyan-500 text-slate-950 shadow-2xl border-2 border-cyan-200 p-4 space-y-2';
+      document.body.appendChild(el);
+    }
+    const name = String(data?.customer_name || 'Customer').replace(/</g, '&lt;');
+    const token = data?.token ? `#${String(data.token).replace(/</g, '&lt;')}` : '';
+    const note = data?.arrival_note ? String(data.arrival_note).replace(/</g, '&lt;') : 'Waiting at pickup';
+    el.innerHTML = `
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="font-extrabold text-sm">🔔 CUSTOMER HERE ${token}</div>
+          <div class="text-xs font-bold mt-0.5">${name} · ${note}</div>
+        </div>
+        <button type="button" onclick="this.closest('#globalArrivalToast').remove()" class="text-lg font-bold leading-none px-1">&times;</button>
+      </div>`;
+    clearTimeout(showArrivalToast._t);
+    showArrivalToast._t = setTimeout(() => el.remove(), 12000);
+  }
+
   // Silently unlock audio on the very first interaction anywhere on any admin screen
   ['pointerdown', 'click', 'touchstart', 'keydown'].forEach((evt) => {
     document.addEventListener(evt, () => {
@@ -200,6 +293,7 @@
     ensureAudioUnlocked,
     playBeep,
     playWifiDropBeep,
+    playDoorbell,
     isUnlocked: () => Boolean(audioCtx && audioCtx.state === 'running'),
     snooze: (ms = 15000) => { snoozeUntil = Date.now() + ms; },
   };
@@ -298,6 +392,10 @@
       });
       es.addEventListener('order.updated', () => {
         pollPending();
+      });
+      es.addEventListener('order.arrived', (ev) => {
+        playDoorbell();
+        try { showArrivalToast(JSON.parse(ev.data || '{}')); } catch { showArrivalToast({}); }
       });
     } catch {}
   }
