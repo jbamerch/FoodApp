@@ -592,6 +592,10 @@
             <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="status_show_ready" checked /> Ready for Pickup</label>
             <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-canvas border border-borderline cursor-pointer"><input type="checkbox" name="status_show_completed" checked /> Picked Up</label>
           </div>
+          <div class="border-t border-borderline pt-2.5 mt-2 flex flex-wrap gap-4 text-xs font-semibold text-heading">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="checkin_enabled" checked /> Show "I'm Here" Check-In button when Ready</label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer"><input type="checkbox" name="checkin_show_note_input" checked /> Show optional Car / Curbside note box (uncheck for 1-tap button only)</label>
+          </div>
         </div>
 
         <% if (site?.module_oss_enabled !== '0') { %>
@@ -1189,6 +1193,7 @@
     'tablet_show_busy_mode', 'tablet_show_pause_controls', 'tablet_show_test_beep', 'tablet_show_quick86',
     'oss_show_pending', 'oss_show_accepted', 'oss_show_preparing',
     'status_show_pending', 'status_show_accepted', 'status_show_preparing', 'status_show_ready', 'status_show_completed',
+    'checkin_enabled', 'checkin_show_note_input',
     'tip_enabled', 'loyalty_enabled', 'bag_reward_enabled', 'gift_cards_enabled', 'review_nudge_enabled', 'auto_busy_enabled', 'z_report_enabled', 'smtp_enabled', 'smtp_secure',
     'stripe_connect_enabled', 'platform_keep_tips',
     'module_pos_enabled', 'module_kds_enabled', 'module_oss_enabled', 'module_tables_enabled', 'module_extras_enabled', 'module_printers_enabled',

@@ -246,6 +246,8 @@ const DEFAULTS = {
   status_show_preparing: '1',
   status_show_ready: '1',
   status_show_completed: '1',
+  checkin_enabled: '1',
+  checkin_show_note_input: '1',
   // Phase 3: Tipping, Loyalty, Bag Reward Progress Bar, Gift Cards & Google Review Nudge
   tip_enabled: '1',
   tip_presets: '10,15,18,20',
