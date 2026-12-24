@@ -200,6 +200,8 @@ const DEFAULTS = {
   hero_animations_enabled: '0',
   menu_show_images: '1',
   menu_variation_style: 'radio', // 'radio' | 'dropdown'
+  allergy_warning_enabled: '1',
+  allergy_warning_text: 'Allergy Notice: Our kitchen prepares dishes containing tree nuts, peanuts, dairy, wheat/gluten, soy, sesame, and shellfish. While we take care with dietary requests, cross-contact may occur. Please list any severe food allergies in Order Notes or call us before ordering.',
   commitment_enabled: '1',
   commitment_eyebrow: 'Our Craft',
   commitment_title: 'Why Guests Love Us',

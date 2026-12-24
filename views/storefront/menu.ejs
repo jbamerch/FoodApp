@@ -63,6 +63,12 @@
       <div id="menuGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         <p class="text-sm" style="color: var(--sf-text-muted);"><%= t('common.loading') %></p>
       </div>
+      <% if (site?.allergy_warning_enabled !== '0' && site?.allergy_warning_text) { %>
+        <div class="mt-8 rounded-xl border px-4 py-3 text-xs leading-relaxed flex items-start gap-2" style="background: var(--sf-bg-card); border-color: var(--sf-border-card); color: var(--sf-text-muted);">
+          <span class="shrink-0" aria-hidden="true">⚠️</span>
+          <span><%= site.allergy_warning_text %></span>
+        </div>
+      <% } %>
     </div>
   </div>
 </main>
