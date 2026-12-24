@@ -11,6 +11,7 @@ const { getSiteSettings, saveSiteSettings } = require('../services/settingsServi
 const { sendSms } = require('../services/notificationService');
 const { queueOrderPrintJobs } = require('../services/printerService');
 
+const { logAudit } = require('../services/auditService');
 const router = express.Router();
 router.use(requireAuth);
 
@@ -62,6 +63,8 @@ router.patch('/orders/:id/status', requirePermission('orders.manage'), async (re
       await db.query('UPDATE orders SET status = ?, prep_minutes = ?, estimated_ready_at = ? WHERE id = ?', [status, prepMinutes, estimatedReadyAt, id]);
     } else if (status === 'ready') {
       await db.query('UPDATE orders SET status = ?, ready_at = COALESCE(ready_at, NOW()) WHERE id = ?', [status, id]);
+    } else if (status === 'completed') {
+      await db.query('UPDATE orders SET status = ?, completed_at = COALESCE(completed_at, NOW()) WHERE id = ?', [status, id]);
     } else {
       await db.query('UPDATE orders SET status = ? WHERE id = ?', [status, id]);
     }
@@ -208,6 +211,12 @@ router.post('/orders/:id/refund', requirePermission(['orders.payment', 'orders.m
 
     const payload = { id, order_number: order.order_number, branch_id: order.branch_id, status: order.status, payment_status: nextPayStatus };
     sse.broadcast('order.updated', payload);
+    await logAudit(req, {
+      action: 'order.refund',
+      target_type: 'order',
+      target_id: order.order_number,
+      summary: `Refunded $${refundDollars.toFixed(2)} on ${order.order_number}${reason ? ' (' + reason + ')' : ''}`,
+    });
     res.json({ ok: true, refund_id: refund.id, refunded_amount: newRefundedTotal, payment_status: nextPayStatus });
   } catch (err) {
     res.status(400).json({ error: err.message || 'Stripe refund failed' });
@@ -975,6 +984,11 @@ router.put('/site-settings', requirePermission(['settings.manage', 'settings.bra
     }
     const site = { ...(await saveSiteSettings(body)) };
     if (site.smtp_pass) site.smtp_pass = '••••••••';
+    await logAudit(req, {
+      action: 'settings.updated',
+      target_type: 'site_settings',
+      summary: `Updated site settings (${Object.keys(body).length} fields)`,
+    });
     res.json({ ok: true, site });
   } catch (err) {
     next(err);

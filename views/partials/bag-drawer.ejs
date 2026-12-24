@@ -34,6 +34,14 @@
       <div class="text-[11px] opacity-85">Share the link so everyone can add dishes under their name. One person pays at checkout.</div>
     </div>
 
+    <!-- Bag Reward Progress Bar (e.g. "Add $7.50 more for a Free Garlic Naan!") -->
+    <div id="sfBagRewardBar" class="hidden mt-3 rounded-xl border p-3 text-xs space-y-1.5" style="background: var(--sf-bg-page); border-color: var(--sf-border-card);">
+      <div id="sfBagRewardText" class="font-bold" style="color: var(--sf-text-heading);"></div>
+      <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--sf-border-card);">
+        <div id="sfBagRewardFill" class="h-full rounded-full transition-all duration-300" style="width: 0%; background: var(--sf-color-primary);"></div>
+      </div>
+    </div>
+
     <div id="sfBagItemsList" class="flex-1 overflow-y-auto py-3 space-y-3"></div>
     <div id="sfBagUpsells" class="hidden py-3 border-t space-y-2" style="border-color: var(--sf-border-card);"></div>
 
@@ -60,7 +68,28 @@
     const mobCnt = document.getElementById('sfMobBagCount');
     const mobTot = document.getElementById('sfMobBagTotal');
     const branchId = <%- JSON.stringify(activeBranch ? String(activeBranch.id) : '') %>;
+    const REWARD_CFG = {
+      enabled: <%- JSON.stringify(site?.bag_reward_enabled === '1') %>,
+      threshold: <%- JSON.stringify(Math.max(1, Number(site?.bag_reward_threshold || 35))) %>,
+      label: <%- JSON.stringify(site?.bag_reward_label || 'a Free Garlic Naan') %>,
+    };
     const fmt = (n) => '$' + Number(n || 0).toFixed(2);
+
+    function updateRewardBar(subtotal) {
+      const bar = document.getElementById('sfBagRewardBar');
+      const txt = document.getElementById('sfBagRewardText');
+      const fill = document.getElementById('sfBagRewardFill');
+      if (!bar || !REWARD_CFG.enabled) return;
+      bar.classList.remove('hidden');
+      const pct = Math.min(100, Math.round((subtotal / REWARD_CFG.threshold) * 100));
+      if (fill) fill.style.width = pct + '%';
+      const remaining = Math.max(0, REWARD_CFG.threshold - subtotal);
+      if (txt) {
+        txt.textContent = remaining <= 0
+          ? `🎉 You unlocked ${REWARD_CFG.label}!`
+          : `Add ${fmt(remaining)} more to unlock ${REWARD_CFG.label}!`;
+      }
+    }
 
     function getCart() {
       try { return JSON.parse(localStorage.getItem('foodapp_pickup_cart') || '[]'); } catch { return []; }
@@ -77,6 +106,7 @@
       const qty = cart.reduce((s, x) => s + Number(x.qty || 0), 0);
       const total = cart.reduce((s, x) => s + Number(x.lineTotal || 0), 0);
       if (subEl) subEl.textContent = fmt(total);
+      updateRewardBar(total);
       if (mobCnt) mobCnt.textContent = String(qty);
       if (mobTot) mobTot.textContent = fmt(total);
       if (mobBar) mobBar.classList.toggle('hidden', qty === 0);
@@ -306,6 +336,7 @@
       const qty = groupState.items.reduce((s, x) => s + Number(x.qty || 1), 0);
       const total = Number(groupState.subtotal || 0);
       if (subEl) subEl.textContent = fmt(total);
+      updateRewardBar(total);
       if (mobCnt) mobCnt.textContent = String(qty);
       if (mobTot) mobTot.textContent = fmt(total);
       if (mobBar) mobBar.classList.toggle('hidden', qty === 0);

@@ -611,6 +611,31 @@
             </select>
           </div>
         </div>
+        <div class="rounded-xl bg-white border border-borderline p-3.5 space-y-3">
+          <div class="text-xs font-bold text-heading">Smart Auto-Busy Mode (Automatic Rush ETA)</div>
+          <label class="flex items-start gap-2.5 text-xs text-heading cursor-pointer">
+            <input type="checkbox" name="auto_busy_enabled" class="mt-0.5 shrink-0" />
+            <span>Automatically increase pickup ETA during kitchen rushes and reset to normal once caught up.</span>
+          </label>
+          <div class="grid gap-2.5 sm:grid-cols-4 text-xs">
+            <div>
+              <label class="block text-[11px] font-semibold text-paragraph mb-1">Tier 1 Active Orders</label>
+              <input name="auto_busy_threshold_1" type="number" min="1" max="100" value="5" class="fk-input py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-paragraph mb-1">Tier 1 Extra (min)</label>
+              <input name="auto_busy_extra_1" type="number" min="0" max="120" value="10" class="fk-input py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-paragraph mb-1">Tier 2 Active Orders</label>
+              <input name="auto_busy_threshold_2" type="number" min="2" max="100" value="10" class="fk-input py-1.5" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-paragraph mb-1">Tier 2 Extra (min)</label>
+              <input name="auto_busy_extra_2" type="number" min="0" max="120" value="20" class="fk-input py-1.5" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -701,6 +726,34 @@
           <button type="button" onclick="navigator.clipboard?.writeText(document.getElementById('healthUrlDisplay').textContent)" class="fk-btn-outline text-xs py-1 px-2.5">Copy</button>
         </div>
       </div>
+
+      <!-- 1-Click Restaurant Export / Clone Bundle -->
+      <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 space-y-3">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-heading">1-Click Restaurant Export &amp; Clone (JSON Bundle)</div>
+          <p class="text-xs text-paragraph mt-0.5">Export this restaurant's theme, settings, categories, items, and variations as one JSON file — then import it into a new restaurant instance in seconds.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <a href="/api/admin/export-bundle" class="fk-btn-primary text-xs py-2 px-4">⬇ Download Full Restaurant Bundle (.json)</a>
+          <label class="fk-btn-outline text-xs py-2 px-4 cursor-pointer">
+            ⬆ Import / Clone Bundle
+            <input type="file" id="importBundleFile" accept="application/json" class="hidden" />
+          </label>
+          <span id="bundleImportMsg" class="text-xs font-semibold hidden w-full"></span>
+        </div>
+      </div>
+
+      <!-- Staff Activity / Audit Log -->
+      <div class="rounded-xl bg-canvas border border-borderline p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold uppercase tracking-wider text-heading">Staff Activity &amp; Audit Log</div>
+            <p class="text-xs text-paragraph mt-0.5">Tracks refunds, settings updates, gift cards issued, and restaurant exports/imports.</p>
+          </div>
+          <button type="button" onclick="loadAuditLogs()" class="fk-btn-outline text-xs py-1.5 px-3">Refresh</button>
+        </div>
+        <div id="auditLogsList" class="space-y-1.5 text-xs max-h-72 overflow-y-auto"></div>
+      </div>
     </div>
     <% } %>
 
@@ -734,6 +787,50 @@
           <div>
             <label class="block text-xs text-paragraph mb-1">Discount per Redeem Unit ($)</label>
             <input name="loyalty_redeem_dollar_value" type="number" min="0" step="0.25" value="1" class="fk-input" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Bag Reward Progress Bar -->
+      <div class="border-t border-borderline pt-5 space-y-3">
+        <div class="text-xs font-bold uppercase tracking-wider text-heading">Bag Reward Progress Bar (Boosts Order Size)</div>
+        <label class="flex items-center gap-2 text-sm text-heading">
+          <input type="checkbox" name="bag_reward_enabled" /> Show reward progress bar inside Pickup Bag (e.g. "Add $7.50 more for a Free Garlic Naan!")
+        </label>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label class="block text-xs text-paragraph mb-1">Minimum Order Amount ($)</label>
+            <input name="bag_reward_threshold" type="number" min="1" step="1" value="35" class="fk-input" />
+          </div>
+          <div>
+            <label class="block text-xs text-paragraph mb-1">Reward Message</label>
+            <input name="bag_reward_label" placeholder="a Free Garlic Naan" class="fk-input" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Digital Gift Cards & Google Review Nudge -->
+      <div class="border-t border-borderline pt-5 space-y-4">
+        <div class="space-y-2">
+          <div class="text-xs font-bold uppercase tracking-wider text-heading">Digital Gift Cards</div>
+          <label class="flex items-center gap-2 text-sm text-heading">
+            <input type="checkbox" name="gift_cards_enabled" checked /> Enable Digital Gift Cards page (/gift-cards) &amp; checkout redemption
+          </label>
+        </div>
+        <div class="border-t border-borderline pt-4 space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wider text-heading">Post-Pickup Google Review Nudge</div>
+          <label class="flex items-center gap-2 text-sm text-heading">
+            <input type="checkbox" name="review_nudge_enabled" /> Automatically email customers after pickup asking for a Google Review
+          </label>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <div>
+              <label class="block text-xs text-paragraph mb-1">Send After Pickup (minutes)</label>
+              <input name="review_nudge_delay_mins" type="number" min="5" max="1440" value="60" class="fk-input" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs text-paragraph mb-1">Google Review Direct Link</label>
+              <input name="google_review_url" type="url" placeholder="https://g.page/r/your-restaurant/review" class="fk-input" />
+            </div>
           </div>
         </div>
       </div>
@@ -1082,7 +1179,7 @@
     'tablet_show_busy_mode', 'tablet_show_pause_controls', 'tablet_show_test_beep', 'tablet_show_quick86',
     'oss_show_pending', 'oss_show_accepted', 'oss_show_preparing',
     'status_show_pending', 'status_show_accepted', 'status_show_preparing', 'status_show_ready', 'status_show_completed',
-    'tip_enabled', 'loyalty_enabled', 'z_report_enabled', 'smtp_enabled', 'smtp_secure',
+    'tip_enabled', 'loyalty_enabled', 'bag_reward_enabled', 'gift_cards_enabled', 'review_nudge_enabled', 'auto_busy_enabled', 'z_report_enabled', 'smtp_enabled', 'smtp_secure',
     'stripe_connect_enabled', 'platform_keep_tips',
     'module_pos_enabled', 'module_kds_enabled', 'module_oss_enabled', 'module_tables_enabled', 'module_extras_enabled', 'module_printers_enabled',
   ];
@@ -1099,6 +1196,8 @@
     'commitment_box4_icon', 'commitment_box4_title', 'commitment_box4_desc',
     'owner_alert_phone', 'owner_alert_email', 'escalation_sms_seconds', 'escalation_voice_seconds', 'wifi_drop_silence_seconds', 'wifi_drop_grace_seconds', 'ready_pickup_alert_minutes',
     'tip_presets', 'loyalty_points_per_dollar', 'loyalty_redeem_points_unit', 'loyalty_redeem_dollar_value',
+    'bag_reward_threshold', 'bag_reward_label', 'review_nudge_delay_mins', 'google_review_url',
+    'auto_busy_threshold_1', 'auto_busy_extra_1', 'auto_busy_threshold_2', 'auto_busy_extra_2',
     'z_report_hour', 'unavailable_daily_reminder_hour', 'tablet_card_size',
     'smtp_provider', 'smtp_host', 'smtp_port', 'smtp_user', 'smtp_pass', 'smtp_from_name', 'smtp_from_email',
     'stripe_settlement_mode', 'stripe_payout_schedule', 'stripe_connect_account_id', 'stripe_currency', 'platform_fee_percent', 'platform_fee_fixed', 'platform_fee_basis',
@@ -1860,7 +1959,51 @@
   });
 
   switchSettingsTab(window.location.hash.slice(1) || 'branding');
-  loadSiteSettings().then(() => { syncSettlementModeUI(); loadStripeConnectStatus(); loadPayoutLedger(); syncSmtpHint(); });
+  window.loadAuditLogs = async () => {
+    const el = document.getElementById('auditLogsList');
+    if (!el) return;
+    try {
+      const d = await (await fetch('/api/admin/audit-logs?limit=50')).json();
+      const logs = d.logs || [];
+      el.innerHTML = logs.length ? logs.map(l => `
+        <div class="rounded-lg bg-white border border-borderline p-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-heading">${l.actor_name || 'System'}</span>
+            <span class="text-paragraph"> — ${l.summary}</span>
+          </div>
+          <span class="text-[10.5px] text-paragraph whitespace-nowrap">${new Date(l.created_at).toLocaleString()}</span>
+        </div>`).join('') : '<p class="text-xs text-paragraph">No activity logged yet.</p>';
+    } catch {}
+  };
+
+  document.getElementById('importBundleFile')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    const msg = document.getElementById('bundleImportMsg');
+    if (!file || !msg) return;
+    msg.classList.remove('hidden');
+    msg.className = 'text-xs font-semibold text-paragraph w-full';
+    msg.textContent = 'Importing restaurant bundle...';
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const res = await fetch('/api/admin/import-bundle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(parsed),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'Import failed');
+      msg.className = 'text-xs font-semibold text-emerald-600 w-full';
+      msg.textContent = `✓ Imported ${d.imported.settings} settings, ${d.imported.categories} categories, ${d.imported.items} items! Reloading...`;
+      setTimeout(() => window.location.reload(), 1200);
+    } catch (err) {
+      msg.className = 'text-xs font-semibold text-rose-500 w-full';
+      msg.textContent = '✗ ' + err.message;
+    }
+    e.target.value = '';
+  });
+
+  loadSiteSettings().then(() => { syncSettlementModeUI(); loadStripeConnectStatus(); loadPayoutLedger(); loadAuditLogs(); syncSmtpHint(); });
   loadOtherSettings();
   loadBlockedPhones();
   loadNotificationLogs();

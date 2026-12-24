@@ -358,8 +358,17 @@ router.post('/categories', requirePermission('menu.manage'), async (req, res, ne
     const slug = slugify(req.body.slug || enName);
     await conn.beginTransaction();
     const [result] = await conn.query(
-      'INSERT INTO item_categories (slug, image_url, sort_order, is_active) VALUES (?, ?, ?, ?)',
-      [slug, req.body.image_url || null, Number(req.body.sort_order || 0), req.body.is_active === false ? 0 : 1]
+      'INSERT INTO item_categories (slug, image_url, sort_order, is_active, schedule_enabled, schedule_days, schedule_start, schedule_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        slug,
+        req.body.image_url || null,
+        Number(req.body.sort_order || 0),
+        req.body.is_active === false ? 0 : 1,
+        req.body.schedule_enabled ? 1 : 0,
+        req.body.schedule_days ? String(req.body.schedule_days).slice(0, 60) : null,
+        req.body.schedule_start ? String(req.body.schedule_start).slice(0, 8) : null,
+        req.body.schedule_end ? String(req.body.schedule_end).slice(0, 8) : null,
+      ]
     );
     const categoryId = result.insertId;
 
@@ -393,12 +402,16 @@ router.put('/categories/:id', requirePermission('menu.manage'), async (req, res,
 
     await conn.beginTransaction();
     await conn.query(
-      'UPDATE item_categories SET slug = ?, image_url = ?, sort_order = ?, is_active = ? WHERE id = ?',
+      'UPDATE item_categories SET slug = ?, image_url = ?, sort_order = ?, is_active = ?, schedule_enabled = ?, schedule_days = ?, schedule_start = ?, schedule_end = ? WHERE id = ?',
       [
         req.body.slug ? slugify(req.body.slug) : existing.slug,
         req.body.image_url !== undefined ? req.body.image_url || null : existing.image_url,
         req.body.sort_order !== undefined ? Number(req.body.sort_order) : existing.sort_order,
         req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
+        req.body.schedule_enabled !== undefined ? (req.body.schedule_enabled ? 1 : 0) : (existing.schedule_enabled || 0),
+        req.body.schedule_days !== undefined ? (req.body.schedule_days ? String(req.body.schedule_days).slice(0, 60) : null) : existing.schedule_days,
+        req.body.schedule_start !== undefined ? (req.body.schedule_start ? String(req.body.schedule_start).slice(0, 8) : null) : existing.schedule_start,
+        req.body.schedule_end !== undefined ? (req.body.schedule_end ? String(req.body.schedule_end).slice(0, 8) : null) : existing.schedule_end,
         id,
       ]
     );
@@ -813,14 +826,18 @@ router.post('/items', requirePermission('menu.manage'), async (req, res, next) =
 
     const slug = slugify(req.body.slug || enName);
     await conn.beginTransaction();
+    const allergenTags = Array.isArray(req.body.allergen_tags)
+      ? req.body.allergen_tags.filter(Boolean).join(',').slice(0, 255)
+      : (req.body.allergen_tags ? String(req.body.allergen_tags).slice(0, 255) : null);
     const [result] = await conn.query(
-      `INSERT INTO items (category_id, slug, price, dietary_type, image_url, is_featured, is_active, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO items (category_id, slug, price, dietary_type, allergen_tags, image_url, is_featured, is_active, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         categoryId,
         slug,
         Number(req.body.price || 0),
         ['veg', 'non_veg', 'vegan', 'other'].includes(req.body.dietary_type) ? req.body.dietary_type : 'other',
+        allergenTags,
         req.body.image_url || null,
         req.body.is_featured ? 1 : 0,
         req.body.is_active === false ? 0 : 1,
@@ -880,15 +897,21 @@ router.put('/items/:id', requirePermission('menu.manage'), async (req, res, next
     if (!existing) return res.status(404).json({ error: 'Item not found' });
 
     await conn.beginTransaction();
+    const allergenTags = req.body.allergen_tags !== undefined
+      ? (Array.isArray(req.body.allergen_tags)
+          ? req.body.allergen_tags.filter(Boolean).join(',').slice(0, 255) || null
+          : (req.body.allergen_tags ? String(req.body.allergen_tags).slice(0, 255) : null))
+      : existing.allergen_tags;
     await conn.query(
       `UPDATE items
-       SET category_id = ?, slug = ?, price = ?, dietary_type = ?, image_url = ?, is_featured = ?, is_active = ?, sort_order = ?
+       SET category_id = ?, slug = ?, price = ?, dietary_type = ?, allergen_tags = ?, image_url = ?, is_featured = ?, is_active = ?, sort_order = ?
        WHERE id = ?`,
       [
         req.body.category_id ? Number(req.body.category_id) : existing.category_id,
         req.body.slug ? slugify(req.body.slug) : existing.slug,
         req.body.price !== undefined ? Number(req.body.price) : existing.price,
         ['veg', 'non_veg', 'vegan', 'other'].includes(req.body.dietary_type) ? req.body.dietary_type : existing.dietary_type,
+        allergenTags,
         req.body.image_url !== undefined ? req.body.image_url || null : existing.image_url,
         req.body.is_featured !== undefined ? (req.body.is_featured ? 1 : 0) : existing.is_featured,
         req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,

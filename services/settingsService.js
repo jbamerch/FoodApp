@@ -244,13 +244,26 @@ const DEFAULTS = {
   status_show_preparing: '1',
   status_show_ready: '1',
   status_show_completed: '1',
-  // Phase 3: Tipping & Loyalty
+  // Phase 3: Tipping, Loyalty, Bag Reward Progress Bar, Gift Cards & Google Review Nudge
   tip_enabled: '1',
   tip_presets: '10,15,18,20',
   loyalty_enabled: '1',
   loyalty_points_per_dollar: '10',
   loyalty_redeem_points_unit: '100',
   loyalty_redeem_dollar_value: '1',
+  bag_reward_enabled: '0',
+  bag_reward_threshold: '35',
+  bag_reward_label: 'a Free Garlic Naan',
+  gift_cards_enabled: '1',
+  review_nudge_enabled: '0',
+  review_nudge_delay_mins: '60',
+  google_review_url: '',
+  // Smart Auto-Busy Mode (automatically increases prep ETA during rush)
+  auto_busy_enabled: '0',
+  auto_busy_threshold_1: '5',
+  auto_busy_extra_1: '10',
+  auto_busy_threshold_2: '10',
+  auto_busy_extra_2: '20',
   // Phase 4: Nightly Z-Report
   z_report_enabled: '0',
   z_report_hour: '23',
@@ -376,6 +389,18 @@ async function saveSiteSettings(input = {}) {
     if (k === 'wifi_drop_grace_seconds') {
       const n = parseInt(val, 10);
       val = Number.isFinite(n) && n >= 0 ? String(Math.min(600, n)) : '0';
+    }
+    if (k === 'bag_reward_threshold') {
+      const n = Number(val);
+      val = Number.isFinite(n) && n >= 1 ? String(Math.min(500, n)) : '35';
+    }
+    if (k === 'review_nudge_delay_mins') {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 5 ? String(Math.min(1440, n)) : '60';
+    }
+    if (['auto_busy_threshold_1', 'auto_busy_threshold_2', 'auto_busy_extra_1', 'auto_busy_extra_2'].includes(k)) {
+      const n = parseInt(val, 10);
+      val = Number.isFinite(n) && n >= 0 ? String(Math.min(120, n)) : '10';
     }
     if (k === 'tablet_card_size' && !['compact', 'detailed'].includes(val)) val = 'compact';
     if (k === 'ready_pickup_alert_minutes') {

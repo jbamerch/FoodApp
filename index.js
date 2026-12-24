@@ -26,6 +26,7 @@ const extrasRoutes = require('./routes/extras');
 const opsPhaseRoutes = require('./routes/opsPhase');
 const printerRoutes = require('./routes/printers');
 const groupCartRoutes = require('./routes/groupCart');
+const growthRoutes = require('./routes/growth');
 const webRoutes = require('./routes/web');
 
 const app = express();
@@ -111,6 +112,7 @@ app.use('/api', extrasRoutes);
 app.use('/api', opsPhaseRoutes);
 app.use('/api', printerRoutes);
 app.use('/api', groupCartRoutes);
+app.use('/api', growthRoutes);
 
 // HTML / EJS Routes
 app.use('/', webRoutes);

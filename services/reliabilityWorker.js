@@ -305,9 +305,94 @@ async function sendNightlyZReports(dateStr = null) {
   return { report, recipients: [...recipients], text };
 }
 
+async function runSmartAutoBusyCheck() {
+  try {
+    const site = await getSiteSettings();
+    if (site.auto_busy_enabled !== '1') return;
+
+    const t1 = Math.max(1, parseInt(site.auto_busy_threshold_1 || '5', 10));
+    const e1 = Math.max(0, parseInt(site.auto_busy_extra_1 || '10', 10));
+    const t2 = Math.max(t1 + 1, parseInt(site.auto_busy_threshold_2 || '10', 10));
+    const e2 = Math.max(e1, parseInt(site.auto_busy_extra_2 || '20', 10));
+
+    const [branches] = await db.query('SELECT id, busy_extra_minutes FROM branches WHERE is_active = 1');
+    const [counts] = await db.query(
+      `SELECT branch_id, COUNT(*) AS cnt
+       FROM orders
+       WHERE status IN ('pending', 'accepted', 'preparing')
+       GROUP BY branch_id`
+    );
+    const countMap = new Map(counts.map((r) => [Number(r.branch_id), Number(r.cnt || 0)]));
+
+    let changed = false;
+    for (const b of branches) {
+      const activeCnt = countMap.get(Number(b.id)) || 0;
+      const targetExtra = activeCnt >= t2 ? e2 : activeCnt >= t1 ? e1 : 0;
+      if (Number(b.busy_extra_minutes || 0) !== targetExtra) {
+        await db.query('UPDATE branches SET busy_extra_minutes = ? WHERE id = ?', [targetExtra, b.id]);
+        sse.broadcast('branch.updated', { id: b.id, busy_extra_minutes: targetExtra, auto_busy: true });
+        changed = true;
+      }
+    }
+    if (changed) invalidateBranchCache();
+  } catch (err) {
+    if (!/Unknown column|doesn't exist/i.test(String(err.message || ''))) {
+      console.error('[ReliabilityWorker] Auto-busy error:', err.message);
+    }
+  }
+}
+
+async function runPostPickupReviewNudges() {
+  try {
+    const site = await getSiteSettings();
+    if (site.review_nudge_enabled !== '1') return;
+    const reviewUrl = String(site.google_review_url || '').trim();
+    if (!reviewUrl) return;
+    const delayMins = Math.max(5, parseInt(site.review_nudge_delay_mins || '60', 10));
+    const brand = site.brand_name || 'Our Restaurant';
+
+    const [orders] = await db.query(
+      `SELECT id, order_number, customer_name, customer_email
+       FROM orders
+       WHERE status = 'completed'
+         AND review_nudge_sent_at IS NULL
+         AND customer_email IS NOT NULL AND customer_email != ''
+         AND COALESCE(completed_at, updated_at) <= DATE_SUB(NOW(), INTERVAL ? MINUTE)
+         AND COALESCE(completed_at, updated_at) >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+       LIMIT 20`,
+      [delayMins]
+    );
+
+    for (const o of orders) {
+      const firstName = String(o.customer_name || 'Friend').split(/\s+/)[0];
+      const msg = [
+        `Hi ${firstName},`,
+        '',
+        `Thank you for ordering from ${brand}! We hope you loved your meal.`,
+        '',
+        `If you have 30 seconds, a quick Google review helps our local kitchen tremendously:`,
+        reviewUrl,
+        '',
+        `We appreciate your support and look forward to serving you again soon!`,
+        `— ${brand}`,
+      ].join('\n');
+      await sendEmail(o.customer_email, `How was your meal from ${brand}? ⭐`, msg);
+      await db.query('UPDATE orders SET review_nudge_sent_at = NOW() WHERE id = ?', [o.id]);
+    }
+  } catch (err) {
+    if (!/Unknown column|doesn't exist/i.test(String(err.message || ''))) {
+      console.error('[ReliabilityWorker] Review nudge error:', err.message);
+    }
+  }
+}
+
 function startReliabilityWorker() {
   // Every 30 seconds: escalations, auto-unpause, heartbeat watchdog
   setInterval(runEscalationAndHeartbeatCheck, 30 * 1000);
+  // Every 60 seconds: Smart Auto-Busy Mode ETA adjustment
+  setInterval(runSmartAutoBusyCheck, 60 * 1000);
+  // Every 5 minutes: Post-Pickup Google Review Nudges
+  setInterval(runPostPickupReviewNudges, 5 * 60 * 1000);
   // Hourly check for Daily Unavailable Reminder Email + Nightly Z-Report
   cron.schedule('0 * * * *', async () => {
     try {
@@ -327,12 +412,14 @@ function startReliabilityWorker() {
       console.error('[ReliabilityWorker] Hourly cron error:', err.message);
     }
   });
-  console.log('[ReliabilityWorker] Escalation, heartbeat, daily unavailable reminder & Z-report schedulers started.');
+  console.log('[ReliabilityWorker] Escalation, heartbeat, auto-busy, review nudge, unavailable reminder & Z-report schedulers started.');
 }
 
 module.exports = {
   startReliabilityWorker,
   runEscalationAndHeartbeatCheck,
+  runSmartAutoBusyCheck,
+  runPostPickupReviewNudges,
   sendDailyUnavailableReminder,
   generateZReport,
   formatZReportText,

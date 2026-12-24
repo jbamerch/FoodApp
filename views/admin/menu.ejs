@@ -89,6 +89,25 @@
             <input type="checkbox" name="is_active" checked /> Active
           </label>
         </div>
+        <!-- Scheduled / Daypart Category Visibility (e.g. Lunch Specials 11:00–15:00) -->
+        <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3 space-y-2.5 text-xs">
+          <label class="flex items-center gap-2 font-bold text-brand-gold cursor-pointer">
+            <input type="checkbox" name="schedule_enabled" onchange="document.getElementById('catSchedFields').classList.toggle('hidden', !this.checked)" />
+            Schedule / Daypart Availability (e.g. Lunch Specials only 11 AM–3 PM)
+          </label>
+          <div id="catSchedFields" class="hidden space-y-2 pt-1">
+            <div class="flex flex-wrap gap-2 text-brand-ink">
+              <% [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']].forEach(function([dk, dl]) { %>
+                <label class="inline-flex items-center gap-1"><input type="checkbox" data-cat-day="<%= dk %>" checked /> <%= dl %></label>
+              <% }) %>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="time" name="schedule_start" value="11:00" class="rounded bg-brand-surface border border-slate-700 px-2 py-1 text-white text-xs" />
+              <span class="text-brand-muted">to</span>
+              <input type="time" name="schedule_end" value="15:00" class="rounded bg-brand-surface border border-slate-700 px-2 py-1 text-white text-xs" />
+            </div>
+          </div>
+        </div>
         <p id="catError" class="text-sm text-rose-400 hidden"></p>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeModal('catModal')" class="px-4 py-2 rounded-lg border border-slate-700 text-brand-muted text-sm">Cancel</button>
@@ -123,6 +142,16 @@
               <option value="vegan">Vegan</option>
               <option value="other">Other</option>
             </select>
+          </div>
+        </div>
+        <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3 space-y-1.5">
+          <div class="text-xs font-bold text-brand-gold">Allergen &amp; Dietary Badges (Optional)</div>
+          <div class="flex flex-wrap gap-3 text-xs text-brand-ink">
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-allergen-tag="contains_nuts" /> 🥜 Contains Nuts</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-allergen-tag="gluten_free" /> 🌾 Gluten-Free</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-allergen-tag="dairy_free" /> 🥛 Dairy-Free</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-allergen-tag="halal" /> ☪️ Halal</label>
+            <label class="inline-flex items-center gap-1.5"><input type="checkbox" data-allergen-tag="jain" /> 🌿 Jain (No Onion/Garlic)</label>
           </div>
         </div>
 
@@ -682,6 +711,12 @@
     f.image_url.value = c.image_url || '';
     f.sort_order.value = c.sort_order;
     f.is_active.checked = Boolean(c.is_active);
+    f.schedule_enabled.checked = Boolean(Number(c.schedule_enabled));
+    document.getElementById('catSchedFields')?.classList.toggle('hidden', !f.schedule_enabled.checked);
+    const savedDays = new Set(String(c.schedule_days || 'mon,tue,wed,thu,fri,sat,sun').split(',').map(s => s.trim()));
+    document.querySelectorAll('[data-cat-day]').forEach(cb => { cb.checked = savedDays.has(cb.dataset.catDay); });
+    if (f.schedule_start) f.schedule_start.value = c.schedule_start || '11:00';
+    if (f.schedule_end) f.schedule_end.value = c.schedule_end || '15:00';
     LANG_CODES.forEach(code => {
       f[`name_${code}`].value = c.translations?.[code]?.name || '';
       f[`desc_${code}`].value = c.translations?.[code]?.description || '';
@@ -741,6 +776,10 @@
         image_url: f.image_url.value || null,
         sort_order: Number(f.sort_order.value || 0),
         is_active: f.is_active.checked,
+        schedule_enabled: f.schedule_enabled.checked,
+        schedule_days: [...document.querySelectorAll('[data-cat-day]:checked')].map(cb => cb.dataset.catDay).join(','),
+        schedule_start: f.schedule_start?.value || '11:00',
+        schedule_end: f.schedule_end?.value || '15:00',
         translations,
       }),
     });
@@ -779,6 +818,8 @@
     f.category_id.value = i.category_id;
     f.price.value = i.price;
     f.dietary_type.value = i.dietary_type;
+    const savedAllergens = new Set(String(i.allergen_tags || '').split(',').map(s => s.trim()).filter(Boolean));
+    document.querySelectorAll('[data-allergen-tag]').forEach(cb => { cb.checked = savedAllergens.has(cb.dataset.allergenTag); });
     f.is_featured.checked = Boolean(i.is_featured);
     f.is_active.checked = Boolean(i.is_active);
     f.image_url.value = i.image_url || '';
@@ -891,6 +932,7 @@
         category_id: Number(f.category_id.value),
         price: Number(f.price.value),
         dietary_type: f.dietary_type.value,
+        allergen_tags: [...document.querySelectorAll('[data-allergen-tag]:checked')].map(cb => cb.dataset.allergenTag),
         image_url: f.image_url.value || null,
         is_featured: f.is_featured.checked,
         is_active: f.is_active.checked,

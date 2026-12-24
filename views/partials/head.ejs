@@ -36,6 +36,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="<%= site?.sf_color_primary || site?.color_primary || '#EA580C' %>" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="<%= (site && site.brand_name) || t('app_name') %>" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <% if (site && site.logo_url) { %><link rel="apple-touch-icon" href="<%= site.logo_url %>" /><% } %>
   <title><%= typeof pageTitle !== 'undefined' ? pageTitle : (site && site.brand_name ? site.brand_name : t('app_name')) %></title>
   <meta name="theme-color" content="<%= isAdminPage ? '#EA580C' : safeHex(site?.sf_color_primary || site?.color_primary, '#EA580C') %>" />
   <link rel="manifest" href="/manifest.json" />

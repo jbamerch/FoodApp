@@ -91,6 +91,33 @@ router.get('/checkout', async (_req, res, next) => {
   }
 });
 
+// Dynamic PWA Web App Manifest using restaurant's own Brand Name, Colors & Logo
+router.get('/manifest.webmanifest', (_req, res) => {
+  const site = res.locals.site || {};
+  const name = site.brand_name || 'FoodApp Pickup';
+  const themeColor = site.sf_color_primary || site.color_primary || '#EA580C';
+  const bgColor = site.sf_bg_page || '#FAF7F2';
+  const icons = [];
+  if (site.logo_url) {
+    icons.push({ src: site.logo_url, sizes: '192x192', type: 'image/png', purpose: 'any' });
+    icons.push({ src: site.logo_url, sizes: '512x512', type: 'image/png', purpose: 'any' });
+  }
+  res.setHeader('Content-Type', 'application/manifest+json');
+  res.json({
+    name,
+    short_name: name.slice(0, 14),
+    start_url: '/menu',
+    display: 'standalone',
+    background_color: bgColor,
+    theme_color: themeColor,
+    icons,
+  });
+});
+
+router.get('/gift-cards', (_req, res) => {
+  res.render('storefront/gift-cards', { pageTitle: 'Digital Gift Cards' });
+});
+
 router.get('/track', (_req, res) => {
   res.render('storefront/track', { pageTitle: 'Track Your Order' });
 });

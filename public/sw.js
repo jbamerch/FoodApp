@@ -1,17 +1,14 @@
-const CACHE_NAME = 'foodapp-v1';
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(self.skipWaiting());
+// Minimal PWA Service Worker (installable Home Screen App with zero stale cache bugs)
+self.addEventListener('install', () => {
+  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-  );
-  self.clients.claim();
+  event.waitUntil(self.clients.claim());
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || event.request.url.includes('/api/')) return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(event.request)));
+  // Always network-first so live menu prices, sold-out items, and order status are never stale
+  if (event.request.method !== 'GET') return;
+  event.respondWith(fetch(event.request));
 });

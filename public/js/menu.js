@@ -331,6 +331,15 @@
       const soldOut = Boolean(i.sold_out_today);
       const hasPhoto = withImages && i.image_url && !(foodIcons && foodIcons.isIconUrl(i.image_url));
       const isVeg = i.dietary_type === 'veg' || i.dietary_type === 'vegan';
+      const ALLERGEN_META = {
+        contains_nuts: { label: '🥜 Nuts', cls: 'bg-amber-100 text-amber-900' },
+        gluten_free: { label: '🌾 GF', cls: 'bg-emerald-50 text-emerald-800 border border-emerald-200' },
+        dairy_free: { label: '🥛 DF', cls: 'bg-sky-50 text-sky-800 border border-sky-200' },
+        halal: { label: '☪️ Halal', cls: 'bg-teal-50 text-teal-800 border border-teal-200' },
+        jain: { label: '🌿 Jain', cls: 'bg-lime-50 text-lime-800 border border-lime-200' },
+      };
+      const allergenHtml = String(i.allergen_tags || '').split(',').map((t) => t.trim()).filter((t) => ALLERGEN_META[t])
+        .map((t) => `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md ${ALLERGEN_META[t].cls}">${ALLERGEN_META[t].label}</span>`).join('');
       const inBagQty = bagCounts.get(Number(i.id)) || 0;
       const isFav = state.favorites.has(Number(i.id));
       return `
@@ -347,11 +356,12 @@
               </div>
               ${i.description ? `<p class="sf-dish-desc text-xs sm:text-[13px] leading-relaxed mb-2.5" style="color: var(--sf-text-body);">${i.description}</p>` : ''}
             </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold text-sm" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-bold text-sm mr-0.5" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
               ${soldOut ? '<span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700">Sold Out</span>' : ''}
               ${!soldOut && isVeg ? `<span class="sf-badge-veg text-[10.5px] font-bold px-2 py-0.5 rounded-md">${i.dietary_type === 'vegan' ? 'Vegan' : 'Veg'}</span>` : ''}
               ${!soldOut && i.is_featured ? '<span class="sf-badge-pop text-[10.5px] font-bold px-2 py-0.5 rounded-md">Popular</span>' : ''}
+              ${!soldOut ? allergenHtml : ''}
             </div>
           </div>
           ${soldOut ? (hasPhoto ? `

@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../config/db');
 const { getEnabledProviders } = require('../services/paymentService');
 const { getSiteSettings } = require('../services/settingsService');
+const { getLocalClock } = require('../services/storeAvailability');
 
 const router = express.Router();
 
@@ -64,8 +65,9 @@ router.get('/menu', async (req, res, next) => {
     const lang = req.lang || 'en';
     const branchId = req.query.branch_id ? Number(req.query.branch_id) : null;
 
-    const [categories] = await db.query(
+    const [rawCategories] = await db.query(
       `SELECT c.id, c.slug, c.image_url, c.sort_order, c.unavailable_today,
+              c.schedule_enabled, c.schedule_days, c.schedule_start, c.schedule_end,
               COALESCE(ct.name, cten.name, c.slug) AS name,
               COALESCE(ct.description, cten.description, '') AS description
        FROM item_categories c
@@ -76,8 +78,36 @@ router.get('/menu', async (req, res, next) => {
       [lang]
     );
 
-    const [items] = await db.query(
-      `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.image_url, i.is_featured,
+    // Daypart / Scheduled Categories filter (e.g. Lunch Specials Mon-Fri 11:00-15:00)
+    let tz = 'America/Toronto';
+    if (branchId) {
+      const [[br]] = await db.query('SELECT timezone FROM branches WHERE id = ? LIMIT 1', [branchId]);
+      if (br && br.timezone) tz = br.timezone;
+    } else {
+      const [[br]] = await db.query('SELECT timezone FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC LIMIT 1');
+      if (br && br.timezone) tz = br.timezone;
+    }
+    const clock = getLocalClock(new Date(), tz);
+    const toMins = (hhmm) => {
+      const [h, m] = String(hhmm || '00:00').split(':').map(Number);
+      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
+    };
+    const categories = rawCategories.filter((c) => {
+      if (!Number(c.schedule_enabled)) return true;
+      const days = String(c.schedule_days || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+      if (days.length && !days.includes(clock.dayKey)) return false;
+      if (c.schedule_start && c.schedule_end) {
+        const startM = toMins(c.schedule_start);
+        const endM = toMins(c.schedule_end);
+        if (endM > startM) return clock.minutesFromMidnight >= startM && clock.minutesFromMidnight < endM;
+        return clock.minutesFromMidnight >= startM || clock.minutesFromMidnight < endM;
+      }
+      return true;
+    });
+    const visibleCatIds = new Set(categories.map((c) => Number(c.id)));
+
+    const [rawItems] = await db.query(
+      `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.allergen_tags, i.image_url, i.is_featured,
               (i.sold_out_today = 1 OR c.unavailable_today = 1) AS sold_out_today,
               COALESCE(bi.price_override, i.price) AS price,
               COALESCE(it.name, iten.name, i.slug) AS name,
@@ -92,6 +122,7 @@ router.get('/menu', async (req, res, next) => {
        ORDER BY i.sort_order ASC, name ASC`,
       [lang, branchId || 0]
     );
+    const items = rawItems.filter((it) => visibleCatIds.has(Number(it.category_id)));
 
     const [variations] = await db.query(
       `SELECT v.id, v.item_id, v.attribute_id, v.name, v.price, v.display_style, a.name AS attribute_name

@@ -125,10 +125,18 @@
         <button type="button" id="applyCouponBtn" class="fk-btn-outline text-xs py-2 px-3">Apply</button>
       </div>
       <p id="couponMsg" class="text-xs hidden"></p>
+      <% if (site?.gift_cards_enabled !== '0') { %>
+        <div class="flex gap-2">
+          <input id="giftCardInput" placeholder="Gift card code (GIFT-...)" class="fk-input flex-1 py-2 text-xs uppercase font-mono" />
+          <button type="button" id="applyGiftCardBtn" class="fk-btn-outline text-xs py-2 px-3">Redeem</button>
+        </div>
+        <p id="giftCardMsg" class="text-xs hidden"></p>
+      <% } %>
       <div class="border-t pt-3 space-y-1 text-sm" style="border-color: var(--fk-border)">
         <div class="flex justify-between" style="color: var(--fk-paragraph)"><span>Subtotal</span><span id="coSub">$0.00</span></div>
         <div class="flex justify-between text-emerald-600 hidden" id="coDiscRow"><span>Discount</span><span id="coDisc">-$0.00</span></div>
         <div class="flex justify-between text-emerald-600 hidden" id="coLoyaltyRow"><span>Loyalty Reward</span><span id="coLoyalty">-$0.00</span></div>
+        <div class="flex justify-between text-emerald-600 hidden" id="coGiftRow"><span>Gift Card</span><span id="coGift">-$0.00</span></div>
         <div class="flex justify-between hidden" id="coTipRow" style="color: var(--fk-paragraph)"><span>Tip</span><span id="coTip">$0.00</span></div>
         <div class="flex justify-between font-extrabold text-base pt-2 border-t" style="border-color: var(--fk-border); color: var(--fk-heading)"><span>Estimated Total</span><span id="coTotal" class="fk-text-primary">$0.00</span></div>
       </div>
@@ -151,6 +159,8 @@
 
   let appliedCoupon = '';
   let discountAmt = 0;
+  let appliedGiftCard = '';
+  let giftCardBalance = 0;
   let tipPct = null;
   let tipAmount = 0;
   let loyaltyInfo = { loyalty_points: 0, redeem_unit: 100, redeem_dollar_value: 1 };
@@ -354,7 +364,9 @@
       </div>`).join('');
     const sub = getSubtotal();
     computeTipAndLoyalty(sub);
-    const estTotal = Math.max(0, sub - discountAmt - loyaltyDiscount) + tipAmount;
+    const preGiftTotal = Math.max(0, sub - discountAmt - loyaltyDiscount) + tipAmount;
+    const giftApplied = appliedGiftCard && giftCardBalance > 0 ? Math.min(giftCardBalance, preGiftTotal) : 0;
+    const estTotal = Math.max(0, preGiftTotal - giftApplied);
     document.getElementById('coSub').textContent = fmt(sub);
     if (discountAmt > 0) {
       document.getElementById('coDiscRow').classList.remove('hidden');
@@ -366,6 +378,11 @@
     if (loyRow) {
       loyRow.classList.toggle('hidden', loyaltyDiscount <= 0);
       document.getElementById('coLoyalty').textContent = '-' + fmt(loyaltyDiscount);
+    }
+    const gcRow = document.getElementById('coGiftRow');
+    if (gcRow) {
+      gcRow.classList.toggle('hidden', giftApplied <= 0);
+      document.getElementById('coGift').textContent = '-' + fmt(giftApplied);
     }
     const tipRow = document.getElementById('coTipRow');
     if (tipRow) {
@@ -453,6 +470,31 @@
     updateCashOtpVisibility();
   });
 
+    document.getElementById('applyGiftCardBtn')?.addEventListener('click', async () => {
+    const code = (document.getElementById('giftCardInput')?.value || '').trim().toUpperCase();
+    const msg = document.getElementById('giftCardMsg');
+    if (!code) return;
+    const res = await fetch('/api/gift-cards/validate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    const json = await res.json();
+    msg.classList.remove('hidden');
+    if (!res.ok) {
+      appliedGiftCard = ''; giftCardBalance = 0;
+      msg.className = 'text-xs text-rose-500';
+      msg.textContent = json.error || 'Invalid gift card';
+      renderSummary();
+      return;
+    }
+    appliedGiftCard = json.code;
+    giftCardBalance = Number(json.balance || 0);
+    msg.className = 'text-xs text-emerald-600 font-semibold';
+    msg.textContent = `✓ Gift card ${json.code} applied (Balance: ${fmt(giftCardBalance)})`;
+    renderSummary();
+  });
+
   document.getElementById('applyCouponBtn').addEventListener('click', async () => {
     const code = document.getElementById('couponInput').value.trim();
     const msg = document.getElementById('couponMsg');
@@ -505,6 +547,7 @@
       payment_method: paymentMethod,
       phone_verify_token: f.get('phone_verify_token') || '',
       coupon_code: appliedCoupon,
+      gift_card_code: appliedGiftCard,
       scheduled_pickup_at: scheduledAt,
       tip_amount: tipAmount,
       redeem_points: redeemPointsToSend,

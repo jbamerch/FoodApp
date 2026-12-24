@@ -296,6 +296,28 @@ router.post('/orders', async (req, res, next) => {
       await conn.query('UPDATE users SET loyalty_points = loyalty_points - ? WHERE id = ?', [pointsRedeemed, req.user.id]);
     }
 
+    // Atomic Digital Gift Card redemption inside transaction
+    const giftCardCodeRaw = String(req.body.gift_card_code || '').trim().toUpperCase();
+    let appliedGiftCode = null;
+    let giftCardDiscount = 0;
+    if (giftCardCodeRaw) {
+      const [[gc]] = await conn.query(
+        "SELECT id, code, balance FROM gift_cards WHERE code = ? AND status = 'active' FOR UPDATE",
+        [giftCardCodeRaw]
+      );
+      if (!gc || Number(gc.balance || 0) <= 0) {
+        await conn.rollback();
+        return res.status(400).json({ error: 'Gift card is invalid or has $0 remaining balance.' });
+      }
+      giftCardDiscount = Number(Math.min(Number(gc.balance), Number(totals.total)).toFixed(2));
+      const newBalance = Number(Math.max(0, Number(gc.balance) - giftCardDiscount).toFixed(2));
+      const nextStatus = newBalance <= 0.005 ? 'depleted' : 'active';
+      await conn.query('UPDATE gift_cards SET balance = ?, status = ? WHERE id = ?', [newBalance, nextStatus, gc.id]);
+      totals.total = Number(Math.max(0, Number(totals.total) - giftCardDiscount).toFixed(2));
+      appliedGiftCode = gc.code;
+      if (totals.total <= 0) initialPaymentStatus = 'paid';
+    }
+
     // Atomic wallet balance check & status inside transaction
     if (paymentMethod === 'wallet') {
       const [[u]] = await conn.query('SELECT balance FROM users WHERE id = ? FOR UPDATE', [req.user.id]);
@@ -317,9 +339,10 @@ router.post('/orders', async (req, res, next) => {
       `INSERT INTO orders
         (order_number, token, branch_id, user_id, order_type, source, status, payment_status, payment_method,
          customer_name, customer_phone, customer_email, scheduled_pickup_at, include_utensils,
+         gift_card_code, gift_card_discount,
          subtotal, discount_total, loyalty_discount, loyalty_points_redeemed, loyalty_points_earned,
          tax_total, tip_amount, total, notes)
-       VALUES (?, ?, ?, ?, 'pickup', 'web', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, 'pickup', 'web', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         orderNumber,
         token,
@@ -332,6 +355,8 @@ router.post('/orders', async (req, res, next) => {
         customerEmail || null,
         scheduledPickupAt || null,
         includeUtensils,
+        appliedGiftCode,
+        giftCardDiscount,
         totals.subtotal,
         totals.discount_total,
         totals.loyalty_discount,
