@@ -1,6 +1,8 @@
 const express = require('express');
+const fs = require('fs');
 const db = require('../config/db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
+const { verifyImageMagicBytes } = require('../config/security');
 const { uploadImage } = require('../middleware/upload');
 const { slugify } = require('../utils/slug');
 const sse = require('../services/sseService');
@@ -35,9 +37,13 @@ router.get('/dashboard', requirePermission('dashboard.view'), async (req, res, n
   }
 });
 
-// --- Image Upload ---
+// --- Image Upload (verified by file magic bytes) ---
 router.post('/upload', requirePermission('menu.manage'), uploadImage.single('image'), (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No image file provided' });
+  if (!verifyImageMagicBytes(req.file.path)) {
+    fs.unlink(req.file.path, () => {});
+    return res.status(400).json({ error: 'Invalid image file. Only genuine JPG, PNG, and WebP images are allowed.' });
+  }
   res.json({ url: `/uploads/${req.file.filename}` });
 });
 

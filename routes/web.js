@@ -171,9 +171,10 @@ router.get('/table/:slug', async (req, res, next) => {
 // --- CMS Pages ---
 router.get('/page/:slug', async (req, res, next) => {
   try {
+    const { sanitizeCmsHtml } = require('../config/security');
     const [[page]] = await db.query('SELECT * FROM pages WHERE slug = ? AND is_active = 1 LIMIT 1', [req.params.slug]);
     if (!page) return res.status(404).render('pages/error', { status: 404, message: 'Page not found' });
-    res.render('pages/cms', { pageTitle: page.title, page });
+    res.render('pages/cms', { pageTitle: page.title, page: { ...page, content_html: sanitizeCmsHtml(page.content_html) } });
   } catch (err) {
     next(err);
   }

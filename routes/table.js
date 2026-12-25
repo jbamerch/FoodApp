@@ -1,12 +1,22 @@
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 const db = require('../config/db');
 const { calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
+const { getEvaluationClock, resolveEffectiveItemPrice } = require('../services/daypartPricing');
 const sse = require('../services/sseService');
 
 const router = express.Router();
 
+const tableOrderLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many table orders submitted. Please wait a few minutes.' },
+});
+
 // Place a QR dining table order
-router.post('/:slug/order', async (req, res, next) => {
+router.post('/:slug/order', tableOrderLimiter, async (req, res, next) => {
   const conn = await db.getConnection();
   try {
     const [[table]] = await db.query(
@@ -19,14 +29,23 @@ router.post('/:slug/order', async (req, res, next) => {
     if (!rawItems.length) return res.status(400).json({ error: 'Cart is empty' });
 
     const itemIds = [...new Set(rawItems.map((i) => Number(i.item_id)).filter(Boolean))];
+    if (!itemIds.length) return res.status(400).json({ error: 'Invalid cart items' });
+
+    const [[branch]] = await db.query('SELECT timezone FROM branches WHERE id = ? LIMIT 1', [table.branch_id]);
+    const pricingClock = getEvaluationClock(null, branch?.timezone || 'America/Toronto');
+
     const [dbItems] = await db.query(
-      `SELECT i.id, COALESCE(bi.price_override, i.price) AS effective_price, COALESCE(it.name, i.slug) AS name,
-              t.rate AS tax_rate, t.type AS tax_type
+      `SELECT i.id, i.special_price, COALESCE(bi.price_override, i.price) AS effective_price,
+              COALESCE(it.name, i.slug) AS name,
+              t.rate AS tax_rate, t.type AS tax_type,
+              c.schedule_enabled, c.schedule_mode, c.schedule_days, c.schedule_start, c.schedule_end,
+              c.schedule_discount_type, c.schedule_discount_value, c.schedule_label
        FROM items i
+       JOIN item_categories c ON c.id = i.category_id AND c.is_active = 1 AND c.unavailable_today = 0
        LEFT JOIN branch_items bi ON bi.item_id = i.id AND bi.branch_id = ?
        LEFT JOIN item_translations it ON it.item_id = i.id AND it.language_code = 'en'
        LEFT JOIN taxes t ON t.id = i.tax_id AND t.is_active = 1
-       WHERE i.id IN (?) AND i.is_active = 1`,
+       WHERE i.id IN (?) AND i.is_active = 1 AND i.sold_out_today = 0 AND (bi.is_available IS NULL OR bi.is_available = 1)`,
       [table.branch_id, itemIds]
     );
     const map = new Map(dbItems.map((i) => [i.id, i]));
@@ -34,11 +53,12 @@ router.post('/:slug/order', async (req, res, next) => {
       .map((ri) => {
         const d = map.get(Number(ri.item_id));
         if (!d) return null;
+        const resolved = resolveEffectiveItemPrice(d, d, pricingClock);
         return {
           item_id: d.id,
           item_name: d.name,
           quantity: Math.max(1, parseInt(ri.qty || 1, 10)),
-          unit_price: Number(d.effective_price),
+          unit_price: resolved.price,
           tax_rate: d.tax_rate || 0,
           tax_type: d.tax_type || 'percentage',
           instructions: ri.notes || null,

@@ -87,10 +87,10 @@ app.get('/health', async (_req, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
+    console.error('[Health Check DB Error]', err.message);
     res.status(503).json({
       status: 'error',
       db: 'unreachable',
-      error: err.message,
       timestamp: new Date().toISOString(),
     });
   }

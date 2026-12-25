@@ -2,15 +2,41 @@ const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
 const db = require('../config/db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
+const { JWT_SECRET } = require('../config/security');
 const { slugify } = require('../utils/slug');
 const paypalService = require('../services/paypalService');
 const notificationService = require('../services/notificationService');
 const sse = require('../services/sseService');
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_only_replace_in_production';
+
+const forgotPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset requests. Please wait 15 minutes.' },
+});
+
+const resetPasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset attempts. Please wait 15 minutes.' },
+});
+
+const kioskLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many failed kiosk login attempts. Please wait 15 minutes.' },
+});
 
 // =================== PUBLIC / CUSTOMER APIs ===================
 
@@ -64,33 +90,48 @@ router.post('/subscribers', async (req, res, next) => {
 });
 
 // Forgot Password & Reset Password
-router.post('/auth/forgot-password', async (req, res, next) => {
+router.post('/auth/forgot-password', forgotPasswordLimiter, async (req, res, next) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
     if (!email) return res.status(400).json({ error: 'Email required' });
-    const code = String(crypto.randomInt(100000, 999999));
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-    await db.query('INSERT INTO password_resets (email, code, expires_at) VALUES (?, ?, ?)', [email, code, expiresAt]);
-    await notificationService.sendEmail(email, 'Password Reset Code', `Your reset code is: ${code} (expires in 15 min).`);
+
+    const [[user]] = await db.query('SELECT id FROM users WHERE email = ? AND is_active = 1 LIMIT 1', [email]);
+    if (user) {
+      const code = String(crypto.randomInt(100000, 999999));
+      const codeHash = await bcrypt.hash(code, 10);
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+      // Invalidate previous unused codes for this email
+      await db.query('UPDATE password_resets SET used = 1 WHERE email = ? AND used = 0', [email]);
+      await db.query('INSERT INTO password_resets (email, code, expires_at, attempts) VALUES (?, ?, ?, 0)', [email, codeHash, expiresAt]);
+      await notificationService.sendEmail(email, 'Password Reset Code', `Your reset code is: ${code} (expires in 15 min).`);
+    }
     res.json({ ok: true, message: 'If that email exists, a reset code has been sent.' });
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/auth/reset-password', async (req, res, next) => {
+router.post('/auth/reset-password', resetPasswordLimiter, async (req, res, next) => {
   try {
     const email = String(req.body.email || '').trim().toLowerCase();
     const code = String(req.body.code || '').trim();
     const password = String(req.body.password || '');
-    if (!email || !code || password.length < 8) {
-      return res.status(400).json({ error: 'Email, code, and password (8+ chars) required' });
+    if (!email || !/^\d{6}$/.test(code) || password.length < 8) {
+      return res.status(400).json({ error: 'Email, 6-digit code, and password (8+ chars) required' });
     }
     const [[row]] = await db.query(
-      `SELECT * FROM password_resets WHERE email = ? AND code = ? AND used = 0 AND expires_at >= NOW() ORDER BY id DESC LIMIT 1`,
-      [email, code]
+      `SELECT * FROM password_resets WHERE email = ? AND used = 0 AND expires_at >= NOW() ORDER BY id DESC LIMIT 1`,
+      [email]
     );
-    if (!row) return res.status(400).json({ error: 'Invalid or expired reset code' });
+    if (!row || Number(row.attempts || 0) >= 5) {
+      return res.status(400).json({ error: 'Invalid or expired reset code. Please request a new code.' });
+    }
+    await db.query('UPDATE password_resets SET attempts = attempts + 1 WHERE id = ?', [row.id]);
+    const isBcrypt = String(row.code || '').startsWith('$2');
+    const match = isBcrypt ? await bcrypt.compare(code, row.code) : (row.code === code);
+    if (!match) {
+      return res.status(400).json({ error: 'Invalid or expired reset code' });
+    }
     const hash = await bcrypt.hash(password, 12);
     await db.query('UPDATE users SET password_hash = ? WHERE email = ?', [hash, email]);
     await db.query('UPDATE password_resets SET used = 1 WHERE id = ?', [row.id]);
@@ -101,7 +142,7 @@ router.post('/auth/reset-password', async (req, res, next) => {
 });
 
 // Kiosk Login
-router.post('/auth/kiosk-login', async (req, res, next) => {
+router.post('/auth/kiosk-login', kioskLoginLimiter, async (req, res, next) => {
   try {
     const machineCode = String(req.body.machine_code || '').trim();
     const passcode = String(req.body.passcode || '');
@@ -116,29 +157,57 @@ router.post('/auth/kiosk-login', async (req, res, next) => {
   }
 });
 
-// PayPal Return URL Capture
+// PayPal Return URL Capture (verifies PayPal token belongs to this exact order & amount)
 router.get('/payments/paypal/capture', async (req, res) => {
-  const paypalToken = req.query.token;
-  const orderNumber = String(req.query.order || '');
+  const paypalToken = String(req.query.token || '').trim();
+  const orderNumber = String(req.query.order || '').trim();
   if (!paypalToken || !orderNumber) return res.redirect('/menu');
   try {
+    const [[txRow]] = await db.query(
+      `SELECT t.id AS tx_id, t.amount AS tx_amount, o.id, o.order_number, o.branch_id, o.status, o.payment_status, o.total
+       FROM transactions t
+       JOIN orders o ON o.id = t.order_id
+       WHERE t.provider_ref = ? AND t.payment_method = 'paypal' AND o.order_number = ?
+       LIMIT 1`,
+      [paypalToken, orderNumber]
+    );
+    if (!txRow) {
+      return res.redirect(`/order/${encodeURIComponent(orderNumber)}?payment_failed=1`);
+    }
+    if (txRow.payment_status === 'paid') {
+      return res.redirect(`/order/${encodeURIComponent(orderNumber)}?paid=1`);
+    }
+
     const capture = await paypalService.capturePayPalOrder(paypalToken);
     if (capture.status === 'COMPLETED') {
-      const [[order]] = await db.query('SELECT * FROM orders WHERE order_number = ? LIMIT 1', [orderNumber]);
-      if (order) {
-        await db.query("UPDATE orders SET payment_status = 'paid' WHERE id = ?", [order.id]);
-        await db.query(
-          "INSERT INTO transactions (order_id, payment_method, provider_ref, amount, currency, status, raw_payload) VALUES (?, 'paypal', ?, ?, 'CAD', 'succeeded', ?)",
-          [order.id, paypalToken, order.total, JSON.stringify(capture)]
-        );
-        sse.broadcast('order.updated', { id: order.id, order_number: order.order_number, branch_id: order.branch_id, status: order.status, payment_status: 'paid' });
+      const capturedVal = Number(
+        capture.purchase_units?.[0]?.payments?.captures?.[0]?.amount?.value ??
+        capture.purchase_units?.[0]?.amount?.value ??
+        txRow.total
+      );
+      if (Number.isFinite(capturedVal) && Math.abs(capturedVal - Number(txRow.total)) > 0.05) {
+        console.error('[PayPal Capture Amount Mismatch]', { orderNumber, expected: txRow.total, capturedVal });
+        return res.redirect(`/order/${encodeURIComponent(orderNumber)}?payment_failed=1`);
       }
-      return res.redirect(`/order/${orderNumber}?paid=1`);
+
+      await db.query("UPDATE orders SET payment_status = 'paid' WHERE id = ? AND payment_status = 'unpaid'", [txRow.id]);
+      await db.query(
+        "UPDATE transactions SET status = 'succeeded', raw_payload = ? WHERE id = ?",
+        [JSON.stringify(capture), txRow.tx_id]
+      );
+      sse.broadcast('order.updated', {
+        id: txRow.id,
+        order_number: txRow.order_number,
+        branch_id: txRow.branch_id,
+        status: txRow.status,
+        payment_status: 'paid',
+      });
+      return res.redirect(`/order/${encodeURIComponent(orderNumber)}?paid=1`);
     }
-    return res.redirect(`/order/${orderNumber}?payment_failed=1`);
+    return res.redirect(`/order/${encodeURIComponent(orderNumber)}?payment_failed=1`);
   } catch (err) {
     console.error('[PayPal Capture Error]', err.message);
-    return res.redirect(`/order/${orderNumber}?payment_failed=1`);
+    return res.redirect(`/order/${encodeURIComponent(orderNumber)}?payment_failed=1`);
   }
 });
 

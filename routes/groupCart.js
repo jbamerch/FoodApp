@@ -1,9 +1,18 @@
 const express = require('express');
 const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
 const db = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
 
 const router = express.Router();
+
+const groupCreateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many group orders created. Please wait a few minutes.' },
+});
 
 // =================== SAVED FAVORITE DISHES ===================
 
@@ -51,7 +60,7 @@ router.post('/favorites/:itemId/toggle', requireAuth, async (req, res, next) => 
 // =================== GROUP ORDERING LINK ===================
 
 function genGroupCode() {
-  return 'GRP-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  return 'GRP-' + crypto.randomBytes(6).toString('hex').toUpperCase();
 }
 
 function parseJsonSafe(val, fallback = []) {
@@ -85,7 +94,7 @@ function formatGroupItem(r, branchId) {
   };
 }
 
-router.post('/group-cart', async (req, res, next) => {
+router.post('/group-cart', groupCreateLimiter, async (req, res, next) => {
   try {
     const hostName = String(req.body.host_name || (req.user && req.user.name) || 'Host').trim().slice(0, 100);
     const branchId = req.body.branch_id ? Number(req.body.branch_id) : null;
@@ -155,6 +164,11 @@ router.post('/group-cart/:code/items', async (req, res, next) => {
     const code = String(req.params.code || '').trim().toUpperCase();
     const [[cart]] = await db.query("SELECT * FROM group_carts WHERE code = ? AND status = 'open' LIMIT 1", [code]);
     if (!cart) return res.status(404).json({ error: 'Group order not found or already closed' });
+
+    const [[countRow]] = await db.query('SELECT COUNT(*) AS cnt FROM group_cart_items WHERE group_cart_id = ?', [cart.id]);
+    if (Number(countRow?.cnt || 0) >= 50) {
+      return res.status(400).json({ error: 'This group order has reached the 50-item limit.' });
+    }
 
     const participantName = String(req.body.participant_name || 'Guest').trim().slice(0, 80) || 'Guest';
     const it = req.body.item || req.body;

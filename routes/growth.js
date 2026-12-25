@@ -1,5 +1,6 @@
 const express = require('express');
 const crypto = require('crypto');
+const rateLimit = require('express-rate-limit');
 const db = require('../config/db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
 const { getSiteSettings, saveSiteSettings } = require('../services/settingsService');
@@ -9,14 +10,47 @@ const { logAudit } = require('../services/auditService');
 
 const router = express.Router();
 
+const giftValidateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many gift card checks. Please wait a few minutes.' },
+});
+
 function genGiftCode() {
   const part = () => crypto.randomBytes(2).toString('hex').toUpperCase();
-  return `GIFT-${part()}-${part()}`;
+  return `GIFT-${part()}-${part()}-${part()}`;
+}
+
+async function activateGiftCard(gc) {
+  if (!gc || gc.status !== 'pending') return gc;
+  const [upd] = await db.query("UPDATE gift_cards SET status = 'active' WHERE id = ? AND status = 'pending'", [gc.id]);
+  if (!upd.affectedRows) return gc;
+  const site = await getSiteSettings();
+  const brand = site.brand_name || 'Our Restaurant';
+  const body = [
+    `You received a $${Number(gc.initial_amount).toFixed(2)} Digital Gift Card for ${brand}!`,
+    '',
+    `Gift Card Code: ${gc.code}`,
+    gc.message ? `Personal Message: "${gc.message}"` : '',
+    gc.purchaser_name ? `From: ${gc.purchaser_name}` : '',
+    '',
+    `Enter code ${gc.code} at checkout to redeem your balance.`,
+  ].filter(Boolean).join('\n');
+
+  if (gc.recipient_email) {
+    await sendEmail(gc.recipient_email, `🎁 You received a $${Number(gc.initial_amount).toFixed(2)} ${brand} Gift Card!`, body);
+  }
+  if (gc.purchaser_email && gc.purchaser_email !== gc.recipient_email) {
+    await sendEmail(gc.purchaser_email, `Your ${brand} Gift Card Receipt (${gc.code})`, body);
+  }
+  return { ...gc, status: 'active' };
 }
 
 // =================== DIGITAL GIFT CARDS ===================
 
-router.post('/gift-cards/validate', async (req, res, next) => {
+router.post('/gift-cards/validate', giftValidateLimiter, async (req, res, next) => {
   try {
     const code = String(req.body.code || '').trim().toUpperCase();
     if (!code) return res.status(400).json({ error: 'Enter a gift card code' });
@@ -91,7 +125,7 @@ router.post('/gift-cards/purchase', async (req, res, next) => {
     });
 
     await db.query('UPDATE gift_cards SET stripe_session_id = ? WHERE id = ?', [session.id, ins.insertId]);
-    res.json({ checkout_url: session.url, code });
+    res.json({ checkout_url: session.url });
   } catch (err) {
     next(err);
   }
@@ -112,25 +146,7 @@ router.post('/gift-cards/confirm', async (req, res, next) => {
     if (!gc) return res.status(404).json({ error: 'Gift card not found' });
 
     if (gc.status === 'pending') {
-      await db.query("UPDATE gift_cards SET status = 'active' WHERE id = ?", [gc.id]);
-      const site = await getSiteSettings();
-      const brand = site.brand_name || 'Our Restaurant';
-      const body = [
-        `You received a $${Number(gc.initial_amount).toFixed(2)} Digital Gift Card for ${brand}!`,
-        '',
-        `Gift Card Code: ${gc.code}`,
-        gc.message ? `Personal Message: "${gc.message}"` : '',
-        gc.purchaser_name ? `From: ${gc.purchaser_name}` : '',
-        '',
-        `Enter code ${gc.code} at checkout to redeem your balance.`,
-      ].filter(Boolean).join('\n');
-
-      if (gc.recipient_email) {
-        await sendEmail(gc.recipient_email, `🎁 You received a $${Number(gc.initial_amount).toFixed(2)} ${brand} Gift Card!`, body);
-      }
-      if (gc.purchaser_email && gc.purchaser_email !== gc.recipient_email) {
-        await sendEmail(gc.purchaser_email, `Your ${brand} Gift Card Receipt (${gc.code})`, body);
-      }
+      await activateGiftCard(gc);
     }
 
     res.json({
@@ -351,4 +367,5 @@ router.post('/admin/import-bundle', requireAuth, requirePermission('settings.man
   }
 });
 
+router.activateGiftCard = activateGiftCard;
 module.exports = router;

@@ -1,7 +1,9 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
 const db = require('../config/db');
 const { requireAuth } = require('../middleware/auth');
+const { JWT_SECRET } = require('../config/security');
 const { calculateCouponDiscount, calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
 const { normalizePhone } = require('../utils/phone');
 const { getStripeClient, calculateDirectChargeSplit } = require('../services/paymentService');
@@ -14,7 +16,14 @@ const notificationService = require('../services/notificationService');
 const sse = require('../services/sseService');
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_only_replace_in_production';
+
+const orderLookupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many order lookup requests. Please wait a few minutes.' },
+});
 
 // Validate a promo coupon against a subtotal
 router.post('/coupons/validate', async (req, res, next) => {
@@ -692,12 +701,12 @@ router.get('/my-orders', requireAuth, async (req, res, next) => {
   }
 });
 
-// Guest "Find / Track My Order" lookup by Order Number or Phone Number
-router.post('/orders/lookup', async (req, res, next) => {
+// Guest "Find / Track My Order" lookup by full Order Number or 10-digit Phone Number
+router.post('/orders/lookup', orderLookupLimiter, async (req, res, next) => {
   try {
     const query = String(req.body.query || '').trim();
-    if (!query || query.length < 4) {
-      return res.status(400).json({ error: 'Enter your 10-digit phone number or order number.' });
+    if (!query || query.length < 8) {
+      return res.status(400).json({ error: 'Enter your 10-digit phone number or full order number (e.g. ORD-...).' });
     }
     const phone = normalizePhone(query);
     let orders = [];
@@ -713,9 +722,9 @@ router.post('/orders/lookup', async (req, res, next) => {
       [orders] = await db.query(
         `SELECT o.order_number, o.token, o.status, o.total, o.created_at, o.estimated_ready_at, b.name AS branch_name
          FROM orders o JOIN branches b ON b.id = o.branch_id
-         WHERE o.order_number = ? OR o.token = ?
+         WHERE o.order_number = ?
          ORDER BY o.created_at DESC LIMIT 5`,
-        [query.toUpperCase(), query.replace(/^#/, '')]
+        [query.toUpperCase()]
       );
     }
     res.json({ orders });
@@ -811,12 +820,12 @@ router.get('/orders/:orderNumber', async (req, res, next) => {
   }
 });
 
-// Live SSE stream for a single order status page
+// Live SSE stream scoped strictly to this single order
 router.get('/orders/:orderNumber/events', async (req, res, next) => {
   try {
-    const [[order]] = await db.query('SELECT id, branch_id FROM orders WHERE order_number = ? LIMIT 1', [req.params.orderNumber]);
+    const [[order]] = await db.query('SELECT id, order_number, branch_id FROM orders WHERE order_number = ? LIMIT 1', [req.params.orderNumber]);
     if (!order) return res.status(404).json({ error: 'Order not found' });
-    sse.subscribe(req, res, order.branch_id);
+    sse.subscribe(req, res, order.branch_id, order.order_number);
   } catch (err) {
     next(err);
   }

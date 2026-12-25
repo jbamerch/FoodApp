@@ -10,7 +10,7 @@ const notificationService = require('../services/notificationService');
 const { getSiteSettings } = require('../services/settingsService');
 
 const router = express.Router();
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_only_replace_in_production';
+const { JWT_SECRET } = require('../config/security');
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
 const otpSendLimiter = rateLimit({

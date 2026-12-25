@@ -2,6 +2,7 @@ const express = require('express');
 const db = require('../config/db');
 const { getStripeClient } = require('../services/paymentService');
 const sse = require('../services/sseService');
+const growthRoutes = require('./growth');
 
 const router = express.Router();
 
@@ -37,6 +38,12 @@ router.post('/stripe', async (req, res) => {
   try {
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object;
+      if (session.metadata?.type === 'gift_card' && session.id) {
+        const [[gc]] = await db.query('SELECT * FROM gift_cards WHERE stripe_session_id = ? LIMIT 1', [session.id]);
+        if (gc && gc.status === 'pending') {
+          await growthRoutes.activateGiftCard(gc);
+        }
+      }
       const orderId = Number(session.metadata?.order_id);
       if (orderId) {
         await db.query("UPDATE orders SET payment_status = 'paid' WHERE id = ?", [orderId]);

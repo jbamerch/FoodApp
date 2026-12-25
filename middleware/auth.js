@@ -2,7 +2,7 @@ const jwt = require('jsonwebtoken');
 const db = require('../config/db');
 const { PERMISSIONS, getDisabledModulePermissions } = require('../config/permissions');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_only_replace_in_production';
+const { JWT_SECRET } = require('../config/security');
 
 function getSuperAdminEmail() {
   return String(process.env.SUPER_ADMIN_EMAIL || '').trim().toLowerCase();

@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const QRCode = require('qrcode');
 const db = require('../config/db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
+const { sanitizeCmsHtml } = require('../config/security');
 const { slugify } = require('../utils/slug');
 const { normalizePhone } = require('../utils/phone');
 const { calculateOrderTotals, generateOrderNumber, generateKitchenToken } = require('../utils/pricing');
@@ -19,10 +20,16 @@ const VALID_STATUSES = ['pending', 'accepted', 'preparing', 'ready', 'completed'
 const VALID_PAYMENT_STATUSES = ['unpaid', 'paid', 'refunded'];
 
 function scopedBranchId(req) {
-  if (req.user.role_name === 'admin') {
+  if (req.user.is_god_admin || req.user.role_name === 'admin') {
     return req.query.branch_id ? Number(req.query.branch_id) : null;
   }
   return req.user.branch_id || null;
+}
+
+function canAccessBranch(req, targetBranchId) {
+  if (req.user.is_god_admin || req.user.role_name === 'admin') return true;
+  if (!req.user.branch_id) return true;
+  return Number(req.user.branch_id) === Number(targetBranchId);
 }
 
 // --- Orders Management ---
@@ -33,6 +40,7 @@ router.get('/orders/:id', requirePermission('orders.view'), async (req, res, nex
       [Number(req.params.id)]
     );
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (!canAccessBranch(req, order.branch_id)) return res.status(403).json({ error: 'Access denied for this branch' });
     const [items] = await db.query('SELECT * FROM order_items WHERE order_id = ?', [order.id]);
     const [transactions] = await db.query('SELECT * FROM transactions WHERE order_id = ? ORDER BY created_at DESC', [order.id]);
     res.json({ order: { ...order, items, transactions } });
@@ -52,6 +60,7 @@ router.patch('/orders/:id/status', requirePermission('orders.manage'), async (re
       [id]
     );
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (!canAccessBranch(req, order.branch_id)) return res.status(403).json({ error: 'Access denied for this branch' });
 
     const site = await getSiteSettings();
     const prepMinutesRaw = req.body.prep_minutes !== undefined ? parseInt(req.body.prep_minutes, 10) : null;
@@ -125,6 +134,7 @@ router.patch('/orders/:id/payment-status', requirePermission('orders.manage'), a
 
     const [[order]] = await db.query('SELECT * FROM orders WHERE id = ?', [id]);
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (!canAccessBranch(req, order.branch_id)) return res.status(403).json({ error: 'Access denied for this branch' });
 
     await db.query('UPDATE orders SET payment_status = ? WHERE id = ?', [paymentStatus, id]);
     if (paymentStatus === 'paid') {
@@ -141,25 +151,37 @@ router.patch('/orders/:id/payment-status', requirePermission('orders.manage'), a
   }
 });
 
-// 1-Click Full or Partial Stripe Refund (supports both Platform Collect & Direct Charge Connected Accounts)
+// 1-Click Full or Partial Stripe Refund (row-locked with FOR UPDATE to prevent double-click race)
 router.post('/orders/:id/refund', requirePermission(['orders.payment', 'orders.manage']), async (req, res, next) => {
+  const conn = await db.getConnection();
   try {
     const { getStripeClient } = require('../services/paymentService');
     const id = Number(req.params.id);
-    const [[order]] = await db.query('SELECT * FROM orders WHERE id = ? LIMIT 1', [id]);
-    if (!order) return res.status(404).json({ error: 'Order not found' });
+    await conn.beginTransaction();
+    const [[order]] = await conn.query('SELECT * FROM orders WHERE id = ? LIMIT 1 FOR UPDATE', [id]);
+    if (!order) {
+      await conn.rollback();
+      return res.status(404).json({ error: 'Order not found' });
+    }
+    if (!canAccessBranch(req, order.branch_id)) {
+      await conn.rollback();
+      return res.status(403).json({ error: 'Access denied for this branch' });
+    }
     if (order.payment_method !== 'stripe' || order.payment_status === 'unpaid') {
+      await conn.rollback();
       return res.status(400).json({ error: 'Only paid Stripe card orders can be refunded via Stripe.' });
     }
 
     const alreadyRefunded = Number(order.refunded_amount || 0);
     const maxRefundable = Math.max(0, Number((Number(order.total || 0) - alreadyRefunded).toFixed(2)));
     if (maxRefundable <= 0) {
+      await conn.rollback();
       return res.status(400).json({ error: 'This order has already been fully refunded.' });
     }
 
     const reqAmt = req.body.amount !== undefined && req.body.amount !== '' ? Number(req.body.amount) : maxRefundable;
     if (!Number.isFinite(reqAmt) || reqAmt <= 0 || reqAmt > maxRefundable + 0.001) {
+      await conn.rollback();
       return res.status(400).json({ error: `Refund amount must be between $0.01 and $${maxRefundable.toFixed(2)}.` });
     }
     const refundDollars = Number(Math.min(maxRefundable, reqAmt).toFixed(2));
@@ -167,13 +189,17 @@ router.post('/orders/:id/refund', requirePermission(['orders.payment', 'orders.m
     const reason = String(req.body.reason || '').trim().slice(0, 255);
 
     const stripe = getStripeClient();
-    if (!stripe) return res.status(503).json({ error: 'STRIPE_SECRET_KEY is not configured.' });
+    if (!stripe) {
+      await conn.rollback();
+      return res.status(503).json({ error: 'STRIPE_SECRET_KEY is not configured.' });
+    }
 
-    const [[tx]] = await db.query(
+    const [[tx]] = await conn.query(
       "SELECT * FROM transactions WHERE order_id = ? AND payment_method = 'stripe' ORDER BY id DESC LIMIT 1",
       [id]
     );
     if (!tx || !tx.provider_ref) {
+      await conn.rollback();
       return res.status(400).json({ error: 'No Stripe checkout session found for this order.' });
     }
 
@@ -183,6 +209,7 @@ router.post('/orders/:id/refund', requirePermission(['orders.payment', 'orders.m
       : await stripe.checkout.sessions.retrieve(tx.provider_ref);
     const paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id;
     if (!paymentIntentId) {
+      await conn.rollback();
       return res.status(400).json({ error: 'Stripe payment_intent not found for this session.' });
     }
 
@@ -199,15 +226,16 @@ router.post('/orders/:id/refund', requirePermission(['orders.payment', 'orders.m
     const isFullRefund = newRefundedTotal >= Number(order.total || 0) - 0.01;
     const nextPayStatus = isFullRefund ? 'refunded' : order.payment_status;
 
-    await db.query(
+    await conn.query(
       'UPDATE orders SET refunded_amount = ?, refund_reason = ?, refunded_at = NOW(), payment_status = ? WHERE id = ?',
       [newRefundedTotal, reason || order.refund_reason || null, nextPayStatus, id]
     );
-    await db.query(
+    await conn.query(
       `INSERT INTO transactions (order_id, payment_method, provider_ref, amount, currency, status, raw_payload)
        VALUES (?, 'stripe_refund', ?, ?, ?, 'succeeded', ?)`,
       [id, refund.id, -refundDollars, tx.currency || 'USD', JSON.stringify(refund)]
     );
+    await conn.commit();
 
     const payload = { id, order_number: order.order_number, branch_id: order.branch_id, status: order.status, payment_status: nextPayStatus };
     sse.broadcast('order.updated', payload);
@@ -219,7 +247,10 @@ router.post('/orders/:id/refund', requirePermission(['orders.payment', 'orders.m
     });
     res.json({ ok: true, refund_id: refund.id, refunded_amount: newRefundedTotal, payment_status: nextPayStatus });
   } catch (err) {
+    await conn.rollback().catch(() => {});
     res.status(400).json({ error: err.message || 'Stripe refund failed' });
+  } finally {
+    conn.release();
   }
 });
 
@@ -229,6 +260,7 @@ router.post('/orders/:id/no-show', requirePermission('orders.manage'), async (re
     const id = Number(req.params.id);
     const [[order]] = await db.query('SELECT * FROM orders WHERE id = ?', [id]);
     if (!order) return res.status(404).json({ error: 'Order not found' });
+    if (!canAccessBranch(req, order.branch_id)) return res.status(403).json({ error: 'Access denied for this branch' });
 
     const newStatus = order.status === 'completed' || order.status === 'canceled' ? order.status : 'canceled';
     if (newStatus !== order.status) {
@@ -804,10 +836,24 @@ router.patch('/users/:id', requirePermission('staff.manage'), async (req, res, n
   try {
     const { isGodAdminEmail } = require('../middleware/auth');
     const id = Number(req.params.id);
-    const [[existing]] = await db.query('SELECT id, email, role_id FROM users WHERE id = ? LIMIT 1', [id]);
+    const [[existing]] = await db.query(
+      `SELECT u.id, u.email, u.role_id, u.branch_id, r.name AS role_name
+       FROM users u JOIN roles r ON r.id = u.role_id
+       WHERE u.id = ? LIMIT 1`,
+      [id]
+    );
     if (!existing) return res.status(404).json({ error: 'User not found' });
     if (isGodAdminEmail(existing.email)) {
       return res.status(403).json({ error: 'System owner account cannot be modified' });
+    }
+    const callerIsAdmin = Boolean(req.user.is_god_admin || req.user.role_name === 'admin');
+    if (!callerIsAdmin) {
+      if (existing.role_name === 'admin') {
+        return res.status(403).json({ error: 'Only an Administrator can modify an Admin account' });
+      }
+      if (req.user.branch_id && existing.branch_id && Number(existing.branch_id) !== Number(req.user.branch_id)) {
+        return res.status(403).json({ error: 'Cannot modify staff from another branch' });
+      }
     }
 
     const sets = [];
@@ -829,12 +875,23 @@ router.patch('/users/:id', requirePermission('staff.manage'), async (req, res, n
       params.push(String(req.body.phone || '').trim() || null);
     }
     if (req.body.role_id !== undefined && Number(req.body.role_id) > 0) {
+      const targetRoleId = Number(req.body.role_id);
+      if (!callerIsAdmin) {
+        const [[targetRole]] = await db.query('SELECT name FROM roles WHERE id = ? LIMIT 1', [targetRoleId]);
+        if (!targetRole || targetRole.name === 'admin') {
+          return res.status(403).json({ error: 'Only an Administrator can assign the Admin role' });
+        }
+      }
       sets.push('role_id = ?');
-      params.push(Number(req.body.role_id));
+      params.push(targetRoleId);
     }
     if (req.body.branch_id !== undefined) {
+      const nextBranch = req.body.branch_id ? Number(req.body.branch_id) : null;
+      if (!callerIsAdmin && req.user.branch_id && nextBranch !== Number(req.user.branch_id)) {
+        return res.status(403).json({ error: 'Cannot reassign staff to a different branch' });
+      }
       sets.push('branch_id = ?');
-      params.push(req.body.branch_id ? Number(req.body.branch_id) : null);
+      params.push(nextBranch);
     }
     if (req.body.is_active !== undefined) {
       sets.push('is_active = ?');
@@ -887,6 +944,7 @@ router.patch('/users/:id/cash-block', requirePermission('staff.manage'), async (
 
 router.post('/users', requirePermission('staff.manage'), async (req, res, next) => {
   try {
+    const { isGodAdminEmail } = require('../middleware/auth');
     const name = String(req.body.name || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
     const password = String(req.body.password || '');
@@ -894,10 +952,22 @@ router.post('/users', requirePermission('staff.manage'), async (req, res, next) 
     if (!name || !email || !roleId || password.length < 8) {
       return res.status(400).json({ error: 'Name, email, role, and password (8+ chars) required' });
     }
+    if (isGodAdminEmail(email)) {
+      return res.status(403).json({ error: 'This email is reserved for the System Owner' });
+    }
+    const callerIsAdmin = Boolean(req.user.is_god_admin || req.user.role_name === 'admin');
+    const [[targetRole]] = await db.query('SELECT name FROM roles WHERE id = ? LIMIT 1', [roleId]);
+    if (!targetRole) return res.status(400).json({ error: 'Invalid role selected' });
+    if (!callerIsAdmin && targetRole.name === 'admin') {
+      return res.status(403).json({ error: 'Only an Administrator can create an Admin account' });
+    }
+    const assignedBranchId = callerIsAdmin
+      ? (req.body.branch_id ? Number(req.body.branch_id) : null)
+      : (req.user.branch_id || (req.body.branch_id ? Number(req.body.branch_id) : null));
     const hash = await bcrypt.hash(password, 12);
     const [r] = await db.query(
       'INSERT INTO users (role_id, branch_id, name, email, phone, password_hash, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)',
-      [roleId, req.body.branch_id ? Number(req.body.branch_id) : null, name, email, req.body.phone || null, hash]
+      [roleId, assignedBranchId, name, email, req.body.phone || null, hash]
     );
     res.status(201).json({ id: r.insertId });
   } catch (err) {
@@ -1019,10 +1089,11 @@ router.post('/pages', requirePermission('pages.manage'), async (req, res, next) 
     if (!title) return res.status(400).json({ error: 'Page title required' });
     const slug = slugify(req.body.slug || title);
     const isActive = req.body.is_active === false || req.body.is_active === '0' ? 0 : 1;
+    const safeHtml = sanitizeCmsHtml(req.body.content_html || '');
     await db.query(
       `INSERT INTO pages (slug, language_code, title, content_html, is_active) VALUES (?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE title = VALUES(title), content_html = VALUES(content_html), is_active = VALUES(is_active)`,
-      [slug, req.body.language_code || 'en', title, req.body.content_html || '', isActive]
+      [slug, req.body.language_code || 'en', title, safeHtml, isActive]
     );
     res.status(201).json({ ok: true, slug });
   } catch (err) {
@@ -1037,10 +1108,11 @@ router.put('/pages/:id', requirePermission('pages.manage'), async (req, res, nex
     if (!title) return res.status(400).json({ error: 'Page title required' });
     const slug = slugify(req.body.slug || title);
     const isActive = req.body.is_active === false || req.body.is_active === '0' ? 0 : 1;
+    const safeHtml = sanitizeCmsHtml(req.body.content_html || '');
 
     const [result] = await db.query(
       'UPDATE pages SET title = ?, slug = ?, content_html = ?, is_active = ? WHERE id = ?',
-      [title, slug, req.body.content_html || '', isActive, id]
+      [title, slug, safeHtml, isActive, id]
     );
     if (!result.affectedRows) return res.status(404).json({ error: 'Page not found' });
     res.json({ ok: true, id, slug });

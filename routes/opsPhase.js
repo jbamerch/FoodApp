@@ -1,6 +1,7 @@
 const express = require('express');
 const db = require('../config/db');
 const { requireAuth, requirePermission } = require('../middleware/auth');
+const { verifyTwilioSignature } = require('../config/security');
 const sse = require('../services/sseService');
 const { getSiteSettings } = require('../services/settingsService');
 const { invalidateBranchCache } = require('../services/branchContext');
@@ -123,6 +124,9 @@ router.get('/upsells', async (req, res, next) => {
 
 // Twilio Interactive Voice Webhook for Unaccepted Orders (Press 1 to accept for 25 min)
 router.post('/twilio/voice-order/:id', async (req, res) => {
+  if (!verifyTwilioSignature(req)) {
+    return res.status(403).type('text/plain').send('Invalid Twilio signature');
+  }
   res.type('text/xml');
   try {
     const id = Number(req.params.id);
@@ -153,6 +157,9 @@ router.post('/twilio/voice-order/:id', async (req, res) => {
 });
 
 router.post('/twilio/voice-order/:id/gather', async (req, res) => {
+  if (!verifyTwilioSignature(req)) {
+    return res.status(403).type('text/plain').send('Invalid Twilio signature');
+  }
   res.type('text/xml');
   try {
     const id = Number(req.params.id);
