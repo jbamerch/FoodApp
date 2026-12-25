@@ -7,6 +7,7 @@ const { normalizePhone } = require('../utils/phone');
 const { getStripeClient, calculateDirectChargeSplit } = require('../services/paymentService');
 const { getSiteSettings } = require('../services/settingsService');
 const { getBranchAvailability } = require('../services/storeAvailability');
+const { getEvaluationClock, resolveEffectiveItemPrice } = require('../services/daypartPricing');
 const { queueOrderPrintJobs } = require('../services/printerService');
 const paypalService = require('../services/paypalService');
 const notificationService = require('../services/notificationService');
@@ -127,10 +128,12 @@ router.post('/orders', async (req, res, next) => {
     if (!itemIds.length) return res.status(400).json({ error: 'Invalid cart items' });
 
     const [dbItems] = await db.query(
-      `SELECT i.id, i.price, i.tax_id, i.sold_out_today,
+      `SELECT i.id, i.price, i.special_price, i.tax_id, i.sold_out_today,
               COALESCE(bi.price_override, i.price) AS effective_price,
               COALESCE(it.name, i.slug) AS name,
-              t.rate AS tax_rate, t.type AS tax_type
+              t.rate AS tax_rate, t.type AS tax_type,
+              c.schedule_enabled, c.schedule_mode, c.schedule_days, c.schedule_start, c.schedule_end,
+              c.schedule_discount_type, c.schedule_discount_value, c.schedule_label
        FROM items i
        JOIN item_categories c ON c.id = i.category_id AND c.is_active = 1
        LEFT JOIN branch_items bi ON bi.item_id = i.id AND bi.branch_id = ?
@@ -140,6 +143,7 @@ router.post('/orders', async (req, res, next) => {
       [branchId, itemIds]
     );
     const itemMap = new Map(dbItems.map((i) => [i.id, i]));
+    const pricingClock = getEvaluationClock(scheduledPickupAt, branch.timezone || 'America/Toronto');
 
     const [dbVars] = await db.query('SELECT * FROM item_variations WHERE item_id IN (?) AND is_active = 1', [itemIds]);
     const varMap = new Map(dbVars.map((v) => [v.id, v]));
@@ -152,7 +156,8 @@ router.post('/orders', async (req, res, next) => {
       const dbItem = itemMap.get(Number(ri.item_id));
       if (!dbItem) return res.status(400).json({ error: 'One or more menu items are unavailable' });
 
-      let unitPrice = Number(dbItem.effective_price);
+      const resolvedPricing = resolveEffectiveItemPrice(dbItem, dbItem, pricingClock);
+      let unitPrice = resolvedPricing.price;
       const chosenVars = [];
       const rawVarIds = [
         ...(Array.isArray(ri.variation_ids) ? ri.variation_ids : []),

@@ -357,17 +357,26 @@ router.post('/categories', requirePermission('menu.manage'), async (req, res, ne
 
     const slug = slugify(req.body.slug || enName);
     await conn.beginTransaction();
+    const scheduleMode = req.body.schedule_mode === 'special_pricing' ? 'special_pricing' : 'hide_outside';
+    const scheduleDiscountType = ['percent', 'fixed'].includes(req.body.schedule_discount_type) ? req.body.schedule_discount_type : null;
+    const scheduleDiscountValue = scheduleDiscountType ? Math.max(0, Number(req.body.schedule_discount_value || 0)) : 0;
+    const scheduleLabel = req.body.schedule_label ? String(req.body.schedule_label).trim().slice(0, 60) : null;
+
     const [result] = await conn.query(
-      'INSERT INTO item_categories (slug, image_url, sort_order, is_active, schedule_enabled, schedule_days, schedule_start, schedule_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO item_categories (slug, image_url, sort_order, is_active, schedule_enabled, schedule_mode, schedule_days, schedule_start, schedule_end, schedule_discount_type, schedule_discount_value, schedule_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         slug,
         req.body.image_url || null,
         Number(req.body.sort_order || 0),
         req.body.is_active === false ? 0 : 1,
         req.body.schedule_enabled ? 1 : 0,
+        scheduleMode,
         req.body.schedule_days ? String(req.body.schedule_days).slice(0, 60) : null,
         req.body.schedule_start ? String(req.body.schedule_start).slice(0, 8) : null,
         req.body.schedule_end ? String(req.body.schedule_end).slice(0, 8) : null,
+        scheduleDiscountType,
+        scheduleDiscountValue,
+        scheduleLabel,
       ]
     );
     const categoryId = result.insertId;
@@ -400,18 +409,35 @@ router.put('/categories/:id', requirePermission('menu.manage'), async (req, res,
     const [[existing]] = await conn.query('SELECT * FROM item_categories WHERE id = ?', [id]);
     if (!existing) return res.status(404).json({ error: 'Category not found' });
 
+    const scheduleMode = req.body.schedule_mode !== undefined
+      ? (req.body.schedule_mode === 'special_pricing' ? 'special_pricing' : 'hide_outside')
+      : (existing.schedule_mode || 'hide_outside');
+    const scheduleDiscountType = req.body.schedule_discount_type !== undefined
+      ? (['percent', 'fixed'].includes(req.body.schedule_discount_type) ? req.body.schedule_discount_type : null)
+      : (existing.schedule_discount_type || null);
+    const scheduleDiscountValue = req.body.schedule_discount_value !== undefined
+      ? (scheduleDiscountType ? Math.max(0, Number(req.body.schedule_discount_value || 0)) : 0)
+      : Number(existing.schedule_discount_value || 0);
+    const scheduleLabel = req.body.schedule_label !== undefined
+      ? (req.body.schedule_label ? String(req.body.schedule_label).trim().slice(0, 60) : null)
+      : (existing.schedule_label || null);
+
     await conn.beginTransaction();
     await conn.query(
-      'UPDATE item_categories SET slug = ?, image_url = ?, sort_order = ?, is_active = ?, schedule_enabled = ?, schedule_days = ?, schedule_start = ?, schedule_end = ? WHERE id = ?',
+      'UPDATE item_categories SET slug = ?, image_url = ?, sort_order = ?, is_active = ?, schedule_enabled = ?, schedule_mode = ?, schedule_days = ?, schedule_start = ?, schedule_end = ?, schedule_discount_type = ?, schedule_discount_value = ?, schedule_label = ? WHERE id = ?',
       [
         req.body.slug ? slugify(req.body.slug) : existing.slug,
         req.body.image_url !== undefined ? req.body.image_url || null : existing.image_url,
         req.body.sort_order !== undefined ? Number(req.body.sort_order) : existing.sort_order,
         req.body.is_active !== undefined ? (req.body.is_active ? 1 : 0) : existing.is_active,
         req.body.schedule_enabled !== undefined ? (req.body.schedule_enabled ? 1 : 0) : (existing.schedule_enabled || 0),
+        scheduleMode,
         req.body.schedule_days !== undefined ? (req.body.schedule_days ? String(req.body.schedule_days).slice(0, 60) : null) : existing.schedule_days,
         req.body.schedule_start !== undefined ? (req.body.schedule_start ? String(req.body.schedule_start).slice(0, 8) : null) : existing.schedule_start,
         req.body.schedule_end !== undefined ? (req.body.schedule_end ? String(req.body.schedule_end).slice(0, 8) : null) : existing.schedule_end,
+        scheduleDiscountType,
+        scheduleDiscountValue,
+        scheduleLabel,
         id,
       ]
     );
@@ -803,6 +829,7 @@ router.get('/items', requirePermission('menu.manage'), async (_req, res, next) =
       items: items.map((item) => ({
         ...item,
         price: Number(item.price),
+        special_price: item.special_price !== null && item.special_price !== undefined ? Number(item.special_price) : null,
         translations: trByItem[item.id] || {},
         variations: (varByItem[item.id] || []).map((v) => ({ ...v, price: Number(v.price) })),
         extras: (extByItem[item.id] || []).map((e) => ({ ...e, price: Number(e.price) })),
@@ -829,13 +856,18 @@ router.post('/items', requirePermission('menu.manage'), async (req, res, next) =
     const allergenTags = Array.isArray(req.body.allergen_tags)
       ? req.body.allergen_tags.filter(Boolean).join(',').slice(0, 255)
       : (req.body.allergen_tags ? String(req.body.allergen_tags).slice(0, 255) : null);
+    const rawSpecial = req.body.special_price;
+    const specialPrice = rawSpecial !== undefined && rawSpecial !== null && String(rawSpecial).trim() !== '' && Number(rawSpecial) > 0
+      ? Number(Number(rawSpecial).toFixed(2))
+      : null;
     const [result] = await conn.query(
-      `INSERT INTO items (category_id, slug, price, dietary_type, allergen_tags, image_url, is_featured, is_active, sort_order)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO items (category_id, slug, price, special_price, dietary_type, allergen_tags, image_url, is_featured, is_active, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         categoryId,
         slug,
         Number(req.body.price || 0),
+        specialPrice,
         ['veg', 'non_veg', 'vegan', 'other'].includes(req.body.dietary_type) ? req.body.dietary_type : 'other',
         allergenTags,
         req.body.image_url || null,
@@ -902,14 +934,20 @@ router.put('/items/:id', requirePermission('menu.manage'), async (req, res, next
           ? req.body.allergen_tags.filter(Boolean).join(',').slice(0, 255) || null
           : (req.body.allergen_tags ? String(req.body.allergen_tags).slice(0, 255) : null))
       : existing.allergen_tags;
+    const specialPrice = req.body.special_price !== undefined
+      ? (req.body.special_price !== null && String(req.body.special_price).trim() !== '' && Number(req.body.special_price) > 0
+          ? Number(Number(req.body.special_price).toFixed(2))
+          : null)
+      : existing.special_price;
     await conn.query(
       `UPDATE items
-       SET category_id = ?, slug = ?, price = ?, dietary_type = ?, allergen_tags = ?, image_url = ?, is_featured = ?, is_active = ?, sort_order = ?
+       SET category_id = ?, slug = ?, price = ?, special_price = ?, dietary_type = ?, allergen_tags = ?, image_url = ?, is_featured = ?, is_active = ?, sort_order = ?
        WHERE id = ?`,
       [
         req.body.category_id ? Number(req.body.category_id) : existing.category_id,
         req.body.slug ? slugify(req.body.slug) : existing.slug,
         req.body.price !== undefined ? Number(req.body.price) : existing.price,
+        specialPrice,
         ['veg', 'non_veg', 'vegan', 'other'].includes(req.body.dietary_type) ? req.body.dietary_type : existing.dietary_type,
         allergenTags,
         req.body.image_url !== undefined ? req.body.image_url || null : existing.image_url,

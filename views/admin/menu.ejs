@@ -89,23 +89,52 @@
             <input type="checkbox" name="is_active" checked /> Active
           </label>
         </div>
-        <!-- Scheduled / Daypart Category Visibility (e.g. Lunch Specials 11:00–15:00) -->
+        <!-- Scheduled / Daypart Category Visibility & Special Pricing -->
         <div class="rounded-lg bg-brand-navy/70 border border-slate-800 p-3 space-y-2.5 text-xs">
           <label class="flex items-center gap-2 font-bold text-brand-gold cursor-pointer">
             <input type="checkbox" name="schedule_enabled" onchange="document.getElementById('catSchedFields').classList.toggle('hidden', !this.checked)" />
-            Schedule / Daypart Availability (e.g. Lunch Specials only 11 AM–3 PM)
+            Schedule / Daypart Availability &amp; Special Pricing (e.g. Lunch Specials 11 AM–3 PM)
           </label>
-          <div id="catSchedFields" class="hidden space-y-2 pt-1">
-            <div class="flex flex-wrap gap-2 text-brand-ink">
-              <% [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']].forEach(function([dk, dl]) { %>
-                <label class="inline-flex items-center gap-1"><input type="checkbox" data-cat-day="<%= dk %>" checked /> <%= dl %></label>
-              <% }) %>
+          <div id="catSchedFields" class="hidden space-y-3 pt-1">
+            <div>
+              <label class="block text-[11px] text-brand-muted mb-1">Outside Scheduled Hours</label>
+              <select name="schedule_mode" class="w-full rounded bg-brand-surface border border-slate-700 px-2.5 py-1.5 text-white text-xs">
+                <option value="special_pricing">Keep visible all day (switch to regular prices outside window)</option>
+                <option value="hide_outside">Hide entire category outside these hours (e.g. Lunch Thalis)</option>
+              </select>
             </div>
-            <div class="flex items-center gap-2">
-              <input type="time" name="schedule_start" value="11:00" class="rounded bg-brand-surface border border-slate-700 px-2 py-1 text-white text-xs" />
-              <span class="text-brand-muted">to</span>
-              <input type="time" name="schedule_end" value="15:00" class="rounded bg-brand-surface border border-slate-700 px-2 py-1 text-white text-xs" />
+            <div>
+              <label class="block text-[11px] text-brand-muted mb-1">Active Days &amp; Hours</label>
+              <div class="flex flex-wrap gap-2 text-brand-ink mb-2">
+                <% [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']].forEach(function([dk, dl]) { %>
+                  <label class="inline-flex items-center gap-1"><input type="checkbox" data-cat-day="<%= dk %>" checked /> <%= dl %></label>
+                <% }) %>
+              </div>
+              <div class="flex items-center gap-2">
+                <input type="time" name="schedule_start" value="11:00" class="rounded bg-brand-surface border border-slate-700 px-2 py-1 text-white text-xs" />
+                <span class="text-brand-muted">to</span>
+                <input type="time" name="schedule_end" value="15:00" class="rounded bg-brand-surface border border-slate-700 px-2 py-1 text-white text-xs" />
+              </div>
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-800">
+              <div>
+                <label class="block text-[11px] text-brand-muted mb-1">Badge Label</label>
+                <input type="text" name="schedule_label" maxlength="60" placeholder="Lunch Special" class="w-full rounded bg-brand-surface border border-slate-700 px-2 py-1.5 text-white text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-brand-muted mb-1">Category Discount Rule</label>
+                <select name="schedule_discount_type" class="w-full rounded bg-brand-surface border border-slate-700 px-2 py-1.5 text-white text-xs">
+                  <option value="">None (Item Special Price only)</option>
+                  <option value="percent">% Percent Off</option>
+                  <option value="fixed">$ Fixed Amount Off</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-brand-muted mb-1">Discount Value</label>
+                <input type="number" step="0.01" min="0" name="schedule_discount_value" placeholder="e.g. 15 or 2.00" class="w-full rounded bg-brand-surface border border-slate-700 px-2 py-1.5 text-white text-xs" />
+              </div>
+            </div>
+            <p class="text-[11px] text-brand-muted">Tip: Any dish with its own <strong>Special / Lunch Price</strong> automatically overrides this category discount rule during scheduled hours.</p>
           </div>
         </div>
         <p id="catError" class="text-sm text-rose-400 hidden"></p>
@@ -125,14 +154,19 @@
         <input type="hidden" name="id" />
         <input type="hidden" name="image_url" />
 
-        <div class="grid sm:grid-cols-3 gap-3">
+        <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label class="block text-xs text-brand-muted mb-1">Category *</label>
             <select name="category_id" id="itemCategorySelect" required class="w-full rounded bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm"></select>
           </div>
           <div>
-            <label class="block text-xs text-brand-muted mb-1">Base Price ($) *</label>
+            <label class="block text-xs text-brand-muted mb-1">Regular Price ($) *</label>
             <input type="number" step="0.01" min="0" name="price" required class="w-full rounded bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs text-brand-gold mb-1">Special / Lunch Price ($)</label>
+            <input type="number" step="0.01" min="0" name="special_price" placeholder="Optional override" class="w-full rounded bg-brand-navy border border-slate-700 px-3 py-2 text-white text-sm" />
+            <p class="text-[10px] text-brand-muted mt-0.5">Overrides category rule during scheduled hours</p>
           </div>
           <div>
             <label class="block text-xs text-brand-muted mb-1">Dietary</label>
@@ -627,7 +661,7 @@
             ${frame}
             <div class="min-w-0">
               <div class="font-bold text-white truncate">${escHtml(name)}</div>
-              <div class="text-xs text-brand-muted mt-0.5">Order: ${c.sort_order} · ${count} item${count === 1 ? '' : 's'}</div>
+              <div class="text-xs text-brand-muted mt-0.5">Order: ${c.sort_order} · ${count} item${count === 1 ? '' : 's'}${Number(c.schedule_enabled) ? ` · 🕒 ${escHtml(c.schedule_start || '11:00')}–${escHtml(c.schedule_end || '15:00')}` : ''}</div>
             </div>
           </div>
           <span class="text-[11px] font-semibold px-2 py-0.5 rounded shrink-0 ${isActive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${isActive ? 'Active' : 'Inactive'}</span>
@@ -676,7 +710,10 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-start justify-between gap-2">
               <h3 class="font-bold text-white leading-snug">${escHtml(name)}</h3>
-              <span class="font-bold text-brand-gold shrink-0">$${Number(i.price).toFixed(2)}</span>
+              <div class="text-right shrink-0">
+                <div class="font-bold text-brand-gold">$${Number(i.price).toFixed(2)}</div>
+                ${i.special_price ? `<div class="text-[10px] font-semibold text-emerald-400">Special: $${Number(i.special_price).toFixed(2)}</div>` : ''}
+              </div>
             </div>
             <div class="text-xs text-slate-400 mt-1">${escHtml(catMap[i.category_id] || '')} · ${escHtml(i.dietary_type)}</div>
           </div>
@@ -698,6 +735,11 @@
   document.getElementById('openCatBtn').addEventListener('click', () => {
     const f = document.getElementById('catForm');
     f.reset(); f.id.value = ''; f.image_url.value = '';
+    document.getElementById('catSchedFields')?.classList.add('hidden');
+    if (f.schedule_mode) f.schedule_mode.value = 'special_pricing';
+    if (f.schedule_label) f.schedule_label.value = 'Lunch Special';
+    if (f.schedule_discount_type) f.schedule_discount_type.value = '';
+    if (f.schedule_discount_value) f.schedule_discount_value.value = '';
     updateMediaPreview('cat', '');
     document.getElementById('catModalTitle').textContent = 'Add Category';
     openModal('catModal');
@@ -715,8 +757,12 @@
     document.getElementById('catSchedFields')?.classList.toggle('hidden', !f.schedule_enabled.checked);
     const savedDays = new Set(String(c.schedule_days || 'mon,tue,wed,thu,fri,sat,sun').split(',').map(s => s.trim()));
     document.querySelectorAll('[data-cat-day]').forEach(cb => { cb.checked = savedDays.has(cb.dataset.catDay); });
+    if (f.schedule_mode) f.schedule_mode.value = c.schedule_mode || 'hide_outside';
     if (f.schedule_start) f.schedule_start.value = c.schedule_start || '11:00';
     if (f.schedule_end) f.schedule_end.value = c.schedule_end || '15:00';
+    if (f.schedule_label) f.schedule_label.value = c.schedule_label || '';
+    if (f.schedule_discount_type) f.schedule_discount_type.value = c.schedule_discount_type || '';
+    if (f.schedule_discount_value) f.schedule_discount_value.value = Number(c.schedule_discount_value || 0) > 0 ? c.schedule_discount_value : '';
     LANG_CODES.forEach(code => {
       f[`name_${code}`].value = c.translations?.[code]?.name || '';
       f[`desc_${code}`].value = c.translations?.[code]?.description || '';
@@ -777,9 +823,13 @@
         sort_order: Number(f.sort_order.value || 0),
         is_active: f.is_active.checked,
         schedule_enabled: f.schedule_enabled.checked,
+        schedule_mode: f.schedule_mode?.value || 'special_pricing',
         schedule_days: [...document.querySelectorAll('[data-cat-day]:checked')].map(cb => cb.dataset.catDay).join(','),
         schedule_start: f.schedule_start?.value || '11:00',
         schedule_end: f.schedule_end?.value || '15:00',
+        schedule_label: f.schedule_label?.value?.trim() || null,
+        schedule_discount_type: f.schedule_discount_type?.value || null,
+        schedule_discount_value: Number(f.schedule_discount_value?.value || 0),
         translations,
       }),
     });
@@ -817,6 +867,7 @@
     f.reset(); f.id.value = i.id;
     f.category_id.value = i.category_id;
     f.price.value = i.price;
+    if (f.special_price) f.special_price.value = i.special_price !== null && i.special_price !== undefined ? i.special_price : '';
     f.dietary_type.value = i.dietary_type;
     const savedAllergens = new Set(String(i.allergen_tags || '').split(',').map(s => s.trim()).filter(Boolean));
     document.querySelectorAll('[data-allergen-tag]').forEach(cb => { cb.checked = savedAllergens.has(cb.dataset.allergenTag); });
@@ -931,6 +982,7 @@
       body: JSON.stringify({
         category_id: Number(f.category_id.value),
         price: Number(f.price.value),
+        special_price: f.special_price?.value !== '' && f.special_price?.value !== undefined ? Number(f.special_price.value) : null,
         dietary_type: f.dietary_type.value,
         allergen_tags: [...document.querySelectorAll('[data-allergen-tag]:checked')].map(cb => cb.dataset.allergenTag),
         image_url: f.image_url.value || null,

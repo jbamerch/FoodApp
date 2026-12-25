@@ -357,7 +357,13 @@
               ${i.description ? `<p class="sf-dish-desc text-xs sm:text-[13px] leading-relaxed mb-2.5" style="color: var(--sf-text-body);">${i.description}</p>` : ''}
             </div>
             <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="font-bold text-sm mr-0.5" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
+              ${i.is_special_active && Number(i.regular_price) > Number(i.price) ? `
+                <span class="font-bold text-sm" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
+                <span class="text-xs line-through opacity-60 mr-0.5" style="color: var(--sf-text-muted);">${fmt(i.regular_price)}</span>
+                <span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800">${i.special_label || 'Special'}</span>
+              ` : `
+                <span class="font-bold text-sm mr-0.5" style="color: var(--sf-text-price);">${fmt(i.price)}</span>
+              `}
               ${soldOut ? '<span class="text-[10.5px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-700">Sold Out</span>' : ''}
               ${!soldOut && isVeg ? `<span class="sf-badge-veg text-[10.5px] font-bold px-2 py-0.5 rounded-md">${i.dietary_type === 'vegan' ? 'Vegan' : 'Veg'}</span>` : ''}
               ${!soldOut && i.is_featured ? '<span class="sf-badge-pop text-[10.5px] font-bold px-2 py-0.5 rounded-md">Popular</span>' : ''}

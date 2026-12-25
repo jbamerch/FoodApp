@@ -5,6 +5,7 @@
   <h1 class="text-2xl sm:text-3xl font-extrabold mb-6" style="color: var(--fk-heading)">Pickup Checkout</h1>
 
   <div id="storeClosedBanner" class="hidden mb-6 rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 text-sm text-amber-900 font-semibold"></div>
+  <div id="priceSyncBanner" class="hidden mb-6 rounded-2xl border border-sky-300 bg-sky-50 p-3.5 text-sm text-sky-900 font-medium"></div>
 
   <div class="grid gap-6 md:grid-cols-5">
     <form id="checkoutForm" class="md:col-span-3 space-y-4 fk-card p-6">
@@ -400,10 +401,79 @@
     applyCashGuardrails(estTotal);
   }
 
+  async function syncCheckoutLivePrices() {
+    if (!cart.length) return;
+    try {
+      const bid = document.getElementById('coBranch')?.value || '';
+      const mode = document.querySelector('input[name="pickup_mode"]:checked')?.value || 'asap';
+      const pickupAt = mode === 'scheduled' ? (document.getElementById('scheduledSlotSelect')?.value || '') : '';
+      const params = new URLSearchParams();
+      if (bid) params.set('branch_id', bid);
+      if (pickupAt) params.set('pickup_at', pickupAt);
+      const res = await fetch('/api/menu?' + params.toString());
+      if (!res.ok) return;
+      const data = await res.json();
+      const liveMap = new Map((data.items || []).map(it => [Number(it.id), it]));
+
+      let prevTotal = 0;
+      let nextTotal = 0;
+      let anyChanged = false;
+
+      for (const c of cart) {
+        const oldLine = Number(c.lineTotal || 0);
+        prevTotal += oldLine;
+        const live = liveMap.get(Number(c.item_id));
+        if (!live) {
+          nextTotal += oldLine;
+          continue;
+        }
+        const varIds = new Set([
+          ...(Array.isArray(c.variation_ids) ? c.variation_ids : []),
+          ...(c.variation_id ? [c.variation_id] : []),
+        ].map(Number).filter(Boolean));
+        const extraIds = new Set((Array.isArray(c.extra_ids) ? c.extra_ids : []).map(Number).filter(Boolean));
+
+        let addonSum = 0;
+        for (const v of (live.variations || [])) {
+          if (varIds.has(Number(v.id))) addonSum += Number(v.price || 0);
+        }
+        for (const ex of (live.extras || [])) {
+          if (extraIds.has(Number(ex.id))) addonSum += Number(ex.price || 0);
+        }
+
+        const qty = Math.max(1, Number(c.qty || 1));
+        const newLine = Number(((Number(live.price || 0) + addonSum) * qty).toFixed(2));
+        nextTotal += newLine;
+        if (Math.abs(newLine - oldLine) >= 0.01) {
+          c.base_price = Number(live.price || 0);
+          c.lineTotal = newLine;
+          anyChanged = true;
+        }
+      }
+
+      const banner = document.getElementById('priceSyncBanner');
+      if (anyChanged) {
+        localStorage.setItem('foodapp_pickup_cart', JSON.stringify(cart));
+        if (typeof window.syncFoodAppNavBag === 'function') window.syncFoodAppNavBag();
+        renderSummary();
+        if (banner) {
+          banner.classList.remove('hidden');
+          banner.textContent = nextTotal > prevTotal
+            ? 'Heads up: Special / Lunch pricing has ended for your selected pickup time, so your bag was automatically updated to current menu prices.'
+            : 'Great news! Special / Lunch pricing applies to your selected pickup time — your bag prices were automatically updated.';
+        }
+      } else if (banner) {
+        banner.classList.add('hidden');
+      }
+    } catch {}
+  }
+
   document.querySelectorAll('input[name="pickup_mode"]').forEach(r => r.addEventListener('change', () => {
     const slotSel = document.getElementById('scheduledSlotSelect');
     if (slotSel) slotSel.classList.toggle('hidden', r.value !== 'scheduled' || !r.checked);
+    syncCheckoutLivePrices();
   }));
+  document.getElementById('scheduledSlotSelect')?.addEventListener('change', syncCheckoutLivePrices);
   document.querySelectorAll('#tipPresetBtns button').forEach(btn => {
     btn.addEventListener('click', () => {
       const val = btn.dataset.tipPct;
@@ -586,7 +656,7 @@
 
   ensureValidRadioSelected();
   renderSummary();
-  loadAvailability();
+  loadAvailability().then(() => syncCheckoutLivePrices());
   loadLoyalty();
   loadUpsells();
 </script>

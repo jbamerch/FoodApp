@@ -2,7 +2,7 @@ const express = require('express');
 const db = require('../config/db');
 const { getEnabledProviders } = require('../services/paymentService');
 const { getSiteSettings } = require('../services/settingsService');
-const { getLocalClock } = require('../services/storeAvailability');
+const { getEvaluationClock, isCategoryVisible, resolveEffectiveItemPrice } = require('../services/daypartPricing');
 
 const router = express.Router();
 
@@ -67,7 +67,8 @@ router.get('/menu', async (req, res, next) => {
 
     const [rawCategories] = await db.query(
       `SELECT c.id, c.slug, c.image_url, c.sort_order, c.unavailable_today,
-              c.schedule_enabled, c.schedule_days, c.schedule_start, c.schedule_end,
+              c.schedule_enabled, c.schedule_mode, c.schedule_days, c.schedule_start, c.schedule_end,
+              c.schedule_discount_type, c.schedule_discount_value, c.schedule_label,
               COALESCE(ct.name, cten.name, c.slug) AS name,
               COALESCE(ct.description, cten.description, '') AS description
        FROM item_categories c
@@ -78,7 +79,7 @@ router.get('/menu', async (req, res, next) => {
       [lang]
     );
 
-    // Daypart / Scheduled Categories filter (e.g. Lunch Specials Mon-Fri 11:00-15:00)
+    // Daypart / Scheduled Categories filter & Lunch Special pricing clock
     let tz = 'America/Toronto';
     if (branchId) {
       const [[br]] = await db.query('SELECT timezone FROM branches WHERE id = ? LIMIT 1', [branchId]);
@@ -87,27 +88,14 @@ router.get('/menu', async (req, res, next) => {
       const [[br]] = await db.query('SELECT timezone FROM branches WHERE is_active = 1 ORDER BY is_main DESC, id ASC LIMIT 1');
       if (br && br.timezone) tz = br.timezone;
     }
-    const clock = getLocalClock(new Date(), tz);
-    const toMins = (hhmm) => {
-      const [h, m] = String(hhmm || '00:00').split(':').map(Number);
-      return (Number.isFinite(h) ? h : 0) * 60 + (Number.isFinite(m) ? m : 0);
-    };
-    const categories = rawCategories.filter((c) => {
-      if (!Number(c.schedule_enabled)) return true;
-      const days = String(c.schedule_days || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
-      if (days.length && !days.includes(clock.dayKey)) return false;
-      if (c.schedule_start && c.schedule_end) {
-        const startM = toMins(c.schedule_start);
-        const endM = toMins(c.schedule_end);
-        if (endM > startM) return clock.minutesFromMidnight >= startM && clock.minutesFromMidnight < endM;
-        return clock.minutesFromMidnight >= startM || clock.minutesFromMidnight < endM;
-      }
-      return true;
-    });
+    const clock = getEvaluationClock(req.query.pickup_at || null, tz);
+    const categories = rawCategories.filter((c) => isCategoryVisible(c, clock));
+    const catById = new Map(categories.map((c) => [Number(c.id), c]));
     const visibleCatIds = new Set(categories.map((c) => Number(c.id)));
 
     const [rawItems] = await db.query(
       `SELECT i.id, i.category_id, i.slug, i.dietary_type, i.allergen_tags, i.image_url, i.is_featured,
+              i.special_price,
               (i.sold_out_today = 1 OR c.unavailable_today = 1) AS sold_out_today,
               COALESCE(bi.price_override, i.price) AS price,
               COALESCE(it.name, iten.name, i.slug) AS name,
@@ -150,13 +138,20 @@ router.get('/menu', async (req, res, next) => {
       language: lang,
       branch_id: branchId,
       categories,
-      items: items.map((item) => ({
-        ...item,
-        price: Number(item.price),
-        sold_out_today: Boolean(Number(item.sold_out_today)),
-        variations: varByItem[item.id] || [],
-        extras: extByItem[item.id] || [],
-      })),
+      items: items.map((item) => {
+        const cat = catById.get(Number(item.category_id));
+        const pricing = resolveEffectiveItemPrice({ ...item, effective_price: item.price }, cat, clock);
+        return {
+          ...item,
+          price: pricing.price,
+          regular_price: pricing.regular_price,
+          is_special_active: pricing.is_special_active,
+          special_label: pricing.special_label,
+          sold_out_today: Boolean(Number(item.sold_out_today)),
+          variations: varByItem[item.id] || [],
+          extras: extByItem[item.id] || [],
+        };
+      }),
     });
   } catch (err) {
     next(err);
